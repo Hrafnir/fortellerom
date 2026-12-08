@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Klasserom · Fortellerom</title>
+    <link rel="icon" href="./assets/logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./kafe.css" />
+    <link rel="stylesheet" href="./klasse.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+      </div>
+      <nav>
+        <a href="./kafe.html">Gjennomgå øktfil</a
+        ><a href="./">Presentasjonsstudio</a>
+      </nav>
+    </header>
+    <main class="cafe class-main">
+      <div class="section-title">
+        <h1>Kafédialog i klassen</h1>
+        <div class="segmented">
+          <button id="teacherTab" aria-pressed="true">Lærer</button
+          ><button id="studentTab" aria-pressed="false">Elev</button>
+        </div>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+      <section id="teacher">
+        <div class="section-title">
+          <p>Ti kafébord med plass til tre elever ved hvert bord.</p>
+          <div class="actions">
+            <a class="action" id="login">Logg inn som lærer</a
+            ><button id="logout" hidden>Logg ut</button>
+          </div>
+        </div>
+        <div id="library" class="panel card" hidden>
+          <div class="section-title">
+            <h2>Mine klasseøkter</h2>
+            <button id="newClass">Ny økt</button>
+          </div>
+          <div id="saved"></div>
+        </div>
+        <form id="plan" class="panel card">
+          <h2>Forbered klasseøkten</h2>
+          <div class="setup">
+            <label
+              >Navn på økten<input
+                id="classTitle"
+                required
+                maxlength="100"
+                placeholder="For eksempel: Energi og miljø" /></label
+            ><label
+              >Planlagt tid i minutter<input
+                id="minutes"
+                type="number"
+                value="30"
+                min="1"
+                max="480"
+                required
+            /></label>
+          </div>
+          <p id="estimate"></p>
+          <div class="segmented fit">
+            <button type="button" id="common" aria-pressed="true">
+              Felles oppgave</button
+            ><button type="button" id="different" aria-pressed="false">
+              Ulike oppgaver
+            </button>
+          </div>
+          <div id="commonFields">
+            <label
+              >Oppgave til alle gruppene<textarea
+                id="commonTask"
+                maxlength="3000"
+                rows="3"
+                required
+              ></textarea></label
+            ><label
+              >Felles oppgavebilder<input
+                id="commonPics"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/avif"
+            /></label>
+          </div>
+          <details>
+            <summary>Fordel en klasseliste på bordene</summary>
+            <label
+              >Ett navn per linje<textarea
+                id="names"
+                rows="4"
+              ></textarea></label
+            ><button type="button" id="distribute">Fordel tre og tre</button>
+          </details>
+          <div id="groupPlans" class="group-grid"></div>
+          <div class="actions">
+            <button id="create" class="primary">Opprett klasseøkt</button>
+          </div>
+        </form>
+        <section id="dashboard" hidden>
+          <div class="section-title">
+            <div>
+              <p class="mini">Lærerrom</p>
+              <h2 id="dashTitle"></h2>
+            </div>
+            <button id="back">Alle økter</button>
+          </div>
+          <div class="metrics">
+            <div><small>Status</small><strong id="phase"></strong></div>
+            <div>
+              <small>Klare elever</small><strong id="countReady"></strong>
+            </div>
+            <div>
+              <small>Leverte elevspor</small><strong id="countDone"></strong>
+            </div>
+            <div>
+              <small>Levert datamengde</small><strong id="received"></strong>
+            </div>
+          </div>
+          <div class="panel card">
+            <div class="actions">
+              <button class="primary" id="start">Start samtalene</button
+              ><button id="stop" class="record-btn">Avslutt opptak</button
+              ><button id="download" class="primary">
+                Last ned alle gruppene</button
+              ><button id="recover" hidden>
+                Avslutt ufullstendige leveringer</button
+              ><button id="cancel">Forkast ubrukt økt</button>
+            </div>
+            <p id="dashHint"></p>
+            <progress id="progress" max="1" value="0" hidden></progress>
+            <div id="receipt" hidden>
+              <label class="check"
+                ><input type="checkbox" id="confirmed" />Jeg har lagret og
+                kontrollert ZIP-filen.</label
+              ><button id="erase" disabled>Slett økten fra serveren</button>
+            </div>
+          </div>
+          <div id="groupStatus" class="group-grid"></div>
+        </section>
+      </section>
+      <section id="student" hidden>
+        <form id="join" class="panel card">
+          <h2>Finn kafébordet ditt</h2>
+          <p>
+            Læreren får navnet ditt, video fra kameraet, lyd fra mikrofonen og
+            bildevalgene dine. Opptaket starter når du har klargjort utstyret og
+            læreren starter økten. Sporene lagres privat på ChatGPT Sites til
+            læreren kvitterer for nedlastingen.
+          </p>
+          <label
+            >Gruppekode<input
+              id="code"
+              required
+              maxlength="14"
+              autocapitalize="characters"
+              autocomplete="off"
+              placeholder="XXXXX-XXXXX" /></label
+          ><label
+            >Ditt navn<input
+              id="name"
+              required
+              maxlength="60"
+              autocomplete="given-name" /></label
+          ><button class="primary">Bli med</button>
+        </form>
+        <section id="desk" hidden>
+          <div class="section-title">
+            <h2 id="groupName"></h2>
+            <strong id="pupilState"></strong>
+          </div>
+          <div class="student-layout">
+            <div class="panel card">
+              <h2>Oppgaven</h2>
+              <p id="prompt"></p>
+              <div id="picture" class="picture-stage">Uten oppgavebilde</div>
+              <div class="gallery" id="choices"></div>
+            </div>
+            <div class="panel card">
+              <h2 id="myName"></h2>
+              <video id="preview" playsinline autoplay muted></video
+              ><button class="primary" id="camera">
+                Klargjør kamera og mikrofon</button
+              ><button id="endMine" hidden>Avslutt mitt opptak</button
+              ><button id="retry" hidden>Prøv levering igjen</button>
+              <p id="uploadState" role="status"></p>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="./klasse.js"></script>
+  </body>
+</html>

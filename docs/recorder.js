@@ -27,8 +27,8 @@ export function createRecorder({ onChange, onTake, onError }) {
         audio: { echoCancellation: true },
         video: video
           ? {
-              width: { ideal: 960 },
-              height: { ideal: 540 },
+              width: { ideal: 960, max: 1280 },
+              height: { ideal: 540, max: 720 },
               aspectRatio: { ideal: 16 / 9 },
               frameRate: { ideal: 24, max: 30 },
             }

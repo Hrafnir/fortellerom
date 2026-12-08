@@ -149,8 +149,8 @@ export function joinStudent(code, name, status) {
       const incoming = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true },
         video: {
-          width: { ideal: 640 },
-          height: { ideal: 360 },
+          width: { ideal: 640, max: 1280 },
+          height: { ideal: 360, max: 720 },
           frameRate: { ideal: 20, max: 24 },
         },
       });

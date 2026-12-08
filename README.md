@@ -28,9 +28,23 @@ Romkoden bruker PeerJS Cloud til signalering. Elevnavn og bilder sendes på WebR
 
 PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentasjonsmodusen bruker ingen romtjeneste.
 
+## Klasseøkt for ti kafébord
+
+[Åpne klasserommet](https://hrafnir.github.io/fortellerom/klasse.html)
+
+Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn en klasseliste for å fordele navn tre og tre. Hvert bord får en egen kode og elevlenke. Elevene bruker navn og gruppekode.
+
+Klargjorte elevmaskiner starter på en felles tidslinje. Hver maskin sender sitt eget spor til et privat R2-lager på ChatGPT Sites, uavhengig av lærerens maskin. Elevfanen har en midlertidig utboks for deler som venter på kvittering. Hold fanen åpen til den viser **Levert**. Ved nettbrudd prøver den på nytt. Hvis en elev ikke kommer tilbake, kan læreren avslutte en ufullstendig levering og hente de sammenhengende delene som nådde serveren.
+
+Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og én spillbar `.kafe`-fil per bord med opptak. Nedlastingen kontrollerer SHA-256 for hver videodel. Pakk ut ZIP-filen og åpne gruppefilene i Kafédialog for å bytte elev og ta tidsfestede notater. Når læreren har kontrollert den lokale ZIP-filen, kvitterer læreren i panelet. Tjenesten sletter elevspor, navn, oppgaver, bilder og gruppekoder fra øktens aktive lager. Leverandørens driftslogger og eventuelle sikkerhetskopier følger leverandørens rutiner.
+
+Opptakene er begrenset til 1280 × 720 og 24 bilder per sekund. Med målrater på 800 kbit/s video og 64 kbit/s lyd blir plassbehovet for 30 elever omtrent 2,9 GB ved 15 minutter, 5,8 GB ved 30 minutter og 11,7 GB ved 60 minutter. Dette er desimale GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder.
+
+GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-worker.mjs` med R2-bindingen `BUCKET`. Hemmelighetene `CLASS_TEACHER_EMAIL` og `CLASS_SIGNING_KEY` settes i Sites. Lærerinnlogging gir en kortvarig tilgangsnøkkel. Elevtilgang er begrenset til eget spor og gruppens oppgavebilder. ZIP-biblioteket client-zip 2.6.0 og lisensen ligger i `docs/vendor/`.
+
 ## Teknikk
 
-Appen består av HTML, CSS og JavaScript-moduler i `docs/`. GitHub Pages serverer mappen fra `main`. Prosjektfiler, bilder og opptak behandles lokalt i nettleseren. Opptak bruker nettleserens MediaRecorder og krever HTTPS eller localhost. Avspilling av et opptak krever støtte for medieformatet fra elevens nettleser.
+GitHub Pages serverer HTML, CSS og JavaScript fra `docs/` på `main`. Presentasjonsstudioet bruker lokal lagring. Klasseøkter bruker Sites for felles data og innleveringer. Opptak bruker nettleserens MediaRecorder og krever HTTPS eller localhost. Avspilling av et opptak krever støtte for medieformatet fra elevens nettleser.
 
 Start lokalt fra reporoten med `python3 -m http.server 8000 --directory docs` og åpne [localhost](http://localhost:8000).
 

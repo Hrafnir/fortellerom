@@ -1,0 +1,245 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker, { signTeacher } from "../server/klasse-worker.mjs";
+import { estimate } from "../docs/klasse-api.js";
+class Bucket {
+  items = new Map();
+  async put(k, data, opts = {}) {
+    const buf = new Uint8Array(await new Blob([data]).arrayBuffer()),
+      prev = this.items.get(k),
+      cond = opts.onlyIf;
+    if (
+      (cond?.get?.("If-None-Match") === "*" && prev) ||
+      (cond?.etagMatches && prev?.etag !== cond.etagMatches)
+    )
+      return null;
+    const item = {
+      key: k,
+      etag: crypto.randomUUID(),
+      size: buf.length,
+      customMetadata: opts.customMetadata,
+      buf,
+    };
+    this.items.set(k, item);
+    return item;
+  }
+  async get(k) {
+    const v = this.items.get(k);
+    return v
+      ? {
+          ...v,
+          body: new Blob([v.buf]).stream(),
+          json: async () => JSON.parse(new TextDecoder().decode(v.buf)),
+        }
+      : null;
+  }
+  async head(k) {
+    return this.items.get(k);
+  }
+  async list({ prefix, limit = 1000 }) {
+    const all = [...this.items.values()]
+      .filter((x) => x.key.startsWith(prefix))
+      .sort((a, b) => a.key.localeCompare(b.key));
+    return { objects: all.slice(0, limit), truncated: all.length > limit };
+  }
+  async delete(k) {
+    for (const key of [].concat(k)) this.items.delete(key);
+  }
+}
+test("30 student clients share ten tasks, isolate tracks and erase every stored object after receipt", async () => {
+  const env = {
+      BUCKET: new Bucket(),
+      CLASS_SIGNING_KEY: crypto.randomUUID(),
+      CLASS_TEACHER_EMAIL: "teacher@example.test",
+    },
+    teacher = await signTeacher(env);
+  async function api(path, auth, method = "GET", data) {
+    return worker.fetch(
+      new Request("https://example.test" + path, {
+        method,
+        headers: auth ? { Authorization: "Bearer " + auth } : {},
+        body:
+          data === undefined
+            ? undefined
+            : data instanceof Blob
+              ? data
+              : JSON.stringify(data),
+      }),
+      env,
+    );
+  }
+  const groups = Array.from({ length: 10 }, (_, i) => ({
+    task: "Oppgave " + i,
+    names: [],
+    images: [],
+  }));
+  const c = await (
+      await api("/classes", teacher, "POST", { title: "Test", groups })
+    ).json(),
+    path = "/classes/" + c.id;
+  assert.equal((await api(path, null)).status, 401);
+  await api(path + "/open", teacher, "POST");
+  const pupils = await Promise.all(
+    c.groups.flatMap((g) =>
+      Array.from({ length: 3 }, async (_, n) => {
+        const token = crypto.randomUUID(),
+          group = "/group/" + g.code;
+        const r = await api(group + "/join", token, "POST", {
+          name: "Elev " + n,
+        });
+        assert.equal(r.status, 200);
+        const data = await r.json();
+        assert.equal(data.task, g.task);
+        const route = group + "/" + data.seat;
+        assert.equal((await api(route + "/ready", token, "POST")).status, 200);
+        return { token, route };
+      }),
+    ),
+  );
+  assert.equal(
+    (
+      await api(
+        "/group/" + c.groups[0].code + "/join",
+        crypto.randomUUID(),
+        "POST",
+        { name: "Fjerde" },
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (await api(pupils[0].route + "/status", pupils[1].token)).status,
+    403,
+  );
+  await api(path + "/start", teacher, "POST");
+  await api(path + "/stop", teacher, "POST");
+  assert.equal((await api(path + "/seal", teacher, "POST")).status, 409);
+  await Promise.all(
+    pupils.map(async ({ token, route }) => {
+      const bytes = new Blob(["syntetisk test"]);
+      assert.equal(
+        (await api(route + "/part/0", token, "PUT", bytes)).status,
+        200,
+      );
+      assert.equal(
+        (await api(route + "/part/0", token, "PUT", bytes)).status,
+        200,
+      );
+      assert.equal(
+        (await api(route + "/part/0", token, "PUT", new Blob(["endret"])))
+          .status,
+        409,
+      );
+      assert.equal(
+        (
+          await api(route + "/finish", token, "POST", {
+            offset: 0,
+            duration: 2,
+            mime: "video/webm",
+            count: 1,
+            history: [],
+          })
+        ).status,
+        200,
+      );
+    }),
+  );
+  const seal = await (await api(path + "/seal", teacher, "POST")).json();
+  assert.equal(seal.phase, "sealed");
+  const manifest = await (await api(path + "/manifest", teacher)).json();
+  assert.equal(manifest.seats.length, 30);
+  assert.ok(manifest.seats.every((s) => s.done && !s.secret));
+  assert.equal(
+    await (await api(path + "/file/parts/10/2/00000", teacher)).text(),
+    "syntetisk test",
+  );
+  assert.equal(
+    (
+      await api(path + "/delete", teacher, "POST", {
+        revision: seal.revision,
+        confirm: false,
+      })
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await api(path + "/delete", teacher, "POST", {
+        revision: seal.revision,
+        confirm: true,
+      })
+    ).status,
+    200,
+  );
+  assert.equal(env.BUCKET.items.size, 0);
+  assert.equal(estimate(30), 5832000000);
+});
+
+test("teacher recovery keeps a disconnected student's received video and image history", async () => {
+  const env = { BUCKET: new Bucket(), CLASS_SIGNING_KEY: crypto.randomUUID() };
+  const teacher = await signTeacher(env),
+    pupil = crypto.randomUUID();
+  const call = async (path, method, auth, data) =>
+    worker.fetch(
+      new Request("https://example.test" + path, {
+        method,
+        headers: { Authorization: "Bearer " + auth },
+        body:
+          data === undefined
+            ? undefined
+            : data instanceof Blob
+              ? data
+              : JSON.stringify(data),
+      }),
+      env,
+    );
+  const c = await (
+    await call("/classes", "POST", teacher, {
+      title: "Felles oppgave",
+      groups: Array.from({ length: 10 }, () => ({
+        task: "Samme spørsmål",
+        names: [],
+        images: [],
+      })),
+    })
+  ).json();
+  const path = "/classes/" + c.id;
+  await call(path + "/open", "POST", teacher);
+  const group = "/group/" + c.groups[0].code;
+  const seat = await (
+    await call(group + "/join", "POST", pupil, { name: "Testelev" })
+  ).json();
+  const endpoint = group + "/" + seat.seat;
+  await call(endpoint + "/ready", "POST", pupil);
+  await call(path + "/start", "POST", teacher);
+  const query = new URLSearchParams({
+    end: "3.1",
+    offset: ".1",
+    mime: "video/webm",
+    cues: JSON.stringify([{ t: 0, image: null }]),
+  });
+  assert.equal(
+    (await call(endpoint + "/part/0?" + query, "PUT", pupil, new Blob(["del"])))
+      .status,
+    200,
+  );
+  await call(path + "/stop", "POST", teacher);
+  assert.equal(
+    (await call(path + "/recover", "POST", teacher, { confirm: true })).status,
+    200,
+  );
+  const sealed = await (await call(path + "/seal", "POST", teacher)).json();
+  const manifest = await (
+      await call(path + "/manifest", "GET", teacher)
+    ).json(),
+    s = manifest.seats[0];
+  assert.ok(s.interrupted);
+  assert.equal(s.end, 3.1);
+  assert.equal(s.parts[0].size, 3);
+  assert.deepEqual(s.history, [{ t: 0, image: null }]);
+  await call(path + "/delete", "POST", teacher, {
+    confirm: true,
+    revision: sealed.revision,
+  });
+  assert.equal(env.BUCKET.items.size, 0);
+});
