@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kafédialog · Fortellerom</title>
+    <link rel="icon" href="./assets/logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./kafe.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+      </div>
+      <nav aria-label="Velg modus"><a href="./">Presentasjonsstudio</a></nav>
+    </header>
+    <main class="cafe">
+      <h1>Kafédialog</h1>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="home">
+        <p class="intro">
+          Ta opp en gruppesamtale. Hver elev bruker sitt eget kamera og sin egen
+          mikrofon.
+        </p>
+        <div class="two">
+          <form class="panel card" id="hostForm">
+            <h2>Lærer · Lag et rom</h2>
+            <label
+              >Oppgave<input
+                id="topic"
+                required
+                maxlength="120"
+                placeholder="Hva skal elevene snakke om?" /></label
+            ><button class="primary">Opprett rom</button>
+          </form>
+          <form class="panel card" id="joinForm">
+            <h2>Elev · Bli med</h2>
+            <div class="two">
+              <label
+                >Ditt navn<input
+                  id="studentName"
+                  maxlength="60"
+                  required
+                  autocomplete="given-name" /></label
+              ><label
+                >Romkode<input
+                  id="joinCode"
+                  maxlength="12"
+                  required
+                  autocapitalize="characters"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="XXXX-XXXX"
+              /></label>
+            </div>
+            <button>Bli med i samtalen</button>
+          </form>
+        </div>
+        <div class="panel card library">
+          <div class="section-title">
+            <h2>Gjennomgå en økt</h2>
+            <button id="openArchive">Åpne øktfil</button>
+          </div>
+          <div id="savedList"></div>
+        </div>
+      </section>
+      <section id="host" hidden>
+        <div class="section-title">
+          <h2 id="hostTitle"></h2>
+          <button class="leave">Lukk rom</button>
+        </div>
+        <div class="two">
+          <div class="panel card">
+            <h2>Del romkoden</h2>
+            <strong class="roomcode" id="roomCode"></strong
+            ><button id="copyRoom">Kopier elevlenke</button>
+          </div>
+          <div class="panel card">
+            <h2>Oppgavebilder</h2>
+            <p>Elevene velger selv hvilket bilde de ser på.</p>
+            <div id="hostImages" class="gallery"></div>
+            <button id="addPictures">Legg til bilder</button
+            ><input
+              type="file"
+              id="pictures"
+              accept="image/jpeg,image/png,image/webp,image/avif"
+              multiple
+              hidden
+            />
+          </div>
+        </div>
+        <div class="panel card library">
+          <div class="section-title">
+            <h2>Elever i rommet</h2>
+            <strong id="hostClock"></strong>
+          </div>
+          <div id="roster"></div>
+          <div class="actions">
+            <button id="startSession" class="record-btn" disabled>
+              Start felles opptak</button
+            ><button id="stopSession" class="record-btn" hidden>
+              Avslutt opptaket
+            </button>
+          </div>
+        </div>
+      </section>
+      <section id="student" hidden>
+        <div class="section-title">
+          <h2 id="studentTitle">Elevrom</h2>
+          <button class="leave">Forlat rommet</button>
+        </div>
+        <div class="student-layout">
+          <div class="panel card">
+            <h2>Oppgavebilder</h2>
+            <div class="picture-stage" id="studentPicture"></div>
+            <div id="choices" class="gallery"></div>
+          </div>
+          <div class="panel card">
+            <h2 id="myName"></h2>
+            <video id="self" muted autoplay playsinline hidden></video>
+            <p id="studentHelp"></p>
+            <button id="ready" class="primary" hidden>
+              Del kamera og mikrofon</button
+            ><strong id="studentRecording" hidden>● Opptak pågår</strong>
+          </div>
+        </div>
+      </section>
+      <section id="review" hidden>
+        <div class="section-title">
+          <h2 id="reviewTitle"></h2>
+          <div class="actions">
+            <button id="saveArchive" class="primary">Last ned øktfil</button
+            ><button id="exitReview">Tilbake</button>
+          </div>
+        </div>
+        <div class="review-layout">
+          <div class="panel card">
+            <h2>Velg elevspor</h2>
+            <div id="trackList" class="track-list"></div>
+            <div class="screens">
+              <figure>
+                <video id="playVideo" playsinline preload="auto"></video>
+                <figcaption id="trackCaption"></figcaption>
+              </figure>
+              <figure>
+                <div id="reviewPicture" class="picture-stage"></div>
+                <figcaption>Elevens oppgavebilde</figcaption>
+              </figure>
+            </div>
+            <p id="trackMessage" role="status"></p>
+            <div class="transport">
+              <button id="play">Spill av</button
+              ><input
+                type="range"
+                id="timeline"
+                min="0"
+                step="0.01"
+                value="0"
+                aria-label="Tid i samtalen"
+              /><output id="time"></output>
+            </div>
+          </div>
+          <aside class="panel card">
+            <h2>Lærernotater</h2>
+            <form id="noteForm">
+              <label
+                ><span id="noteTarget">Notat</span
+                ><textarea
+                  id="note"
+                  rows="4"
+                  maxlength="4000"
+                  required
+                ></textarea></label
+              ><button>Legg til notat</button>
+            </form>
+            <div id="notes"></div>
+          </aside>
+        </div>
+      </section>
+      <input type="file" id="archive" accept=".kafe" hidden />
+    </main>
+    <script src="./vendor/peerjs-1.5.5.min.js"></script>
+    <script type="module" src="./kafe.js"></script>
+  </body>
+</html>

@@ -1,0 +1,271 @@
+const signature = "KAFEROM1";
+const bad = () => {
+  throw Error("Øktfilen er skadet eller har et ukjent format.");
+};
+const finite = (n) => Number.isFinite(n) && n >= 0;
+const label = (s, max) =>
+  typeof s === "string" && s.length > 0 && s.length <= max;
+export function imageAt(person, time) {
+  let id = null;
+  for (const cue of person.history) {
+    if (cue.t > time) break;
+    id = cue.image;
+  }
+  return id;
+}
+export function newSession(title) {
+  return {
+    id: crypto.randomUUID(),
+    title,
+    created: Date.now(),
+    duration: 0,
+    images: [],
+    people: [],
+    notes: [],
+    active: false,
+  };
+}
+function metadata(session) {
+  return { ...session, people: session.people.map(({ blob, ...p }) => p) };
+}
+export function encodeSession(session) {
+  const blobs = [];
+  function asset(blob) {
+    if (!blob?.size) throw Error("Et opptak eller bilde mangler.");
+    blobs.push(blob);
+    return { size: blob.size, type: blob.type };
+  }
+  const header = {
+    version: 1,
+    title: session.title,
+    created: session.created,
+    duration: session.duration,
+    images: session.images.map(({ id, title, blob }) => ({
+      id,
+      title,
+      asset: asset(blob),
+    })),
+    people: session.people.map(({ blob, ...p }) => ({
+      ...p,
+      asset: blob ? asset(blob) : null,
+    })),
+    notes: session.notes,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(header)),
+    size = new DataView(new ArrayBuffer(4));
+  if (bytes.length > 16 * 1024 * 1024)
+    throw Error("Øktindeksen er for stor til å lagre.");
+  size.setUint32(0, bytes.length, true);
+  return new Blob([signature, size.buffer, bytes, ...blobs], {
+    type: "application/octet-stream",
+  });
+}
+export async function decodeSession(file) {
+  if (file.size < 12) bad();
+  const prefix = await file.slice(0, 12).arrayBuffer();
+  if (new TextDecoder().decode(prefix.slice(0, 8)) !== signature) bad();
+  const length = new DataView(prefix).getUint32(8, true);
+  let pos = 12 + length;
+  if (length > 16 * 1024 * 1024 || pos > file.size) bad();
+  let h;
+  try {
+    h = JSON.parse(await file.slice(12, pos).text());
+  } catch {
+    bad();
+  }
+  if (
+    !h ||
+    h.version !== 1 ||
+    !label(h.title, 120) ||
+    !finite(h.created) ||
+    !finite(h.duration) ||
+    !Array.isArray(h.images) ||
+    !Array.isArray(h.people) ||
+    !h.people.length ||
+    !Array.isArray(h.notes)
+  )
+    bad();
+  function slice(a, re) {
+    if (
+      !a ||
+      !Number.isSafeInteger(a.size) ||
+      a.size <= 0 ||
+      pos + a.size > file.size ||
+      !label(a.type, 200) ||
+      !re.test(a.type)
+    )
+      bad();
+    const blob = file.slice(pos, pos + a.size, a.type);
+    pos += a.size;
+    return blob;
+  }
+  const imageIds = new Set(),
+    peopleIds = new Set();
+  const images = h.images.map((i) => {
+    if (!i || !label(i.id, 80) || imageIds.has(i.id) || !label(i.title, 160))
+      bad();
+    imageIds.add(i.id);
+    return {
+      id: i.id,
+      title: i.title,
+      blob: slice(i.asset, /^image\/(jpeg|png|webp)$/i),
+    };
+  });
+  const people = h.people.map((p) => {
+    if (
+      !p ||
+      !label(p.id, 80) ||
+      peopleIds.has(p.id) ||
+      !label(p.name, 60) ||
+      !finite(p.offset) ||
+      !finite(p.end) ||
+      p.offset > p.end ||
+      p.end > h.duration + 0.01 ||
+      !Array.isArray(p.history)
+    )
+      bad();
+    peopleIds.add(p.id);
+    let previous = 0;
+    const history = p.history.map((c) => {
+      if (
+        !c ||
+        !finite(c.t) ||
+        c.t < previous ||
+        c.t > h.duration + 0.01 ||
+        (c.image !== null && !imageIds.has(c.image))
+      )
+        bad();
+      previous = c.t;
+      return { t: c.t, image: c.image };
+    });
+    const blob =
+      p.asset === null ? null : slice(p.asset, /^video\/(mp4|webm|ogg)(;|$)/i);
+    return {
+      id: p.id,
+      name: p.name,
+      offset: p.offset,
+      end: p.end,
+      interrupted: !!p.interrupted,
+      history,
+      blob,
+      mime: blob?.type || "",
+    };
+  });
+  const notes = h.notes.map((n) => {
+    if (
+      !n ||
+      !peopleIds.has(n.person) ||
+      !finite(n.t) ||
+      n.t > h.duration + 0.01 ||
+      !label(n.text, 4000)
+    )
+      bad();
+    return { person: n.person, t: n.t, text: n.text };
+  });
+  if (pos !== file.size) bad();
+  return {
+    ...newSession(h.title),
+    created: h.created,
+    duration: h.duration,
+    images,
+    people,
+    notes,
+  };
+}
+
+let database;
+function db() {
+  if (!database)
+    database = new Promise((resolve, reject) => {
+      const request = indexedDB.open("fortellerom-kafedialog", 1);
+      request.onupgradeneeded = () => {
+        request.result.createObjectStore("sessions", { keyPath: "id" });
+        request.result.createObjectStore("chunks", {
+          keyPath: ["session", "person", "n"],
+        });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  return database;
+}
+function result(request) {
+  return new Promise((ok, fail) => {
+    request.onsuccess = () => ok(request.result);
+    request.onerror = () => fail(request.error);
+  });
+}
+async function write(stores, action) {
+  const tx = (await db()).transaction(stores, "readwrite");
+  const done = new Promise((ok, fail) => {
+    tx.oncomplete = ok;
+    tx.onabort = () => fail(tx.error || Error("Lagringen ble avbrutt."));
+  });
+  action(tx);
+  return done;
+}
+const chunkRange = (id) => IDBKeyRange.bound([id], [id, []]);
+export function saveMeta(s) {
+  const snap = metadata(s);
+  return write(["sessions"], (tx) => tx.objectStore("sessions").put(snap));
+}
+export function saveChunk(session, person, n, blob, until) {
+  return write(["chunks"], (tx) =>
+    tx.objectStore("chunks").put({ session, person, n, blob, until }),
+  );
+}
+export async function listSessions() {
+  const items = await result(
+    (await db()).transaction("sessions").objectStore("sessions").getAll(),
+  );
+  return items.sort((a, b) => b.created - a.created);
+}
+export async function restore(id) {
+  const tx = (await db()).transaction(["sessions", "chunks"]);
+  const [s, chunks] = await Promise.all([
+    result(tx.objectStore("sessions").get(id)),
+    result(tx.objectStore("chunks").getAll(chunkRange(id))),
+  ]);
+  if (!s) throw Error("Økten finnes ikke på denne enheten.");
+  for (const p of s.people) {
+    const items = chunks.filter((c) => c.person === p.id);
+    p.blob = items.length
+      ? new Blob(
+          items.map((c) => c.blob),
+          { type: p.mime || items[0].blob.type },
+        )
+      : null;
+    if (s.active) {
+      p.end = Math.max(p.offset, items.at(-1)?.until || 0);
+      p.interrupted = true;
+    }
+  }
+  s.duration = Math.max(
+    s.duration,
+    ...s.people.map((p) => p.end),
+    ...s.people.map((p) => p.history.at(-1)?.t || 0),
+  );
+  s.active = false;
+  return s;
+}
+export function storeImported(s) {
+  return write(["chunks", "sessions"], (tx) => {
+    tx.objectStore("chunks").delete(chunkRange(s.id));
+    for (const p of s.people)
+      if (p.blob)
+        tx.objectStore("chunks").put({
+          session: s.id,
+          person: p.id,
+          n: 0,
+          blob: p.blob,
+          until: p.end,
+        });
+    tx.objectStore("sessions").put(metadata(s));
+  });
+}
+export function deleteSession(id) {
+  return write(["chunks", "sessions"], (tx) => {
+    tx.objectStore("chunks").delete(chunkRange(id));
+    tx.objectStore("sessions").delete(id);
+  });
+}

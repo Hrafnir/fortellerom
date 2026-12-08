@@ -1,0 +1,215 @@
+.topbar a,
+.mode-link {
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 650;
+  padding: 7px;
+  border-radius: 6px;
+}
+.topbar a:hover {
+  text-decoration: underline;
+}
+.cafe {
+  max-width: 1280px;
+  padding-block: 30px;
+}
+.cafe h1 {
+  font-size: clamp(2rem, 4vw, 3.3rem);
+  line-height: 1.1;
+}
+.cafe h2 {
+  font-size: 1.2rem;
+}
+.cafe p {
+  color: var(--muted);
+  line-height: 1.45;
+}
+#status:not(:empty) {
+  background: #e6f1de;
+  color: #264835;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin: 14px 0;
+}
+.cafe .intro {
+  margin: 12px 0 24px;
+}
+.two,
+.student-layout,
+.review-layout,
+.screens {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+}
+.card {
+  padding: clamp(16px, 2vw, 26px);
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+#home > .two > .card {
+  height: 100%;
+}
+.card button {
+  justify-self: start;
+}
+.section-title,
+.actions,
+.transport,
+.roster-row,
+.library-row,
+.gallery,
+.track-list {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.section-title,
+.library-row,
+.roster-row {
+  justify-content: space-between;
+}
+section > .section-title {
+  margin: 16px 0;
+}
+.library {
+  margin-top: 16px;
+}
+.roomcode {
+  font-size: clamp(1.8rem, 3.6vw, 3rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  color: #235747;
+}
+.roster-row,
+.library-row,
+.note-row {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}
+.roster-row:first-child,
+.library-row:first-child {
+  border-top: 0;
+}
+.roster-row video {
+  width: 62px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #263f35;
+}
+.row-person {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.row-person small {
+  display: block;
+  color: var(--muted);
+}
+.gallery {
+  align-items: stretch;
+}
+.gallery button {
+  display: grid;
+  justify-items: center;
+  max-width: 130px;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.gallery img,
+.gallery > img {
+  width: 72px;
+  height: 48px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+.track-list [aria-pressed="true"],
+.gallery [aria-pressed="true"] {
+  background: #daebd8;
+  border-color: #386b51;
+}
+.student-layout,
+.review-layout {
+  grid-template-columns: minmax(0, 2.3fr) minmax(230px, 1fr);
+}
+.picture-stage,
+#self,
+#playVideo {
+  background: #1b332e;
+  width: 100%;
+  border-radius: 8px;
+  aspect-ratio: 16/9;
+  object-fit: contain;
+}
+.picture-stage {
+  display: grid;
+  place-items: center;
+  color: #dce8dd;
+  text-align: center;
+  overflow: hidden;
+}
+.picture-stage img {
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+#studentRecording {
+  color: #a43936;
+}
+.screens figure {
+  margin: 0;
+  min-width: 0;
+}
+.screens figcaption {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.transport input {
+  flex: 1;
+  min-width: 60px;
+}
+.transport output {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88rem;
+}
+#noteForm {
+  display: grid;
+  gap: 10px;
+}
+.note-row p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+#trackMessage:empty {
+  display: none;
+}
+@media (max-width: 760px) {
+  .two,
+  .student-layout,
+  .review-layout {
+    grid-template-columns: 1fr;
+  }
+  .cafe {
+    padding-block: 18px;
+  }
+  .topbar nav .mode-link {
+    font-size: 0.75rem;
+    padding: 1px 3px;
+  }
+}
+@media (max-width: 640px) {
+  .topbar:has(.mode-link) {
+    flex-wrap: wrap;
+  }
+  .topbar:has(.mode-link) .mode-link {
+    font-size: 0.82rem;
+  }
+}
