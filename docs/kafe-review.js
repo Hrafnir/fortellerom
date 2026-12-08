@@ -1,196 +1,414 @@
 import { clock } from "./project.js";
 import { el } from "./view.js";
-import {
-  imageAt,
-  encodeSession,
-  saveMeta,
-  storeImported,
-} from "./kafe-store.js";
+import { encodeSession, saveMeta, storeImported } from "./kafe-store.js";
+import { initialShot, shotAt } from "./kafe-cut.js";
+import { makeStage } from "./kafe-stage.js";
+import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
+const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+const stamp = (t) => clock(t) + "," + String(Math.floor((t % 1) * 10));
 export function openReview(s, { persist, status, onExit }) {
-  const video = $("playVideo"),
+  const canvas = $("filmCanvas"),
     slider = $("timeline"),
-    urls = new Map();
-  let person = s.people.find((p) => p.blob) || s.people[0],
-    position = 0,
+    edit = (s.edit ||= {
+      cuts: [initialShot(s.people)],
+      start: 0,
+      end: s.duration,
+      clips: [],
+    });
+  let position = Math.min(
+      s.duration,
+      ...s.people.filter((p) => p.blob).map((p) => p.offset),
+    ),
     playing = false,
+    opening = false,
     origin = 0,
     frame = 0,
-    shownImage,
-    segment = false,
-    noteAnchor = null,
-    closed = false;
-  const url = (blob) => {
-    if (!urls.has(blob)) urls.set(blob, URL.createObjectURL(blob));
-    return urls.get(blob);
-  };
-  const failure = () =>
-    status(
-      "Lokal lagring mislyktes. Last ned øktfilen for å beholde opptakene og notatene.",
-    );
-  let storageReady = Promise.resolve(persist).catch(() => false);
-  function saveNotes() {
-    storageReady = storageReady.then(async (complete) => {
+    closed = false,
+    noteAnchor,
+    exporting = null,
+    drag = null,
+    peek = null,
+    lastShot,
+    playbackError = "",
+    storage = Promise.resolve(persist).catch(() => false);
+  const current = () => drag?.shot || peek || shotAt(edit.cuts, position);
+  const person = (id) => s.people.find((p) => p.id === id);
+  const stage = makeStage(
+    s,
+    canvas,
+    () => {
+      if (!closed && !exporting) render();
+    },
+    (message) => {
+      if (exporting) exporting.abort(Error(message));
+      playbackError = message;
+      $("trackMessage").textContent = message;
+    },
+  );
+  function save() {
+    storage = storage.then(async (saved) => {
       try {
-        if (complete) await saveMeta(s);
+        if (saved) await saveMeta(s);
         else await storeImported(s);
         return true;
       } catch {
-        failure();
+        status(
+          "Den lokale kladden kunne ikke lagres. Last ned øktfilen for å beholde endringene.",
+        );
         return false;
       }
     });
   }
-  function picture() {
-    const id = imageAt(person, position);
-    if (id === shownImage) return;
-    shownImage = id;
-    const img = s.images.find((i) => i.id === id),
-      container = $("reviewPicture");
-    container.replaceChildren();
-    if (img) {
-      const node = new Image();
-      node.src = url(img.blob);
-      node.alt = img.title;
-      container.append(node);
-    } else container.textContent = "Uten oppgavebilde";
-  }
   function target() {
-    const a = noteAnchor || { person: person.id, t: position };
+    const anchor = noteAnchor || { person: current().focus, t: position };
     $("noteTarget").textContent =
-      (s.people.find((p) => p.id === a.person)?.name || "Elev") +
-      " · " +
-      clock(a.t);
+      person(anchor.person).name + " · " + clock(anchor.t);
   }
-  function syncVideo(force = false) {
-    const available =
-      !!person.blob && position >= person.offset && position < person.end;
-    if (!available) {
-      video.hidden = true;
-      video.pause();
-      segment = false;
-      $("trackMessage").textContent = !person.blob
-        ? "Mangler opptak fra denne eleven."
-        : position < person.offset
-          ? "Elevsporet starter ved " + clock(person.offset) + "."
-          : "Elevsporet er avsluttet.";
-      return;
-    }
-    video.hidden = false;
-    if (video.error) {
-      $("trackMessage").textContent =
-        "Nettleseren kunne ikke spille av dette elevsporet.";
-      return;
-    }
-    $("trackMessage").textContent = "";
-    if (video.readyState < 1) {
-      segment = false;
-      return;
-    }
-    const local = position - person.offset;
-    if (force || !segment) {
-      if (Math.abs(video.currentTime - local) > 0.025)
-        video.currentTime = local;
-    }
-    if (playing && (!segment || force)) {
-      const source = video.src;
-      video.play().catch((e) => {
-        if (closed || video.src !== source || e.name === "AbortError") return;
-        pause();
-        $("trackMessage").textContent =
-          "Avspillingen stoppet. Prøv å spille av igjen.";
-      });
-    }
-    if (!playing) video.pause();
-    segment = true;
-  }
-  function paint() {
+  function display() {
+    const shot = current(),
+      p = person(shot.focus);
+    const availability = !p.blob
+      ? "Mangler opptak fra " + p.name + "."
+      : position < p.offset
+        ? "Sporet til " + p.name + " starter ved " + stamp(p.offset) + "."
+        : position >= p.end
+          ? "Sporet til " + p.name + " er avsluttet."
+          : "";
+    const message = playbackError || availability;
+    if ($("trackMessage").textContent !== message)
+      $("trackMessage").textContent = message;
     slider.value = position;
-    $("time").textContent = clock(position) + " / " + clock(s.duration);
+    $("time").textContent = stamp(position) + " / " + clock(s.duration);
     $("play").textContent = playing ? "Pause" : "Spill av";
+    if (lastShot !== shot) {
+      lastShot = shot;
+      for (const b of $("trackList").children)
+        b.setAttribute(
+          "aria-pressed",
+          String(!shot.boardFront && b.dataset.id === p.id),
+        );
+      $("boardFront").setAttribute("aria-pressed", String(shot.boardFront));
+      $("cameraSize").value = Math.round(
+        shot.boxes.find((b) => b.id === p.id).size * 100,
+      );
+      $("trackCaption").textContent =
+        p.name + " · mikrofon" + (p.interrupted ? " · avbrutt spor" : "");
+    }
     target();
-    picture();
+  }
+  function render(force = false) {
+    const shot = current();
+    stage.sync(position, playing, force, shot);
+    stage.draw(position, shot);
+    display();
   }
   function pause() {
     playing = false;
     cancelAnimationFrame(frame);
-    video.pause();
-    paint();
+    stage.hold();
+    display();
+  }
+  function seek(t) {
+    if (exporting) return;
+    peek = null;
+    position = clamp(t, 0, s.duration);
+    origin = performance.now() - position * 1000;
+    render(true);
   }
   function tick() {
-    if (!playing) return;
-    // Use the playing media as clock inside a track, and the session clock in gaps.
-    if (segment && !video.paused && !video.seeking && !video.ended) {
-      position = Math.max(
-        person.offset,
-        Math.min(person.end, video.currentTime + person.offset),
-      );
-      origin = performance.now() - position * 1000;
-    } else position = Math.min(s.duration, (performance.now() - origin) / 1000);
-    if (position >= s.duration) {
-      position = s.duration;
+    if (!playing || closed) return;
+    position = Math.min(s.duration, (performance.now() - origin) / 1000);
+    if (peek && shotAt(edit.cuts, position).t > peek.t) peek = null;
+    render();
+    if (position >= s.duration) pause();
+    else frame = requestAnimationFrame(tick);
+  }
+  $("play").onclick = async () => {
+    if (playing) {
       pause();
       return;
     }
-    syncVideo();
-    paint();
-    frame = requestAnimationFrame(tick);
+    if (opening || exporting) return;
+    if (position >= s.duration) seek(0);
+    opening = true;
+    try {
+      await stage.prepare(position);
+      if (closed || exporting) return;
+      playing = true;
+      origin = performance.now() - position * 1000;
+      tick();
+    } catch (e) {
+      status(e.message);
+    } finally {
+      opening = false;
+    }
+  };
+  slider.max = s.duration;
+  slider.oninput = () => seek(Number(slider.value));
+  $("rewind").onclick = () => seek(position - 5);
+  $("forward").onclick = () => seek(position + 5);
+  function editList() {
+    const rows = edit.cuts.map((shot, i) => {
+      const row = el("div", "cut-row"),
+        jump = el(
+          "button",
+          "subtle",
+          stamp(shot.t) +
+            " · " +
+            person(shot.focus).name +
+            (shot.boardFront ? " · tavle" : ""),
+        );
+      jump.onclick = () => seek(shot.t);
+      row.append(jump);
+      if (i) {
+        const del = el("button", "subtle", "Fjern bytte");
+        del.onclick = () => {
+          edit.cuts.splice(i, 1);
+          peek = null;
+          editList();
+          render();
+          save();
+        };
+        row.append(del);
+      }
+      return row;
+    });
+    $("cuts").replaceChildren(...rows);
   }
-  function seek(t) {
-    position = Math.min(s.duration, Math.max(0, t));
-    origin = performance.now() - position * 1000;
-    syncVideo(true);
-    paint();
+  function commit(shot) {
+    const t = Math.min(s.duration, Math.floor(position * 1000) / 1000);
+    const last = shotAt(edit.cuts, t);
+    shot.t = t - last.t < 0.045 ? last.t : t;
+    edit.cuts = edit.cuts.filter((c) => c.t !== shot.t);
+    edit.cuts.push(shot);
+    edit.cuts.sort((a, b) => a.t - b.t);
+    peek = null;
+    editList();
+    render();
+    save();
   }
-  function select(p, t = position) {
-    video.pause();
-    segment = false;
-    person = p;
-    position = t;
-    origin = performance.now() - t * 1000;
-    video.removeAttribute("src");
-    if (p.blob) video.src = url(p.blob);
-    video.load();
-    $("trackCaption").textContent =
-      p.name +
-      " · kamera og mikrofon" +
-      (p.interrupted ? " · avbrutt spor" : "");
-    for (const b of $("trackList").children)
-      b.setAttribute("aria-pressed", String(b.dataset.id === p.id));
-    shownImage = undefined;
-    syncVideo(true);
-    paint();
+  function bringForward(shot, id) {
+    shot.focus = id;
+    shot.boardFront = false;
+    const i = shot.boxes.findIndex((b) => b.id === id);
+    shot.boxes.push(...shot.boxes.splice(i, 1));
   }
+  $("trackList").replaceChildren(
+    ...s.people.map((p) => {
+      const b = el("button", "", p.name + " fremst");
+      b.dataset.id = p.id;
+      b.onclick = () => {
+        const shot = structuredClone(current());
+        bringForward(shot, p.id);
+        commit(shot);
+      };
+      return b;
+    }),
+  );
+  $("boardFront").onclick = () => {
+    const shot = structuredClone(current());
+    shot.boardFront = !shot.boardFront;
+    commit(shot);
+  };
+  $("cameraSize").oninput = () => {
+    pause();
+    const shot = structuredClone(current()),
+      b = shot.boxes.find((x) => x.id === shot.focus);
+    b.size = Number($("cameraSize").value) / 100;
+    b.x = clamp(b.x, 0, 1 - b.size);
+    b.y = clamp(b.y, 0, 1 - b.size);
+    shot.boardFront = false;
+    commit(shot);
+  };
+  function point(e) {
+    const r = canvas.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  }
+  canvas.onpointerdown = (e) => {
+    if (exporting || !e.isPrimary || e.button !== 0 || current().boardFront)
+      return;
+    const shot = structuredClone(current()),
+      [x, y] = point(e);
+    const b = shot.boxes.findLast(
+      (b) =>
+        x >= b.x &&
+        x <= b.x + b.size &&
+        y >= b.y &&
+        y <= b.y + b.size &&
+        person(b.id).blob &&
+        position >= person(b.id).offset &&
+        position < person(b.id).end,
+    );
+    if (!b) return;
+    pause();
+    bringForward(shot, b.id);
+    drag = { shot, b, dx: x - b.x, dy: y - b.y };
+    canvas.setPointerCapture(e.pointerId);
+    render();
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag) return;
+    const [x, y] = point(e),
+      { b, dx, dy } = drag;
+    b.x = clamp(x - dx, 0, 1 - b.size);
+    b.y = clamp(y - dy, 0, 1 - b.size);
+    stage.draw(position, drag.shot);
+  };
+  canvas.onpointerup = () => {
+    if (drag) {
+      const { shot } = drag;
+      drag = null;
+      commit(shot);
+    }
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = () => {
+    if (drag) {
+      drag = null;
+      render();
+    }
+  };
+  canvas.onkeydown = (e) => {
+    if (exporting) return;
+    const dirs = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    if (!dirs[e.key]) return;
+    e.preventDefault();
+    pause();
+    const shot = structuredClone(current()),
+      b = shot.boxes.find((b) => b.id === shot.focus),
+      [dx, dy] = dirs[e.key];
+    b.x = clamp(b.x + 0.02 * dx, 0, 1 - b.size);
+    b.y = clamp(b.y + 0.02 * dy, 0, 1 - b.size);
+    shot.boardFront = false;
+    commit(shot);
+  };
+  function ranges() {
+    $("rangeLabel").textContent = stamp(edit.start) + " – " + stamp(edit.end);
+    $("clipList").replaceChildren(
+      ...edit.clips.map((r, i) => {
+        const li = el("li"),
+          jump = el("button", "subtle", stamp(r.start) + " – " + stamp(r.end)),
+          del = el("button", "subtle", "Fjern utdrag");
+        jump.onclick = () => seek(r.start);
+        del.onclick = () => {
+          edit.clips.splice(i, 1);
+          ranges();
+          save();
+        };
+        li.append(jump, del);
+        return li;
+      }),
+    );
+    $("exportState").textContent = edit.clips.length
+      ? "Filmen består av " + edit.clips.length + " utdrag i rekkefølgen over."
+      : "Filmen blir utdraget mellom start og slutt.";
+  }
+  $("markIn").onclick = () => {
+    edit.start = position;
+    if (edit.end < position) edit.end = s.duration;
+    ranges();
+    save();
+  };
+  $("markOut").onclick = () => {
+    edit.end = position;
+    if (edit.start > position) edit.start = 0;
+    ranges();
+    save();
+  };
+  $("resetRange").onclick = () => {
+    edit.start = 0;
+    edit.end = s.duration;
+    ranges();
+    save();
+  };
+  $("addClip").onclick = () => {
+    if (edit.end - edit.start < 0.1) {
+      status("Velg et utdrag på minst et tidels sekund.");
+      return;
+    }
+    edit.clips.push({ start: edit.start, end: edit.end });
+    ranges();
+    save();
+  };
+  $("exportFilm").onclick = async () => {
+    if (exporting || opening) return;
+    const selected = edit.clips.length
+      ? edit.clips
+      : [{ start: edit.start, end: edit.end }];
+    if (selected.some((r) => r.end - r.start < 0.1)) {
+      status("Velg et lengre utdrag.");
+      return;
+    }
+    pause();
+    peek = null;
+    const before = position;
+    exporting = new AbortController();
+    const controls = [
+      ...$("review").querySelectorAll("button,input,textarea,select"),
+    ].filter((b) => b !== $("cancelFilm") && !b.disabled);
+    controls.forEach((b) => (b.disabled = true));
+    $("cancelFilm").hidden = false;
+    $("exportState").textContent =
+      "Klargjør film. Hold fanen åpen mens filmen spilles inn.";
+    try {
+      const format = await renderFilm({
+        canvas,
+        stage,
+        title: s.title,
+        ranges: selected,
+        signal: exporting.signal,
+        onTime: (t) => {
+          position = t;
+          display();
+        },
+        onProgress: (t) => {
+          $("exportState").textContent = t;
+        },
+      });
+      $("exportState").textContent = "Filmen er eksportert som " + format + ".";
+    } catch (e) {
+      $("exportState").textContent =
+        e.name === "AbortError" ? "Eksport avbrutt." : e.message;
+    } finally {
+      exporting = null;
+      controls.forEach((b) => (b.disabled = false));
+      $("cancelFilm").hidden = true;
+      seek(before);
+    }
+  };
+  $("cancelFilm").onclick = () => exporting?.abort();
   function notes() {
     $("notes").replaceChildren(
       ...[...s.notes]
         .sort((a, b) => a.t - b.t)
         .map((n) => {
-          const p = s.people.find((p) => p.id === n.person),
-            row = el("div", "note-row"),
-            jump = el("button", "subtle", clock(n.t) + " · " + p.name);
-          jump.onclick = () => select(p, n.t);
+          const row = el("div", "note-row"),
+            jump = el(
+              "button",
+              "subtle",
+              clock(n.t) + " · " + person(n.person).name,
+            );
+          jump.onclick = () => {
+            seek(n.t);
+            peek = structuredClone(current());
+            bringForward(peek, n.person);
+            render();
+          };
           row.append(jump, el("p", "", n.text));
           return row;
         }),
     );
   }
-  $("reviewTitle").textContent = s.title;
-  $("trackList").replaceChildren(
-    ...s.people.map((p) => {
-      const b = el("button", "", p.name);
-      b.dataset.id = p.id;
-      b.onclick = () => select(p);
-      return b;
-    }),
-  );
-  slider.max = s.duration;
-  slider.oninput = () => seek(Number(slider.value));
   $("note").value = "";
   $("note").oninput = () => {
     if (!$("note").value.trim()) noteAnchor = null;
-    else noteAnchor ||= { person: person.id, t: position };
+    else noteAnchor ||= { t: position, person: current().focus };
     target();
   };
   $("noteForm").onsubmit = (e) => {
@@ -198,58 +416,32 @@ export function openReview(s, { persist, status, onExit }) {
     const text = $("note").value.trim();
     if (!text) return;
     s.notes.push({
-      ...(noteAnchor || { person: person.id, t: position }),
+      ...(noteAnchor || { t: position, person: current().focus }),
       text,
     });
     noteAnchor = null;
     $("note").value = "";
     notes();
     target();
-    saveNotes();
+    save();
   };
-  video.onloadedmetadata = () => {
-    if (!closed) {
-      syncVideo(true);
-      paint();
-    }
-  };
-  video.onended = () => {
-    if (playing) {
-      position = person.end;
-      origin = performance.now() - position * 1000;
-      segment = false;
-    }
-  };
-  video.onerror = () => {
-    if (!closed && person.blob && video.getAttribute("src"))
-      $("trackMessage").textContent =
-        "Nettleseren støtter ikke dette opptaket.";
-  };
-  $("play").onclick = () => {
-    if (playing) {
-      pause();
-      return;
-    }
-    if (position >= s.duration) seek(0);
-    playing = true;
-    origin = performance.now() - position * 1000;
-    syncVideo(true);
-    paint();
-    frame = requestAnimationFrame(tick);
-  };
+  $("messageLog").hidden = !s.messages?.length;
+  $("messageLog")
+    .querySelector("div")
+    .replaceChildren(
+      ...(s.messages || []).map((m) => {
+        const b = el("button", "subtle", clock(m.t) + " · " + m.text);
+        b.onclick = () => seek(m.t);
+        return b;
+      }),
+    );
   $("saveArchive").onclick = () => {
     try {
-      const data = encodeSession(s),
-        a = el("a"),
-        link = URL.createObjectURL(data);
-      a.href = link;
-      a.download =
-        (s.title.replace(/[\\/:*?"<>|]/g, "-") || "Kafédialog") + ".kafe";
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(link), 60000);
-      status("Øktfilen inneholder alle elevspor, bildene og lærernotatene.");
+      downloadBlob(
+        encodeSession(s),
+        s.title.replace(/[\\/:*?"<>|]/g, "-") + ".kafe",
+      );
+      status("Øktfilen er klar med kameraer, tavler, filmklipp og notater.");
     } catch (e) {
       status(e.message);
     }
@@ -262,13 +454,14 @@ export function openReview(s, { persist, status, onExit }) {
       return;
     closed = true;
     pause();
-    video.onloadedmetadata = video.onended = video.onerror = null;
-    video.removeAttribute("src");
-    video.load();
-    for (const value of urls.values()) URL.revokeObjectURL(value);
-    await storageReady;
+    stage.close();
+    await storage;
     onExit();
   };
+  $("reviewTitle").textContent = s.title;
+  $("trackMessage").textContent = "";
+  editList();
+  ranges();
   notes();
-  select(person);
+  render();
 }

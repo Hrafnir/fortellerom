@@ -1,5 +1,7 @@
 import { connectPeer, roomId, formatCode, send } from "./kafe-room.js";
 import { el } from "./view.js";
+import { cameraConstraints } from "./kafe-settings.js";
+import { makeBoard } from "./kafe-board.js";
 const $ = (id) => document.getElementById(id);
 export function joinStudent(code, name, status) {
   let conn,
@@ -11,7 +13,15 @@ export function joinStudent(code, name, status) {
     images = [],
     chosen = null,
     opening = false;
+  let resolution = 360,
+    started = 0;
+  $("teacherBanner").hidden = true;
   const hint = (t) => ($("studentHelp").textContent = t);
+  const board = makeBoard($("studentPicture"), $("boardTools"), {
+    time: () => (performance.now() - started) / 1000,
+    onMark: (mark) => send(conn, { type: "mark", mark }),
+    status: hint,
+  });
   const peer = connectPeer("fr-elev-" + crypto.randomUUID(), (t) => {
     if (!closed && !finished) status(t);
   });
@@ -22,7 +32,6 @@ export function joinStudent(code, name, status) {
   $("studentRecording").hidden = true;
   $("self").hidden = true;
   $("choices").replaceChildren();
-  $("studentPicture").textContent = "Venter på oppgavebilder.";
   hint(
     "Når læreren slipper deg inn, kan du dele kamera og mikrofon med lærerrommet.",
   );
@@ -42,6 +51,7 @@ export function joinStudent(code, name, status) {
   }
   function finish(message) {
     if (closed || finished) return;
+    board.stop();
     finished = true;
     release();
     status(message);
@@ -53,13 +63,7 @@ export function joinStudent(code, name, status) {
   function choose(id, notify = true) {
     chosen = id;
     const image = images.find((i) => i.id === id);
-    $("studentPicture").replaceChildren();
-    if (image) {
-      const img = new Image();
-      img.src = image.url;
-      img.alt = image.title;
-      $("studentPicture").append(img);
-    } else $("studentPicture").textContent = "Uten oppgavebilde";
+    board.setImage(id, image?.url);
     for (const b of $("choices").children)
       b.setAttribute("aria-pressed", String((b.dataset.id || null) === id));
     if (notify) send(conn, { type: "picture", id });
@@ -72,7 +76,7 @@ export function joinStudent(code, name, status) {
       title: i.title,
       url: URL.createObjectURL(new Blob([i.data], { type: "image/jpeg" })),
     }));
-    const options = [{ id: "", title: "Uten bilde" }, ...images];
+    const options = [{ id: "", title: "Blank tavle" }, ...images];
     $("choices").replaceChildren(
       ...options.map((i) => {
         const b = el("button", "", i.title);
@@ -115,6 +119,7 @@ export function joinStudent(code, name, status) {
       }
       if (msg.type === "welcome") {
         accepted = true;
+        resolution = msg.resolution || 360;
         $("studentTitle").textContent = msg.title;
         $("ready").hidden = false;
         status("Du er inne i rommet.");
@@ -124,7 +129,13 @@ export function joinStudent(code, name, status) {
       }
       if (!accepted) return;
       if (msg.type === "materials") materials(msg);
+      if (msg.type === "instruction") {
+        $("teacherBanner").querySelector("p").textContent = msg.text;
+        $("teacherBanner").hidden = false;
+      }
       if (msg.type === "recording") {
+        started = performance.now();
+        board.start();
         $("studentRecording").hidden = false;
         status("Læreren tar opp samtalen.");
         hint(
@@ -146,14 +157,9 @@ export function joinStudent(code, name, status) {
     opening = true;
     $("ready").disabled = true;
     try {
-      const incoming = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true },
-        video: {
-          width: { ideal: 640, max: 1280 },
-          height: { ideal: 360, max: 720 },
-          frameRate: { ideal: 20, max: 24 },
-        },
-      });
+      const incoming = await navigator.mediaDevices.getUserMedia(
+        cameraConstraints(resolution),
+      );
       if (closed || finished) {
         incoming.getTracks().forEach((t) => t.stop());
         return;

@@ -105,9 +105,17 @@ $("distribute").onclick = () => {
 $("minutes").oninput = () => {
   $("estimate").textContent =
     "Beregnet opptaksplass for 30 elever · " +
-    sizeText(estimate(Math.max(0, Number($("minutes").value) || 0))) +
-    " ved maks 720p.";
+    sizeText(
+      estimate(
+        Math.max(0, Number($("minutes").value) || 0),
+        $("resolution").value,
+      ),
+    ) +
+    " ved " +
+    $("resolution").value +
+    "p. Faktisk størrelse varierer.";
 };
+$("resolution").onchange = $("minutes").oninput;
 $("minutes").oninput();
 function mode(student) {
   $("teacher").hidden = student;
@@ -198,6 +206,8 @@ $("plan").onsubmit = (e) => {
     message("Oppretter ti bord …");
     const c = await call("/classes", "POST", {
       title: $("classTitle").value.trim(),
+      resolution: Number($("resolution").value),
+      format: $("format").value,
       groups,
     });
     try {
@@ -220,6 +230,11 @@ const receiptKey = (c) => "nedlasting/" + c.id + "/" + c.revision;
 function render(c) {
   active = c;
   $("dashTitle").textContent = c.title;
+  $("instructionForm").hidden = c.phase !== "recording";
+  const last = c.messages?.at(-1);
+  $("lastInstruction").textContent = last
+    ? (last.group ? "Bord " + last.group : "Alle bord") + " · " + last.text
+    : "";
   $("phase").textContent = phaseNames[c.phase];
   const ready = c.seats.filter((s) => s.ready).length,
     done = c.seats.filter((s) => s.done).length;
@@ -338,6 +353,21 @@ async function open(id) {
     if (!busy && !document.hidden) refresh().catch((e) => message(e.message));
   }, 4500);
 }
+for (let number = 1; number <= fields.length; number++) {
+  $("messageGroup").add(new Option("Bord " + number, String(number)));
+}
+$("instructionForm").onsubmit = (e) => {
+  e.preventDefault();
+  operate(async () => {
+    const updated = await call("/classes/" + active.id + "/message", "POST", {
+      group: Number($("messageGroup").value),
+      text: $("instruction").value.trim(),
+    });
+    render({ ...active, messages: updated.messages });
+    $("instruction").value = "";
+    message("Beskjeden er sendt.");
+  });
+};
 for (const action of ["start", "stop"])
   $(action).onclick = () =>
     operate(async () => {

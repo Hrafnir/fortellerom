@@ -188,6 +188,145 @@ section > .section-title {
   overflow-wrap: anywhere;
   color: var(--ink);
 }
+select {
+  font: inherit;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--line);
+  padding: 9px 12px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+.record-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+.board-tools,
+.cut-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+.board-tools input[type="color"] {
+  width: 2.6rem;
+  height: 2.4rem;
+  padding: 3px;
+}
+.board-tools input:not([type="color"]) {
+  flex: 1 1 180px;
+}
+.board-tools [aria-pressed="true"],
+#boardFront[aria-pressed="true"] {
+  background: #daebd8;
+  border-color: #386b51;
+}
+.board-tools .board-help {
+  flex-basis: 100%;
+}
+.board-help,
+#trackCaption,
+#rangeLabel,
+#exportState {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+.picture-stage:has(canvas),
+.film-stage {
+  background: white;
+  border: 1px solid var(--line);
+}
+.picture-stage canvas,
+.film-stage canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  touch-action: none;
+}
+.picture-stage canvas {
+  cursor: crosshair;
+}
+.film-stage {
+  border-radius: 8px;
+  overflow: hidden;
+}
+.film-stage canvas {
+  cursor: grab;
+}
+.film-stage canvas:focus-visible {
+  outline-offset: -3px;
+}
+.film-stage canvas:active {
+  cursor: grabbing;
+}
+.teacher-banner {
+  border-left: 5px solid #a65419;
+  background: #fff0d9;
+  padding: 12px 16px;
+  margin: 12px 0;
+  border-radius: 8px;
+}
+.teacher-banner p {
+  margin: 0.2em 0 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.instruction {
+  margin-block: 14px;
+}
+.editor-group {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.editor-group legend {
+  font-weight: 650;
+  padding: 0 5px;
+}
+.editor-group p,
+#clipList {
+  margin: 0;
+}
+.editor-group details {
+  padding: 0;
+  border: 0;
+}
+#cuts,
+.cut-row {
+  margin-block: 0.35rem;
+}
+#clipList:empty {
+  display: none;
+}
+#clipList li + li {
+  margin-top: 0.25rem;
+}
+.size-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.size-field input {
+  width: 110px;
+}
+#timeline {
+  width: 100%;
+}
+.transport output {
+  margin-left: auto;
+}
+#messageLog button {
+  display: block;
+  margin-top: 0.4rem;
+  text-align: left;
+}
 #trackMessage:empty {
   display: none;
 }

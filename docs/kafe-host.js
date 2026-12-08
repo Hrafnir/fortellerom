@@ -15,10 +15,17 @@ import {
   saveChunk,
   storeImported,
 } from "./kafe-store.js";
+import { recordingOptions } from "./kafe-settings.js";
+import { validMark, maxMarks } from "./kafe-ink.js";
 const $ = (id) => document.getElementById(id);
 export function hostRoom(title, status, onReview) {
   if (!window.MediaRecorder)
     throw Error("Nettleseren til læreren må støtte videoopptak.");
+  const resolution = Number($("resolution").value),
+    format = $("format").value;
+  const options = recordingOptions(resolution, format);
+  $("instruction").value = "";
+  $("lastInstruction").textContent = "";
   const session = newSession(title),
     code = roomCode(),
     members = new Map(),
@@ -90,7 +97,7 @@ export function hostRoom(title, status, onReview) {
             deny = el("button", "", "Avvis");
           accept.onclick = () => {
             m.approved = true;
-            send(m.conn, { type: "welcome", title });
+            send(m.conn, { type: "welcome", title, resolution });
             materials(m);
             refresh();
           };
@@ -129,6 +136,7 @@ export function hostRoom(title, status, onReview) {
       !group.every(ready) ||
       people.some((m) => !m.approved);
     $("startSession").hidden = phase !== "lobby";
+    $("instructionForm").hidden = phase !== "recording";
     $("stopSession").hidden = phase !== "recording";
     $("addPictures").disabled = phase !== "lobby" || loading;
   }
@@ -200,6 +208,26 @@ export function hostRoom(title, status, onReview) {
         return;
       }
       if (!m.approved) return;
+      if (
+        msg.type === "mark" &&
+        phase === "recording" &&
+        m.track &&
+        !m.stopped
+      ) {
+        const mark = msg.mark;
+        if (
+          validMark(mark, session.images) &&
+          m.track.drawings.length < maxMarks
+        ) {
+          const elapsed = seconds();
+          mark.t = Math.max(
+            m.track.drawings.at(-1)?.t || 0,
+            Math.min(elapsed, mark.t + m.track.offset),
+          );
+          m.track.drawings.push(mark);
+          persist(saveMeta(session));
+        }
+      }
       if (msg.type === "materials-ready" && phase === "lobby") {
         m.version = msg.version;
         refresh();
@@ -287,16 +315,7 @@ export function hostRoom(title, status, onReview) {
     }
   };
   function record(m) {
-    const mimeType = [
-      "video/webm;codecs=vp8,opus",
-      "video/mp4",
-      "video/webm",
-    ].find((t) => MediaRecorder.isTypeSupported(t));
-    const recorder = new MediaRecorder(m.stream, {
-      ...(mimeType ? { mimeType } : {}),
-      videoBitsPerSecond: 650000,
-      audioBitsPerSecond: 64000,
-    });
+    const recorder = new MediaRecorder(m.stream, options);
     const offset = seconds();
     const track = {
       id: crypto.randomUUID(),
@@ -306,6 +325,7 @@ export function hostRoom(title, status, onReview) {
       interrupted: false,
       mime: recorder.mimeType,
       history: [{ t: 0, image: m.selected }],
+      drawings: [],
       blob: null,
     };
     track.end = track.offset;
@@ -413,6 +433,20 @@ export function hostRoom(title, status, onReview) {
       status("Ingen elevspor ble startet. Lukk rommet og prøv igjen.");
     }
   }
+  $("instructionForm").onsubmit = (e) => {
+    e.preventDefault();
+    const text = $("instruction").value.trim();
+    if (phase !== "recording" || !text) return;
+    if (session.messages.length >= 250) {
+      status("Beskjedloggen er full.");
+      return;
+    }
+    session.messages.push({ t: seconds(), text });
+    for (const m of approved()) send(m.conn, { type: "instruction", text });
+    $("lastInstruction").textContent = text;
+    $("instruction").value = "";
+    persist(saveMeta(session));
+  };
   $("stopSession").onclick = finish;
   refresh();
   return {

@@ -1,13 +1,12 @@
+import { profiles, AUDIO_RATE } from "./kafe-settings.js";
 export const API = "https://fortellerom.hrafnir.chatgpt.site";
-export const VIDEO_RATE = 800000,
-  AUDIO_RATE = 64000,
-  PART_SIZE = 4 * 1024 * 1024;
+export const PART_SIZE = 4 * 1024 * 1024;
 export const sizeText = (n) =>
   n >= 1e9
     ? (n / 1e9).toLocaleString("nb-NO", { maximumFractionDigits: 2 }) + " GB"
     : (n / 1e6).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) + " MB";
-export const estimate = (minutes) =>
-  ((VIDEO_RATE + AUDIO_RATE) * 30 * 60 * minutes) / 8;
+export const estimate = (minutes, height = 720) =>
+  ((profiles[height].rate + AUDIO_RATE) * 30 * 60 * minutes) / 8;
 export const prettyCode = (code) => code.slice(0, 5) + "-" + code.slice(5);
 export async function request(
   path,

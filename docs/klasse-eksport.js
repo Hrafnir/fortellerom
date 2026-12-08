@@ -15,6 +15,7 @@ function headerFor(c, g, seats) {
     end: s.end,
     interrupted: !!s.interrupted,
     history: s.history,
+    drawings: [],
     asset: { type: s.mime, size: s.parts.reduce((a, p) => a + p.size, 0) },
   }));
   return {
@@ -27,6 +28,9 @@ function headerFor(c, g, seats) {
     images: [],
     people,
     notes: [],
+    messages: (c.messages || [])
+      .filter((m) => !m.group || m.group === g.number)
+      .map((m) => ({ t: Math.max(0, (m.at - c.start) / 1000), text: m.text })),
   };
 }
 export async function exportClass(c, token, handle, onProgress) {
@@ -72,6 +76,16 @@ export async function exportClass(c, token, handle, onProgress) {
       if (!seats.length) continue;
       const header = headerFor(c, g, seats),
         images = [];
+      for (const [index, seat] of seats.entries()) {
+        if (!seat.hasBoard) continue;
+        const { drawings } = await request(
+          root + "boards/" + g.number + "/" + seat.seat,
+          { token },
+        );
+        header.people[index].drawings = drawings.filter(
+          (mark) => mark.t <= seat.end,
+        );
+      }
       for (const i of g.images) {
         const img = await (
           await request(root + "img/" + i.id, { token, raw: true })

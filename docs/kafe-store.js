@@ -1,3 +1,5 @@
+import { maxMarks, validMark } from "./kafe-ink.js";
+import { validShot } from "./kafe-cut.js";
 const signature = "KAFEROM1";
 const bad = () => {
   throw Error("Øktfilen er skadet eller har et ukjent format.");
@@ -22,6 +24,7 @@ export function newSession(title) {
     images: [],
     people: [],
     notes: [],
+    messages: [],
     active: false,
   };
 }
@@ -50,6 +53,8 @@ export function encodeSession(session) {
       asset: blob ? asset(blob) : null,
     })),
     notes: session.notes,
+    messages: session.messages || [],
+    edit: session.edit,
   };
   const bytes = new TextEncoder().encode(JSON.stringify(header)),
     size = new DataView(new ArrayBuffer(4));
@@ -138,6 +143,15 @@ export async function decodeSession(file) {
       previous = c.t;
       return { t: c.t, image: c.image };
     });
+    const drawings = p.drawings || [];
+    if (
+      !Array.isArray(drawings) ||
+      drawings.length > maxMarks ||
+      !drawings.every(
+        (d, k) => validMark(d, images) && (!k || d.t >= drawings[k - 1].t),
+      )
+    )
+      bad();
     const blob =
       p.asset === null ? null : slice(p.asset, /^video\/(mp4|webm|ogg)(;|$)/i);
     return {
@@ -147,6 +161,7 @@ export async function decodeSession(file) {
       end: p.end,
       interrupted: !!p.interrupted,
       history,
+      drawings,
       blob,
       mime: blob?.type || "",
     };
@@ -162,6 +177,36 @@ export async function decodeSession(file) {
       bad();
     return { person: n.person, t: n.t, text: n.text };
   });
+  const messages = h.messages || [];
+  if (
+    !Array.isArray(messages) ||
+    messages.length > 250 ||
+    !messages.every((m) => m && finite(m.t) && label(m.text, 400))
+  )
+    bad();
+  const edit = h.edit;
+  const range = (r) =>
+    r &&
+    finite(r.start) &&
+    finite(r.end) &&
+    r.start <= r.end &&
+    r.end <= h.duration + 0.001;
+  if (
+    edit &&
+    (!range(edit) ||
+      !Array.isArray(edit.clips) ||
+      !edit.clips.every(range) ||
+      !Array.isArray(edit.cuts) ||
+      !edit.cuts.length ||
+      edit.cuts[0].t !== 0 ||
+      !edit.cuts.every(
+        (c, k) =>
+          validShot(c, people) &&
+          c.t <= h.duration &&
+          (!k || c.t > edit.cuts[k - 1].t),
+      ))
+  )
+    bad();
   if (pos !== file.size) bad();
   return {
     ...newSession(h.title),
@@ -170,6 +215,8 @@ export async function decodeSession(file) {
     images,
     people,
     notes,
+    messages,
+    edit,
   };
 }
 

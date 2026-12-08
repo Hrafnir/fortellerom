@@ -1,4 +1,5 @@
 /* Fortellerom's Sites worker. The R2 bucket is private to this binding. */
+import { maxMarks, validMark } from "../docs/kafe-ink.js";
 const FRONT = "https://hrafnir.github.io/fortellerom/";
 const ORIGIN = new URL(FRONT).origin;
 const enc = new TextEncoder();
@@ -238,6 +239,13 @@ async function handle(req, env) {
           title: clean(input.title),
           created: Date.now(),
           groups: taskData(input.groups),
+          resolution: [360, 480, 720].includes(input.resolution)
+            ? input.resolution
+            : 720,
+          format: ["auto", "webm", "mp4"].includes(input.format)
+            ? input.format
+            : "auto",
+          messages: [],
           phase: "draft",
           start: 0,
           stop: 0,
@@ -315,6 +323,24 @@ async function handle(req, env) {
       await put(b, ck, c, entry.etag);
       return json(c);
     }
+    if (action === "message" && m === "POST") {
+      ensure(c.phase === "recording", 409, "Økten tar ikke opp.");
+      const input = await body(req);
+      ensure(
+        Number.isInteger(input.group) && input.group >= 0 && input.group <= 10,
+        400,
+        "Ukjent bord.",
+      );
+      c.messages ||= [];
+      ensure(c.messages.length < 250, 409, "Beskjedloggen er full.");
+      c.messages.push({
+        at: Date.now(),
+        group: input.group,
+        text: clean(input.text, 400),
+      });
+      await put(b, ck, c, entry.etag);
+      return json({ messages: c.messages });
+    }
     if (action === "seal" && m === "POST") {
       if (c.phase === "sealed") return json(c);
       ensure(c.phase === "stopped", 409, "Stopp opptakene først.");
@@ -376,13 +402,20 @@ async function handle(req, env) {
     }
     if (action === "manifest" && m === "GET") {
       ensure(c.phase === "sealed", 409, "Leveransene er ikke ferdige.");
-      return json({ ...c, seats: await roster(b, c.id) });
+      const seats = await roster(b, c.id);
+      const prefix = dataPrefix(c.id) + "boards/";
+      const boards = new Set((await listing(b, prefix)).map((o) => o.key));
+      for (const s of seats)
+        s.hasBoard = boards.has(prefix + s.g + "/" + s.seat);
+      return json({ ...c, seats });
     }
     if (action === "file" && m === "GET") {
       ensure(c.phase === "sealed", 409, "Leveransene er ikke ferdige.");
       const path = v.slice(3).join("/");
       ensure(
-        /^(img\/[\w-]{1,64}|parts\/(?:10|[1-9])\/[0-2]\/\d{5})$/.test(path),
+        /^(img\/[\w-]{1,64}|parts\/(?:10|[1-9])\/[0-2]\/\d{5}|boards\/(?:10|[1-9])\/[0-2])$/.test(
+          path,
+        ),
         404,
         "Ukjent fil.",
       );
@@ -430,6 +463,11 @@ async function handle(req, env) {
     title: c.title,
     number: g.number,
     task: g.task,
+    resolution: c.resolution || 720,
+    format: c.format || "auto",
+    message: (c.messages || [])
+      .filter((x) => !x.group || x.group === g.number)
+      .at(-1),
     images: g.images,
     start: c.start,
     stop: c.stop,
@@ -513,6 +551,26 @@ async function handle(req, env) {
     409,
     "Opptaket er ikke åpent.",
   );
+  if (v[3] === "board" && m === "PUT") {
+    ensure(!s.done && !s.locked, 409, "Elevsporet er avsluttet.");
+    const { drawings } = await body(req);
+    ensure(
+      Array.isArray(drawings) &&
+        drawings.length <= maxMarks &&
+        drawings.every(
+          (d, i) => validMark(d, g.images) && (!i || d.t >= drawings[i - 1].t),
+        ),
+      400,
+      "Ugyldig tavlelogg.",
+    );
+    const path = dataPrefix(c.id) + "boards/" + g.number + "/" + slot;
+    const previous = await read(b, path);
+    if (!previous || previous.data.drawings.length < drawings.length) {
+      await put(b, path, { drawings }, previous?.etag);
+      await verifyStillPresent(b, c.id, path);
+    }
+    return json({ ok: true });
+  }
   if (v[3] === "part" && m === "PUT") {
     ensure(
       /^\d{1,5}$/.test(v[4]) && Number(v[4]) < maxParts && !s.done && !s.locked,

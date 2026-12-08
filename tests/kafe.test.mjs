@@ -12,6 +12,8 @@ import {
   cleanCode,
   formatCode,
 } from "../docs/kafe-room.js";
+import { initialShot, shotAt } from "../docs/kafe-cut.js";
+import { visibleMarks } from "../docs/kafe-ink.js";
 function fixture() {
   const s = newSession("Samtale");
   s.duration = 30;
@@ -61,6 +63,52 @@ test("incomplete recordings and references outside the current session are rejec
   await assert.rejects(decodeSession(encodeSession(s)));
   s.notes = [];
   s.people[1].history.push({ t: 2, image: null });
+  await assert.rejects(decodeSession(encodeSession(s)));
+});
+test("board history, undo, teacher cues and film edits survive a file round trip", async () => {
+  const s = fixture(),
+    first = initialShot(s.people),
+    second = { ...first, t: 8, focus: "Eva", boardFront: true };
+  s.messages = [{ t: 7, text: "Bytt synspunkt" }];
+  s.edit = {
+    start: 2,
+    end: 22,
+    clips: [
+      { start: 2, end: 5 },
+      { start: 16, end: 22 },
+    ],
+    cuts: [first, second],
+  };
+  const pen = {
+      kind: "pen",
+      color: "#000000",
+      t: 1,
+      image: null,
+      points: [
+        [0, 0, 0],
+        [700, 800, 520],
+      ],
+    },
+    text = {
+      kind: "text",
+      color: "#224499",
+      t: 3,
+      image: "fjord",
+      text: "Fjord",
+      x: 90,
+      y: 85,
+    },
+    undo = { kind: "undo", t: 10, image: null };
+  s.people[0].drawings = [pen, text, undo];
+  const copy = await decodeSession(encodeSession(s));
+  assert.deepEqual(copy.edit, s.edit);
+  assert.deepEqual(copy.messages, s.messages);
+  assert.deepEqual(visibleMarks(copy.people[0].drawings, null, 5), [pen]);
+  assert.deepEqual(visibleMarks(copy.people[0].drawings, null, 11), []);
+  assert.deepEqual(visibleMarks(copy.people[0].drawings, "fjord", 11), [text]);
+  assert.deepEqual(shotAt(copy.edit.cuts, 7.9), first);
+  assert.deepEqual(shotAt(copy.edit.cuts, 8), second);
+  s.edit.cuts[1].focus = "ukjent";
   await assert.rejects(decodeSession(encodeSession(s)));
 });
 test("room codes round trip through display and keyboard entry", () => {

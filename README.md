@@ -38,7 +38,15 @@ Klargjorte elevmaskiner starter på en felles tidslinje. Hver maskin sender sitt
 
 Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og én spillbar `.kafe`-fil per bord med opptak. Nedlastingen kontrollerer SHA-256 for hver videodel. Pakk ut ZIP-filen og åpne gruppefilene i Kafédialog for å bytte elev og ta tidsfestede notater. Når læreren har kontrollert den lokale ZIP-filen, kvitterer læreren i panelet. Tjenesten sletter elevspor, navn, oppgaver, bilder og gruppekoder fra øktens aktive lager. Leverandørens driftslogger og eventuelle sikkerhetskopier følger leverandørens rutiner.
 
-Opptakene er begrenset til 1280 × 720 og 24 bilder per sekund. Med målrater på 800 kbit/s video og 64 kbit/s lyd blir plassbehovet for 30 elever omtrent 2,9 GB ved 15 minutter, 5,8 GB ved 30 minutter og 11,7 GB ved 60 minutter. Dette er desimale GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder.
+Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
+
+### Tavle, beskjeder og filmklipp
+
+Under opptaket kan eleven velge et oppgavebilde eller **Blank tavle**, tegne med penn og plassere tastaturtekst. Hver elev har sin egen tavle. Skrift, streker, bildeskift og angrehandlinger følger elevens tidslinje. I klassepanelet kan læreren sende en beskjed til ett bord eller alle ti. I enkeltrommet går beskjeden til hele rommet.
+
+Åpne gruppefilen i Kafédialog. Velg en elev for å høre mikrofonen og se hva eleven hadde på tavlen. Dra kameraruten, endre størrelsen eller velg **Tavle fremst**. Byttet gjelder fra avspillingsposisjonen og kan fjernes under **Bildebytter**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
+
+Bruk **Sett start her** og **Sett slutt her** for å velge et klipp. For en film med flere utdrag, legg dem til i ønsket rekkefølge. **Lagre film på maskinen** spiller inn det valgte utsnittet med tavle, kameraruter og valgt mikrofon i sanntid. Hold fanen synlig under eksport. **Last ned øktfil** lagrer alle originalsporene, tavlene, lærerbeskjedene, notatene og klippevalgene for senere redigering.
 
 GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-worker.mjs` med R2-bindingen `BUCKET`. Hemmelighetene `CLASS_TEACHER_EMAIL` og `CLASS_SIGNING_KEY` settes i Sites. Lærerinnlogging gir en kortvarig tilgangsnøkkel. Elevtilgang er begrenset til eget spor og gruppens oppgavebilder. ZIP-biblioteket client-zip 2.6.0 og lisensen ligger i `docs/vendor/`.
 

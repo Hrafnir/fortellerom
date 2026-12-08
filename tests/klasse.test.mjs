@@ -74,7 +74,12 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
     images: [],
   }));
   const c = await (
-      await api("/classes", teacher, "POST", { title: "Test", groups })
+      await api("/classes", teacher, "POST", {
+        title: "Test",
+        groups,
+        resolution: 360,
+        format: "webm",
+      })
     ).json(),
     path = "/classes/" + c.id;
   assert.equal((await api(path, null)).status, 401);
@@ -90,6 +95,8 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
         assert.equal(r.status, 200);
         const data = await r.json();
         assert.equal(data.task, g.task);
+        assert.equal(data.resolution, 360);
+        assert.equal(data.format, "webm");
         const route = group + "/" + data.seat;
         assert.equal((await api(route + "/ready", token, "POST")).status, 200);
         return { token, route };
@@ -112,6 +119,69 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
     403,
   );
   await api(path + "/start", teacher, "POST");
+  assert.equal(
+    (
+      await api(path + "/message", pupils[0].token, "POST", {
+        text: "Hei",
+        group: 1,
+      })
+    ).status,
+    401,
+  );
+  await api(path + "/message", teacher, "POST", {
+    text: "Bytt rolle",
+    group: 0,
+  });
+  await api(path + "/message", teacher, "POST", {
+    text: "Se på bildet",
+    group: 1,
+  });
+  assert.equal(
+    (await (await api(pupils[0].route + "/status", pupils[0].token)).json())
+      .message.text,
+    "Se på bildet",
+  );
+  assert.equal(
+    (await (await api(pupils[3].route + "/status", pupils[3].token)).json())
+      .message.text,
+    "Bytt rolle",
+  );
+  const drawings = [
+    {
+      t: 1,
+      image: null,
+      kind: "pen",
+      color: "#284da2",
+      points: [
+        [20, 900, 0],
+        [30, 850, 80],
+      ],
+    },
+  ];
+  assert.equal(
+    (
+      await api(pupils[0].route + "/board", pupils[1].token, "PUT", {
+        drawings,
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await api(pupils[0].route + "/board", pupils[0].token, "PUT", {
+        drawings: [{ t: 1 }],
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await api(pupils[0].route + "/board", pupils[0].token, "PUT", {
+        drawings,
+      })
+    ).status,
+    200,
+  );
   await api(path + "/stop", teacher, "POST");
   assert.equal((await api(path + "/seal", teacher, "POST")).status, 409);
   await Promise.all(
@@ -148,6 +218,14 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
   assert.equal(seal.phase, "sealed");
   const manifest = await (await api(path + "/manifest", teacher)).json();
   assert.equal(manifest.seats.length, 30);
+  const drawn = manifest.seats.find((s) => s.g === 1 && s.hasBoard);
+  const boardPath = path + "/file/boards/1/" + drawn.seat;
+  assert.deepEqual(
+    (await (await api(boardPath, teacher)).json()).drawings,
+    drawings,
+  );
+  assert.equal((await api(boardPath, pupils[0].token)).status, 401);
+  assert.equal(estimate(30, 360), 2794500000);
   assert.ok(manifest.seats.every((s) => s.done && !s.secret));
   assert.equal(
     await (await api(path + "/file/parts/10/2/00000", teacher)).text(),

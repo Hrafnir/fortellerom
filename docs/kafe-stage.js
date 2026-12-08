@@ -1,0 +1,159 @@
+import { imageAt } from "./kafe-store.js";
+import { drawBoard, contain } from "./kafe-board.js";
+import { shotAt } from "./kafe-cut.js";
+
+export function makeStage(s, canvas, repaint, mediaError) {
+  const ctx = canvas.getContext("2d"),
+    urls = [],
+    videos = new Map(),
+    images = new Map();
+  let audio,
+    mix,
+    closed = false;
+  function url(blob) {
+    const value = URL.createObjectURL(blob);
+    urls.push(value);
+    return value;
+  }
+  for (const i of s.images) {
+    const img = new Image();
+    img.onload = repaint;
+    img.onerror = () => mediaError("Et oppgavebilde kunne ikke åpnes.");
+    img.src = url(i.blob);
+    images.set(i.id, img);
+  }
+  for (const p of s.people.filter((p) => p.blob)) {
+    const video = document.createElement("video");
+    video.preload = "auto";
+    video.playsInline = true;
+    video.onloadeddata = video.onseeked = repaint;
+    video.onerror = () => {
+      if (!closed)
+        mediaError("Nettleseren kunne ikke lese sporet til " + p.name + ".");
+    };
+    video.src = url(p.blob);
+    videos.set(p.id, { p, video, active: false, gain: null });
+  }
+  async function enableAudio() {
+    if (!audio) {
+      audio = new AudioContext();
+      mix = audio.createMediaStreamDestination();
+      for (const source of videos.values()) {
+        const gain = audio.createGain();
+        gain.gain.value = 0;
+        audio.createMediaElementSource(source.video).connect(gain);
+        gain.connect(mix);
+        gain.connect(audio.destination);
+        source.gain = gain;
+      }
+    }
+    if (audio.state !== "running") await audio.resume();
+  }
+  function sync(t, play, force = false, shot = shotAt(s.edit.cuts, t)) {
+    for (const source of videos.values()) {
+      const { video, p, gain } = source,
+        visible = t >= p.offset && t < p.end;
+      if (gain) gain.gain.value = visible && p.id === shot.focus ? 1 : 0;
+      if (!visible) {
+        video.pause();
+        source.active = false;
+        continue;
+      }
+      const local = t - p.offset;
+      if (
+        video.readyState >= 1 &&
+        !video.seeking &&
+        Math.abs(video.currentTime - local) >
+          (force || !play || !source.active ? 0.035 : 0.45)
+      )
+        video.currentTime = local;
+      if (play && video.paused && !video.error && video.readyState >= 2) {
+        video.play().catch((e) => {
+          if (!closed && e.name !== "AbortError")
+            mediaError("Kunne ikke spille av " + p.name + ".");
+        });
+      } else if (!play && !video.paused) video.pause();
+      source.active = true;
+    }
+  }
+  function draw(t, override) {
+    const shot = override || shotAt(s.edit.cuts, t),
+      focus = s.people.find((p) => p.id === shot.focus),
+      id = imageAt(focus, t),
+      w = canvas.width,
+      h = canvas.height;
+    drawBoard(ctx, images.get(id), focus.drawings, id, t);
+    if (shot.boardFront) return;
+    for (const b of shot.boxes) {
+      const source = videos.get(b.id);
+      if (!source || t < source.p.offset || t >= source.p.end) continue;
+      const x = b.x * w,
+        y = b.y * h,
+        bw = b.size * w,
+        bh = b.size * h;
+      ctx.fillStyle = "#243831";
+      ctx.fillRect(x, y, bw, bh);
+      if (source.video.readyState >= 2)
+        contain(ctx, source.video, x, y, bw, bh);
+      ctx.fillStyle = "rgba(15,32,27,.86)";
+      const font = Math.max(13, Math.round(bh * 0.09));
+      ctx.font = "600 " + font + "px system-ui, sans-serif";
+      ctx.fillRect(x, y + bh - font * 1.6, bw, font * 1.6);
+      ctx.fillStyle = "white";
+      ctx.textBaseline = "middle";
+      ctx.fillText(source.p.name, x + 7, y + bh - font * 0.78, bw - 14);
+    }
+  }
+  function hold() {
+    for (const { video } of videos.values()) video.pause();
+  }
+  async function prepare(t) {
+    await enableAudio();
+    const deadline = performance.now() + 12000;
+    while (!closed) {
+      sync(t, false, true);
+      let ready = true;
+      for (const { p, video } of videos.values()) {
+        if (video.error)
+          throw Error("Nettleseren kunne ikke lese sporet til " + p.name + ".");
+        if (
+          t >= p.offset &&
+          t < p.end &&
+          (video.readyState < 2 ||
+            video.seeking ||
+            Math.abs(video.currentTime - (t - p.offset)) > 0.16)
+        )
+          ready = false;
+      }
+      if ([...images.values()].some((img) => !img.complete)) ready = false;
+      if (ready) {
+        draw(t);
+        return;
+      }
+      if (performance.now() > deadline)
+        throw Error("Kunne ikke klargjøre opptaket på valgt tidspunkt.");
+      await new Promise((r) => setTimeout(r, 35));
+    }
+  }
+  return {
+    draw,
+    sync,
+    hold,
+    prepare,
+    enableAudio,
+    audioTrack: () => mix.stream.getAudioTracks()[0],
+    close() {
+      closed = true;
+      hold();
+      for (const { video } of videos.values()) {
+        video.onloadeddata = video.onseeked = video.onerror = null;
+        video.removeAttribute("src");
+        video.load();
+      }
+      for (const img of images.values()) img.onload = img.onerror = null;
+      mix?.stream.getTracks().forEach((t) => t.stop());
+      audio?.close().catch(() => {});
+      for (const u of urls) URL.revokeObjectURL(u);
+    },
+  };
+}

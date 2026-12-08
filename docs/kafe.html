@@ -43,8 +43,25 @@
                 id="topic"
                 required
                 maxlength="120"
-                placeholder="Hva skal elevene snakke om?" /></label
-            ><button class="primary">Opprett rom</button>
+                placeholder="Hva skal elevene snakke om?"
+            /></label>
+            <div class="record-settings">
+              <label
+                >Størrelse på elevopptak<select id="resolution">
+                  <option value="360">360p · lite kamerabilde</option>
+                  <option value="480">480p · middels</option>
+                  <option value="720">720p · høyest detalj</option>
+                </select></label
+              >
+              <label
+                >Filmformat<select id="format">
+                  <option value="auto">Automatisk</option>
+                  <option value="webm">WebM</option>
+                  <option value="mp4">MP4</option>
+                </select></label
+              >
+            </div>
+            <button class="primary">Opprett rom</button>
           </form>
           <form class="panel card" id="joinForm">
             <h2>Elev · Bli med</h2>
@@ -116,8 +133,25 @@
             </button>
           </div>
         </div>
+        <form class="card panel instruction" id="instructionForm" hidden>
+          <h2>Gi en ny beskjed</h2>
+
+          <label
+            >Beskjed til elevene<input
+              id="instruction"
+              maxlength="400"
+              required
+              placeholder="Bytt synspunkt med en medelev"
+          /></label>
+          <button class="primary">Send beskjed</button>
+          <output id="lastInstruction"></output>
+        </form>
       </section>
       <section id="student" hidden>
+        <div class="teacher-banner" id="teacherBanner" role="alert" hidden>
+          <strong>Beskjed fra læreren</strong>
+          <p></p>
+        </div>
         <div class="section-title">
           <h2 id="studentTitle">Elevrom</h2>
           <button class="leave">Forlat rommet</button>
@@ -126,6 +160,7 @@
           <div class="panel card">
             <h2>Oppgavebilder</h2>
             <div class="picture-stage" id="studentPicture"></div>
+            <div id="boardTools" class="board-tools"></div>
             <div id="choices" class="gallery"></div>
           </div>
           <div class="panel card">
@@ -148,30 +183,80 @@
         </div>
         <div class="review-layout">
           <div class="panel card">
-            <h2>Velg elevspor</h2>
-            <div id="trackList" class="track-list"></div>
-            <div class="screens">
-              <figure>
-                <video id="playVideo" playsinline preload="auto"></video>
-                <figcaption id="trackCaption"></figcaption>
-              </figure>
-              <figure>
-                <div id="reviewPicture" class="picture-stage"></div>
-                <figcaption>Elevens oppgavebilde</figcaption>
-              </figure>
+            <div class="section-title">
+              <h2>Filmklipp</h2>
+              <span id="trackCaption"></span>
             </div>
-            <p id="trackMessage" role="status"></p>
+            <div class="film-stage">
+              <canvas
+                id="filmCanvas"
+                width="1280"
+                height="720"
+                tabindex="0"
+                aria-label="Filmbilde. Dra et kamera for å flytte det, eller bruk piltastene for valgt elev."
+              ></canvas>
+            </div>
             <div class="transport">
-              <button id="play">Spill av</button
-              ><input
-                type="range"
-                id="timeline"
-                min="0"
-                step="0.01"
-                value="0"
-                aria-label="Tid i samtalen"
-              /><output id="time"></output>
+              <button id="rewind" aria-label="Spol 5 sekunder tilbake">
+                −5 s
+              </button>
+              <button id="play" class="primary">Spill av</button>
+              <button id="forward" aria-label="Spol 5 sekunder frem">
+                +5 s
+              </button>
+              <output id="time"></output>
             </div>
+            <input
+              type="range"
+              id="timeline"
+              min="0"
+              step="0.01"
+              value="0"
+              aria-label="Tid i samtalen"
+            />
+            <p id="trackMessage" role="status"></p>
+            <fieldset class="editor-group">
+              <legend>Bilde og mikrofon fra dette tidspunktet</legend>
+              <div id="trackList" class="track-list"></div>
+              <div class="actions">
+                <button id="boardFront">Tavle fremst</button
+                ><label class="size-field"
+                  >Kamerastørrelse<input
+                    type="range"
+                    min="14"
+                    max="55"
+                    step="1"
+                    id="cameraSize"
+                /></label>
+              </div>
+              <p class="board-help">
+                Velg en elev for å høre mikrofonen og se tavlen deres. Dra
+                kameraruten for å flytte den. Endringene følger tidslinjen.
+              </p>
+              <details>
+                <summary>Bildebytter</summary>
+                <div id="cuts"></div>
+              </details>
+            </fieldset>
+            <fieldset class="editor-group">
+              <legend>Klipp og lagre</legend>
+              <div class="actions">
+                <button id="markIn">Sett start her</button
+                ><button id="markOut">Sett slutt her</button
+                ><output id="rangeLabel"></output>
+              </div>
+              <div class="actions">
+                <button id="addClip">Legg til utdrag</button
+                ><button id="resetRange">Velg hele økten</button>
+              </div>
+              <ol id="clipList"></ol>
+              <div class="actions">
+                <button id="exportFilm" class="primary">
+                  Lagre film på maskinen</button
+                ><button id="cancelFilm" hidden>Avbryt eksport</button>
+              </div>
+              <output id="exportState" role="status"></output>
+            </fieldset>
           </div>
           <aside class="panel card">
             <h2>Lærernotater</h2>
@@ -187,6 +272,10 @@
               ><button>Legg til notat</button>
             </form>
             <div id="notes"></div>
+            <details id="messageLog">
+              <summary>Lærerbeskjeder i økten</summary>
+              <div></div>
+            </details>
           </aside>
         </div>
       </section>

@@ -63,6 +63,22 @@
                 required
             /></label>
           </div>
+          <div class="record-settings">
+            <label
+              >Størrelse på elevopptak<select id="resolution">
+                <option value="360">360p · lite kamerabilde</option>
+                <option value="480">480p · middels</option>
+                <option value="720">720p · høyest detalj</option>
+              </select></label
+            >
+            <label
+              >Filmformat<select id="format">
+                <option value="auto">Automatisk</option>
+                <option value="webm">WebM</option>
+                <option value="mp4">MP4</option>
+              </select></label
+            >
+          </div>
           <p id="estimate"></p>
           <div class="segmented fit">
             <button type="button" id="common" aria-pressed="true">
@@ -140,6 +156,23 @@
               ><button id="erase" disabled>Slett økten fra serveren</button>
             </div>
           </div>
+          <form class="card panel instruction" id="instructionForm" hidden>
+            <h2>Gi en ny beskjed</h2>
+            <label
+              >Mottakere<select id="messageGroup">
+                <option value="0">Alle bord</option>
+              </select></label
+            >
+            <label
+              >Beskjed til elevene<input
+                id="instruction"
+                maxlength="400"
+                required
+                placeholder="Bytt synspunkt med en medelev"
+            /></label>
+            <button class="primary">Send beskjed</button>
+            <output id="lastInstruction"></output>
+          </form>
           <div id="groupStatus" class="group-grid"></div>
         </section>
       </section>
@@ -169,6 +202,10 @@
           ><button class="primary">Bli med</button>
         </form>
         <section id="desk" hidden>
+          <div class="teacher-banner" id="teacherBanner" role="alert" hidden>
+            <strong>Beskjed fra læreren</strong>
+            <p></p>
+          </div>
           <div class="section-title">
             <h2 id="groupName"></h2>
             <strong id="pupilState"></strong>
@@ -178,6 +215,7 @@
               <h2>Oppgaven</h2>
               <p id="prompt"></p>
               <div id="picture" class="picture-stage">Uten oppgavebilde</div>
+              <div id="boardTools" class="board-tools"></div>
               <div class="gallery" id="choices"></div>
             </div>
             <div class="panel card">

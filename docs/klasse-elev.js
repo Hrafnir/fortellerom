@@ -1,11 +1,6 @@
-import {
-  request,
-  prettyCode,
-  VIDEO_RATE,
-  AUDIO_RATE,
-  PART_SIZE,
-  sizeText,
-} from "./klasse-api.js";
+import { request, prettyCode, PART_SIZE, sizeText } from "./klasse-api.js";
+import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
+import { makeBoard } from "./kafe-board.js";
 const $ = (s) => document.getElementById(s);
 const db = new Promise((ok, fail) => {
   const r = indexedDB.open("fortellerom-klasse-utboks", 1);
@@ -54,6 +49,14 @@ export function studentMode(message) {
     images = new Map();
   const api = (action, o = {}) => request(path + "/" + action, { token, ...o });
   const help = (t) => ($("uploadState").textContent = t);
+  const board = makeBoard($("picture"), $("boardTools"), {
+    time: () => meta.offset + (performance.now() - recordStart) / 1000,
+    onMark: (mark) => {
+      meta.drawings.push(mark);
+      remember();
+    },
+    status: help,
+  });
   function stopCamera() {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -61,14 +64,7 @@ export function studentMode(message) {
   }
   function choose(id) {
     selected = id;
-    const area = $("picture");
-    area.replaceChildren();
-    if (id && images.has(id)) {
-      const img = new Image();
-      img.src = images.get(id).url;
-      img.alt = images.get(id).title;
-      area.append(img);
-    } else area.textContent = "Uten oppgavebilde";
+    board.setImage(id, images.get(id)?.url);
     for (const b of $("choices").children)
       b.setAttribute("aria-pressed", String((b.dataset.image || null) === id));
     if (rec?.state === "recording")
@@ -137,8 +133,32 @@ export function studentMode(message) {
         await localDB(cacheKey(i), "delete").catch(() => {});
         help("Sendt til serveren · " + sizeText(meta.bytes));
       }
-      if (ended && meta.sent === meta.count && meta.count) {
-        await api("finish", { method: "POST", data: meta });
+      if ((meta.drawings?.length || 0) > (meta.drawingsSent || 0)) {
+        const length = meta.drawings.length;
+        await api("board", {
+          method: "PUT",
+          data: { drawings: meta.drawings.slice(0, length) },
+        });
+        meta.drawingsSent = length;
+        await remember();
+      }
+      if (
+        ended &&
+        meta.sent === meta.count &&
+        meta.count &&
+        (meta.drawings?.length || 0) === (meta.drawingsSent || 0)
+      ) {
+        await api("finish", {
+          method: "POST",
+          data: {
+            count: meta.count,
+            mime: meta.mime,
+            offset: meta.offset,
+            duration: meta.duration,
+            history: meta.history,
+            interrupted: meta.interrupted,
+          },
+        });
         submitted = true;
         clearInterval(timer);
         await localDB(key, "delete").catch(() => {});
@@ -156,6 +176,7 @@ export function studentMode(message) {
   function stop() {
     clearTimeout(startTimer);
     if (rec?.state === "recording") {
+      board.stop();
       stoppedSeconds = (performance.now() - recordStart) / 1000;
       rec.stop();
       $("pupilState").textContent = "Leverer …";
@@ -164,15 +185,11 @@ export function studentMode(message) {
   }
   function start() {
     if (!stream || rec || ended || info.phase !== "recording") return;
-    const mime = ["video/webm;codecs=vp8,opus", "video/mp4", "video/webm"].find(
-      (t) => MediaRecorder.isTypeSupported(t),
-    );
     try {
-      rec = new MediaRecorder(stream, {
-        ...(mime ? { mimeType: mime } : {}),
-        videoBitsPerSecond: VIDEO_RATE,
-        audioBitsPerSecond: AUDIO_RATE,
-      });
+      rec = new MediaRecorder(
+        stream,
+        recordingOptions(info.resolution || 720, info.format || "auto"),
+      );
       recordStart = performance.now();
       meta = {
         count: 0,
@@ -182,6 +199,7 @@ export function studentMode(message) {
         offset: Math.max(0, (Date.now() + serverDelta - info.start) / 1000),
         duration: 0,
         history: [{ t: 0, image: selected }],
+        drawings: [],
         finished: false,
       };
       rec.ondataavailable = (e) => {
@@ -208,6 +226,7 @@ export function studentMode(message) {
         stop();
       };
       rec.start(10000);
+      board.start();
       $("endMine").hidden = false;
       $("pupilState").textContent = "● Tar opp";
       help("Opptaket sendes til lærerens server underveis.");
@@ -224,6 +243,12 @@ export function studentMode(message) {
     try {
       const before = Date.now();
       info = await api("status");
+      const last = info.message;
+      if (last && $("teacherBanner").dataset.at !== String(last.at)) {
+        $("teacherBanner").dataset.at = last.at;
+        $("teacherBanner").querySelector("p").textContent = last.text;
+        $("teacherBanner").hidden = false;
+      }
       serverDelta = info.now - (before + Date.now()) / 2;
       if (info.phase === "recording" && stream && !rec && !ended) {
         clearTimeout(startTimer);
@@ -239,7 +264,14 @@ export function studentMode(message) {
           help("Økten er avsluttet. Du har ikke noe lokalt opptak.");
         }
       }
-      if (meta && !pumping && (ended || meta.sent < meta.count)) pump();
+      if (
+        meta &&
+        !pumping &&
+        (ended ||
+          meta.sent < meta.count ||
+          meta.drawings?.length > (meta.drawingsSent || 0))
+      )
+        pump();
     } catch (e) {
       if (!submitted) help(e.message + " Prøver igjen.");
     } finally {
@@ -273,7 +305,7 @@ export function studentMode(message) {
       $("prompt").textContent = info.task;
       $("myName").textContent = name;
       message("Gruppe " + prettyCode(code));
-      const choices = [{ id: "", title: "Uten bilde" }, ...info.images];
+      const choices = [{ id: "", title: "Blank tavle" }, ...info.images];
       $("choices").replaceChildren();
       for (const item of choices) {
         const b = document.createElement("button");
@@ -329,14 +361,10 @@ export function studentMode(message) {
     try {
       if (!window.MediaRecorder)
         throw Error("Nettleseren støtter ikke opptak.");
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true },
-        video: {
-          width: { ideal: 1280, max: 1280 },
-          height: { ideal: 720, max: 720 },
-          frameRate: { ideal: 20, max: 24 },
-        },
-      });
+      recordingOptions(info.resolution || 720, info.format || "auto");
+      stream = await navigator.mediaDevices.getUserMedia(
+        cameraConstraints(info.resolution || 720),
+      );
       if (!info.ready) await api("ready", { method: "POST" });
       $("preview").srcObject = stream;
       b.hidden = true;
