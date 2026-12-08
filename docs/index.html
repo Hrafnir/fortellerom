@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#143e39" />
+    <meta
+      name="description"
+      content="Lag en muntlig presentasjon med bilder, tekst og egne opptak. Lagre og lever én fil."
+    />
+    <title>Fortellerom – presentasjonsstudio</title>
+    <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+      </div>
+      <nav aria-label="Prosjektfiler">
+        <button id="newProject" class="subtle" aria-label="Nytt prosjekt">
+          <i data-icon="file"></i><span>Nytt prosjekt</span>
+        </button>
+        <button id="openFile"><i data-icon="folder"></i>Åpne fil</button>
+        <button id="saveFile" class="primary">
+          <i data-icon="download"></i>Lagre fil
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="projectbar">
+        <div>
+          <div class="project-name">
+            <h1 id="projectName">Min presentasjon</h1>
+            <button
+              id="rename"
+              class="icon subtle"
+              aria-label="Endre prosjektnavn"
+            >
+              <i data-icon="pencil"></i>
+            </button>
+          </div>
+          <div class="project-meta">
+            <span id="saveStatus" role="status">Åpner kladd …</span
+            ><span class="meta-divider"></span><span id="projectStats"></span>
+          </div>
+        </div>
+        <button id="present"><i data-icon="play"></i>Spill av alle</button>
+      </div>
+      <div class="workspace">
+        <aside class="panel scenes" aria-labelledby="sceneHeading">
+          <div class="panel-heading">
+            <h2 id="sceneHeading"><i data-icon="layers"></i>Scener</h2>
+            <span id="sceneCount" class="count"></span>
+          </div>
+          <div id="sceneList" class="scene-list" aria-label="Velg scene"></div>
+          <button id="addScene" class="add">
+            <i data-icon="plus"></i>Legg til scene
+          </button>
+          <div class="arrange">
+            <button
+              id="moveUp"
+              class="icon"
+              aria-label="Flytt valgt scene opp"
+              title="Flytt opp"
+            >
+              <i data-icon="up"></i>
+            </button>
+            <button
+              id="moveDown"
+              class="icon"
+              aria-label="Flytt valgt scene ned"
+              title="Flytt ned"
+            >
+              <i data-icon="down"></i>
+            </button>
+            <button
+              id="duplicate"
+              class="icon"
+              aria-label="Dupliser valgt scene"
+              title="Dupliser"
+            >
+              <i data-icon="copy"></i>
+            </button>
+            <button
+              id="deleteScene"
+              class="icon"
+              aria-label="Slett valgt scene"
+              title="Slett"
+            >
+              <i data-icon="trash"></i>
+            </button>
+          </div>
+        </aside>
+        <section class="middle" aria-label="Sceneredigering">
+          <div class="canvas-panel">
+            <div class="canvas-tools">
+              <h2 id="activeLabel">Scene 1</h2>
+              <span class="aspect"><i data-icon="screen"></i>16:9</span>
+            </div>
+            <div id="stage" class="stage"></div>
+            <div class="canvas-foot">
+              <button id="playScene" class="subtle">
+                <i data-icon="play"></i>Spill av scene</button
+              ><span id="sceneTime"></span>
+            </div>
+          </div>
+          <div class="panel recording">
+            <div class="record-head">
+              <h2><i data-icon="mic"></i>Opptak</h2>
+              <span id="recordStatus" role="status">Ingen opptak</span>
+            </div>
+            <div class="record-controls">
+              <div class="segmented" aria-label="Velg opptakstype">
+                <button id="micMode" aria-pressed="true">
+                  <i data-icon="mic"></i>Kun lyd
+                </button>
+                <button id="camMode" aria-pressed="false">
+                  <i data-icon="camera"></i>Kamera og lyd
+                </button>
+              </div>
+              <button id="record" class="record-btn">
+                <span class="rec-dot"></span><span id="recordText">Ta opp</span>
+              </button>
+            </div>
+            <p id="recordHint" class="hint">
+              Ta opp det du vil si til denne scenen.
+            </p>
+            <details id="trim" hidden>
+              <summary>Klipp opptaket</summary>
+              <div class="fieldrow">
+                <label
+                  >Start (sek)<input
+                    id="trimStart"
+                    type="number"
+                    min="0"
+                    step="0.1" /></label
+                ><label
+                  >Slutt (sek)<input
+                    id="trimEnd"
+                    type="number"
+                    min="0"
+                    step="0.1"
+                /></label>
+              </div>
+              <button id="resetTrim" class="subtle">Bruk hele opptaket</button>
+            </details>
+          </div>
+        </section>
+        <aside class="panel inspector" aria-labelledby="editHeading">
+          <div class="panel-heading">
+            <h2 id="editHeading"><i data-icon="sliders"></i>Rediger scene</h2>
+          </div>
+          <div class="inspector-tabs" aria-label="Redigeringsverktøy">
+            <button id="contentTab" aria-pressed="true">Innhold</button
+            ><button id="cameraTab" aria-pressed="false">Kamerarute</button>
+          </div>
+          <div id="contentPanel" class="fields">
+            <label
+              >Tittel<input
+                id="sceneTitle"
+                maxlength="140"
+                placeholder="Skriv en tittel"
+            /></label>
+            <label
+              >Tekst<textarea
+                id="sceneBody"
+                maxlength="600"
+                rows="3"
+                placeholder="Legg til tekst …"
+              ></textarea>
+            </label>
+            <label
+              >Tekstplassering<select id="textPosition">
+                <option value="bottom">Nederst til venstre</option>
+                <option value="center">Midtstilt</option>
+                <option value="top">Øverst til venstre</option>
+              </select></label
+            >
+            <div class="field">
+              <span>Bakgrunn</span>
+              <div
+                id="swatches"
+                class="swatches"
+                aria-label="Velg bakgrunn"
+              ></div>
+              <button id="uploadImage">
+                <i data-icon="image"></i>Velg eget bilde
+              </button>
+            </div>
+            <label id="silentDurationField"
+              >Visningstid uten opptak (sek)<input
+                id="silentDuration"
+                type="number"
+                min="1"
+                max="600"
+                step="1"
+                value="5"
+            /></label>
+          </div>
+          <div id="cameraPanel" class="fields" hidden>
+            <p class="hint">
+              Dra ruten på scenen, eller bruk kontrollene her. Plasseringen blir
+              med i avspillingen.
+            </p>
+            <label
+              >Størrelse <output id="camSizeVal"></output
+              ><input id="camSize" type="range" min="10" max="100" step="1"
+            /></label>
+            <label
+              >Vannrett plassering<input
+                id="camX"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+            /></label>
+            <label
+              >Loddrett plassering<input
+                id="camY"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+            /></label>
+            <button id="resetCamera">
+              <i data-icon="reset"></i>Tilbakestill ruten
+            </button>
+          </div>
+        </aside>
+      </div>
+    </main>
+    <input type="file" id="projectInput" accept=".muntlig" hidden />
+    <input
+      type="file"
+      id="imageInput"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+      hidden
+    />
+    <dialog id="player" class="player-dialog" aria-labelledby="playerTitle">
+      <div class="dialog-head">
+        <div>
+          <span id="playCounter" class="eyebrow"></span>
+          <h2 id="playerTitle"></h2>
+        </div>
+        <button id="closePlayer" class="icon" aria-label="Lukk avspilling">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="playerStage" class="stage"></div>
+      <p id="playError" class="player-error" role="status" hidden></p>
+      <div class="player-controls">
+        <button id="previous" class="icon" aria-label="Forrige scene">
+          <i data-icon="previous"></i></button
+        ><button
+          id="togglePlay"
+          class="icon primary"
+          aria-label="Spill av"
+        ></button
+        ><button id="next" class="icon" aria-label="Neste scene">
+          <i data-icon="next"></i></button
+        ><input
+          id="seek"
+          type="range"
+          min="0"
+          step="0.01"
+          value="0"
+          aria-label="Posisjon i scenen"
+        /><span id="playClock"></span>
+      </div>
+      <div class="import-tools" id="importTools" hidden>
+        <button id="editImport">
+          <i data-icon="pencil"></i>Rediger denne filen
+        </button>
+      </div>
+    </dialog>
+    <dialog id="review" aria-labelledby="reviewTitle">
+      <div class="dialog-head">
+        <h2 id="reviewTitle">Se gjennom opptaket</h2>
+      </div>
+      <div id="reviewMedia"></div>
+      <p class="hint">
+        Når du velger «Bruk opptaket», blir det lagt til på scenen.
+      </p>
+      <div class="dialog-actions">
+        <button id="discardTake">Forkast forsøket</button
+        ><button id="keepTake" class="primary">Bruk opptaket</button>
+      </div>
+    </dialog>
+    <dialog id="nameDialog" aria-labelledby="nameTitle">
+      <form method="dialog">
+        <h2 id="nameTitle">Prosjektnavn</h2>
+        <label
+          >Navn på presentasjonen<input id="newName" maxlength="120" required
+        /></label>
+        <div class="dialog-actions">
+          <button value="cancel" formnovalidate>Avbryt</button
+          ><button value="save" class="primary">Lagre navn</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
