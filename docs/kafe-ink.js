@@ -1,4 +1,5 @@
 export const maxMarks = 400;
+export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
 export function validMark(m, images) {
   if (
@@ -9,6 +10,7 @@ export function validMark(m, images) {
   )
     return false;
   if (m.kind === "undo") return true;
+  if (m.kind === "laser") return coord(m.x) && coord(m.y);
   if (!/^#[a-f0-9]{6}$/i.test(m.color)) return false;
   if (m.kind === "text")
     return (
@@ -34,13 +36,16 @@ export function validMark(m, images) {
     )
   );
 }
-export function visibleMarks(marks, image, time) {
+export function visibleMarks(marks, image, time, tools) {
   const visible = [];
+  let laser;
   for (const m of marks || []) {
     if (m.t > time) break;
     if (m.image !== image) continue;
-    if (m.kind === "undo") visible.pop();
+    if (m.kind === "laser") laser = m;
+    else if (m.kind === "undo") visible.pop();
     else visible.push(m);
   }
-  return visible;
+  if (laser && time < laser.t + laserLifetime) visible.push(laser);
+  return tools ? visible.filter((m) => tools[m.kind] !== false) : visible;
 }

@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; form-action 'none'; base-uri 'none'"
     />
     <title>Prøv som elev · Fortellerom</title>
     <link rel="icon" href="./assets/logo.svg" />
@@ -57,6 +57,7 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
+    <script src="./vendor/peerjs-1.5.5.min.js"></script>
     <script type="module" src="./test-elev.js"></script>
   </body>
 </html>

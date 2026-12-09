@@ -207,6 +207,61 @@ export function openReview(s, { persist, status, onExit }) {
       return b;
     }),
   );
+  $("sharedBoard").checked = s.boardMode === "shared";
+  $("sharedBoard").onchange = (event) => {
+    s.boardMode = event.target.checked ? "shared" : "individual";
+    render();
+    save();
+  };
+  const boardTools = [
+    ["pen", "Penn"],
+    ["text", "Tekst"],
+    ["laser", "Laserpeker"],
+  ];
+  $("boardFilters").replaceChildren(
+    ...s.people.map((p) => {
+      const row = el("div", "roster-row"),
+        toggles = el("div", "actions"),
+        all = el("button", "subtle");
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "Tavlebidrag fra " + p.name);
+      const inputs = boardTools.map(([kind, title]) => {
+        const label = el("label", "tool-check"),
+          input = el("input");
+        input.type = "checkbox";
+        input.setAttribute("aria-label", title + " fra " + p.name);
+        input.checked = p.tools?.[kind] !== false;
+        input.onchange = apply;
+        label.append(input, title);
+        toggles.append(label);
+        return input;
+      });
+      function updateButton() {
+        const action = inputs.some((input) => input.checked)
+          ? "Skjul alle"
+          : "Vis alle";
+        all.textContent = action;
+        all.setAttribute("aria-label", action + " tavlebidrag fra " + p.name);
+      }
+      function apply() {
+        p.tools = Object.fromEntries(
+          boardTools.map(([kind], i) => [kind, inputs[i].checked]),
+        );
+        updateButton();
+        render();
+        save();
+      }
+      all.onclick = () => {
+        const enabled = !inputs.some((input) => input.checked);
+        for (const input of inputs) input.checked = enabled;
+        apply();
+      };
+      updateButton();
+      toggles.append(all);
+      row.append(el("strong", "", p.name), toggles);
+      return row;
+    }),
+  );
   $("boardFront").onclick = () => {
     const shot = structuredClone(current());
     shot.boardFront = !shot.boardFront;

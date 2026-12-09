@@ -55,24 +55,79 @@ export function studentMode(message) {
     ended = false,
     submitted = false,
     polling = false,
+    boardWrite,
+    boardTimer,
     timer,
     startTimer,
     recordStart,
     stoppedSeconds,
     serverDelta = 0;
-  const blobs = new Map(),
+  const peers = new Map(),
+    blobs = new Map(),
     images = new Map();
   const api = (action, o = {}) => request(path + "/" + action, { token, ...o });
   const help = (t) => ($("uploadState").textContent = t);
   const board = makeBoard($("picture"), $("boardTools"), {
-    time: () => meta.offset + (performance.now() - recordStart) / 1000,
+    time: () =>
+      recordStart === undefined
+        ? 0
+        : meta.offset +
+          (stoppedSeconds ?? (performance.now() - recordStart) / 1000),
     onMark: (mark) => {
       meta.drawings.push(mark);
       if (copy) copy.person.drawings.push(mark);
       remember();
+      // A large camera upload must never hold up a pointer or a pencil stroke.
+      scheduleBoard();
     },
     status: help,
   });
+  function scheduleBoard() {
+    if (!boardTimer)
+      boardTimer = setTimeout(() => {
+        boardTimer = null;
+        sendBoard().catch(() => {}); // The status poll and final delivery retry.
+      }, 60);
+  }
+  function receiveBoards(updates) {
+    let changed = false;
+    for (const { seat, name, from, drawings } of updates) {
+      const peer = peers.get(seat);
+      if (peer && from === peer.drawings.length && !drawings.length) continue;
+      if (from > (peer?.drawings.length || 0)) continue;
+      peers.set(seat, {
+        id: "elev-" + seat,
+        name,
+        drawings: [...(peer?.drawings.slice(0, from) || []), ...drawings],
+      });
+      changed = true;
+    }
+    if (changed) board.setPeers([...peers.values()]);
+  }
+  function sendBoard() {
+    if (boardWrite) return boardWrite;
+    const from = meta?.drawingsSent || 0,
+      length = meta?.drawings?.length || 0;
+    if (from >= length || submitted) return Promise.resolve();
+    // Older workers accept a whole log; opt into deltas when the server
+    // returned a group board snapshot. Both forms use the same archive.
+    const incremental = Array.isArray(info?.boards);
+    boardWrite = api("board", {
+      method: "PUT",
+      data: incremental
+        ? { from, drawings: meta.drawings.slice(from, length) }
+        : { drawings: meta.drawings.slice(0, length) },
+    })
+      .then(async () => {
+        meta.drawingsSent = length;
+        await remember();
+        if (meta.drawings.length > length) scheduleBoard();
+      })
+      .finally(() => {
+        boardWrite = null;
+      });
+    return boardWrite;
+  }
   function stopCamera() {
     framing?.close();
     framing = null;
@@ -156,15 +211,7 @@ export function studentMode(message) {
         if (ended || rec?.state === "inactive")
           help("Leverer opptaket. Hold fanen åpen · " + sizeText(meta.bytes));
       }
-      if ((meta.drawings?.length || 0) > (meta.drawingsSent || 0)) {
-        const length = meta.drawings.length;
-        await api("board", {
-          method: "PUT",
-          data: { drawings: meta.drawings.slice(0, length) },
-        });
-        meta.drawingsSent = length;
-        await remember();
-      }
+      await sendBoard();
       if (
         ended &&
         meta.sent === meta.count &&
@@ -183,7 +230,7 @@ export function studentMode(message) {
           },
         });
         submitted = true;
-        clearInterval(timer);
+        clearTimeout(timer);
         await localDB(key, "delete").catch(() => {});
         help("Alle opptaksdelene er mottatt av læreren.");
         $("pupilState").textContent = "Levert";
@@ -302,7 +349,9 @@ export function studentMode(message) {
     polling = true;
     try {
       const before = Date.now();
-      info = await api("status");
+      const progress = [0, 1, 2].map((n) => peers.get(n)?.drawings.length || 0);
+      info = await api("status?boards=" + progress.join(","));
+      if (info.boards) receiveBoards(info.boards);
       const last = info.message;
       if (last && $("teacherBanner").dataset.at !== String(last.at)) {
         if (copy && rec?.state === "recording")
@@ -347,6 +396,12 @@ export function studentMode(message) {
         );
     } finally {
       polling = false;
+      clearTimeout(timer);
+      if (!submitted)
+        timer = setTimeout(
+          poll,
+          info?.boards?.length && !ended ? 650 : 2500,
+        );
     }
   }
   $("join").onsubmit = async (e) => {
@@ -425,7 +480,6 @@ export function studentMode(message) {
         );
         $("camera").focus();
       }
-      timer = setInterval(poll, 2500);
       poll();
     } catch (err) {
       if (err.status === 404 || err.status === 410) {

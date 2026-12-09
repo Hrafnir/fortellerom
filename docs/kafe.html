@@ -242,13 +242,25 @@
                 /></label>
               </div>
               <p class="board-help">
-                Velg en elev for å høre mikrofonen og se tavlen deres. Dra
-                kameraruten for å flytte den. Endringene følger tidslinjen.
+                Velg en elev for å høre mikrofonen og se elevens valgte bilde.
+                Dra kameraruten for å flytte den. Endringene følger tidslinjen.
               </p>
               <details>
                 <summary>Bildebytter</summary>
                 <div id="cuts"></div>
               </details>
+            </fieldset>
+            <fieldset class="editor-group">
+              <legend>Tavlebidrag i filmen</legend>
+              <label class="tool-check"
+                ><input type="checkbox" id="sharedBoard" />Vis bidrag fra hele
+                gruppen på det valgte bildet</label
+              >
+              <p class="board-help">
+                Velg hvilke verktøy som skal vises fra hver elev gjennom hele
+                filmen.
+              </p>
+              <div id="boardFilters"></div>
             </fieldset>
             <fieldset class="editor-group">
               <legend>Klipp og lagre</legend>

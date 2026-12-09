@@ -182,6 +182,82 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
     ).status,
     200,
   );
+  const boardStatus = async (pupil, cursors = [0, 0, 0]) => {
+    const response = await api(
+      pupil.route + "/status?boards=" + cursors.join(","),
+      pupil.token,
+    );
+    assert.equal(response.status, 200);
+    return (await response.json()).boards;
+  };
+  const writerSeat = Number(pupils[0].route.split("/").at(-1));
+  const writerBoard = (peers) => peers.find((p) => p.seat === writerSeat);
+  const firstBoards = await boardStatus(pupils[1]);
+  assert.equal(firstBoards.length, 2);
+  assert.deepEqual(writerBoard(firstBoards), {
+    seat: writerSeat,
+    name: "Elev 0",
+    from: 0,
+    drawings,
+  });
+  assert.ok(
+    firstBoards.every(
+      (b) => Object.keys(b).sort().join(",") === "drawings,from,name,seat",
+    ),
+  );
+  assert.ok(
+    (await boardStatus(pupils[3])).every((b) => b.drawings.length === 0),
+  );
+  assert.equal(
+    (await api(pupils[0].route + "/status?boards=0,0,0", pupils[3].token))
+      .status,
+    403,
+  );
+  const mark = { t: 1.4, image: null, kind: "laser", x: 900, y: 320 };
+  const update = async (from, batch) =>
+    api(pupils[0].route + "/board", pupils[0].token, "PUT", {
+      from,
+      drawings: batch,
+    });
+  assert.equal((await update(1, [{ ...mark, x: 1200 }])).status, 400);
+  assert.equal((await update(5, [mark])).status, 409);
+  assert.equal((await update(1, [mark])).status, 200);
+  assert.equal((await update(1, [mark])).status, 200);
+  assert.equal((await update(1, [{ ...mark, x: 1 }])).status, 409);
+  assert.equal((await update(2, [{ ...mark, t: 1 }])).status, 400);
+  const cursors = [0, 0, 0];
+  cursors[writerSeat] = 1;
+  assert.deepEqual(
+    writerBoard(await boardStatus(pupils[1], cursors)).drawings,
+    [mark],
+  );
+  cursors[writerSeat] = 2;
+  assert.deepEqual(
+    writerBoard(await boardStatus(pupils[1], cursors)).drawings,
+    [],
+  );
+  assert.ok(
+    (await boardStatus(pupils[3])).every((b) => b.drawings.length === 0),
+  );
+  // A group opened on an older worker has no board index yet.
+  const groupKey = "join/" + c.groups[0].code;
+  await env.BUCKET.put(groupKey, JSON.stringify({ id: c.id, g: 1 }));
+  assert.deepEqual(writerBoard(await boardStatus(pupils[1])).drawings, [
+    ...drawings,
+    mark,
+  ]);
+  // Simultaneous marks from the two other seats must both reach the writer.
+  const parallel = await Promise.all(
+    pupils
+      .slice(1, 3)
+      .map((p) =>
+        api(p.route + "/board", p.token, "PUT", { from: 0, drawings: [mark] }),
+      ),
+  );
+  assert.ok(parallel.every((r) => r.status === 200));
+  const both = await boardStatus(pupils[0]);
+  assert.equal(both.length, 2);
+  for (const b of both) assert.deepEqual(b.drawings, [mark]);
   await api(path + "/stop", teacher, "POST");
   assert.equal((await api(path + "/seal", teacher, "POST")).status, 409);
   await Promise.all(
@@ -218,12 +294,14 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
   assert.equal(seal.phase, "sealed");
   const manifest = await (await api(path + "/manifest", teacher)).json();
   assert.equal(manifest.seats.length, 30);
-  const drawn = manifest.seats.find((s) => s.g === 1 && s.hasBoard);
-  const boardPath = path + "/file/boards/1/" + drawn.seat;
-  assert.deepEqual(
-    (await (await api(boardPath, teacher)).json()).drawings,
-    drawings,
+  const drawn = manifest.seats.find(
+    (s) => s.g === 1 && s.seat === writerSeat && s.hasBoard,
   );
+  const boardPath = path + "/file/boards/1/" + drawn.seat;
+  assert.deepEqual((await (await api(boardPath, teacher)).json()).drawings, [
+    ...drawings,
+    mark,
+  ]);
   assert.equal((await api(boardPath, pupils[0].token)).status, 401);
   assert.equal(estimate(30, 360), 2794500000);
   assert.ok(manifest.seats.every((s) => s.done && !s.secret));

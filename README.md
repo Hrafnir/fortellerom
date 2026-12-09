@@ -57,13 +57,19 @@ Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltr
 
 ### Tavle, beskjeder og filmklipp
 
-Under opptaket kan eleven velge et oppgavebilde eller **Blank tavle**, tegne med penn og plassere tastaturtekst. Hver elev har sin egen tavle. Skrift, streker, bildeskift og angrehandlinger følger elevens tidslinje. I klassepanelet kan læreren sende en beskjed til ett bord eller alle ti. I enkeltrommet går beskjeden til hele rommet.
+Under opptaket kan eleven velge et oppgavebilde eller **Blank tavle**, tegne, skrive og peke. Velg **Laserpeker** og trykk på tavlen. Punktet forsvinner etter 1,8 sekunder og kan spilles av på samme tidspunkt i filmen.
+
+Elever ved samme bord ser hverandres bidrag på bildet de har åpent. Under **Vis tavlebidrag fra** kan eleven fjerne haken ved et navn for å skjule den elevens bidrag på sin egen skjerm. I en økt med bordfil velger elevene **Del tavlebidrag med gruppen** for å dele via nett. Selve opptaket kan fortsatt gjennomføres lokalt.
+
+Skrift, streker, laserpunkter, bildeskift og angrehandlinger følger hver elevs tidslinje. I klassepanelet kan læreren sende en beskjed til ett bord eller alle ti. I enkeltrommet går beskjeden til hele rommet.
 
 Åpne gruppefilen i Kafédialog. Velg en elev for å høre mikrofonen og se hva eleven hadde på tavlen. Dra kameraruten, endre størrelsen eller velg **Tavle fremst**. Byttet gjelder fra avspillingsposisjonen og kan fjernes under **Bildebytter**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
 
+Under **Tavlebidrag i filmen** kan læreren vise eller skjule penn, tekst og laser for hver elev. Valgene gjelder forhåndsvisningen og hele den eksporterte filmen. Øktfilen beholder elevens originale hendelser og lærerens valg, slik at filmen kan redigeres på nytt.
+
 Bruk **Sett start her** og **Sett slutt her** for å velge et klipp. For en film med flere utdrag, legg dem til i ønsket rekkefølge. **Lagre film på maskinen** spiller inn det valgte utsnittet med tavle, kameraruter og valgt mikrofon i sanntid. Hold fanen synlig under eksport. **Last ned øktfil** lagrer alle originalsporene, tavlene, lærerbeskjedene, notatene og klippevalgene for senere redigering.
 
-GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-worker.mjs` med R2-bindingen `BUCKET`. Hemmelighetene `CLASS_TEACHER_EMAIL` og `CLASS_SIGNING_KEY` settes i Sites. Lærerinnlogging gir en kortvarig tilgangsnøkkel. Elevtilgang er begrenset til eget spor og gruppens oppgavebilder. ZIP-biblioteket client-zip 2.6.0 og lisensen ligger i `docs/vendor/`.
+GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-worker.mjs` med R2-bindingen `BUCKET`. Hemmelighetene `CLASS_TEACHER_EMAIL` og `CLASS_SIGNING_KEY` settes i Sites. Lærerinnlogging gir en kortvarig tilgangsnøkkel. Elever får tilgang til sitt eget opptak, gruppens oppgavebilder og tavlebidrag fra samme bord. ZIP-biblioteket client-zip 2.6.0 og lisensen ligger i `docs/vendor/`.
 
 ## Teknikk
 

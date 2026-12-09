@@ -20,6 +20,7 @@ function headerFor(c, g, seats) {
   }));
   return {
     version: 1,
+    boardMode: "shared",
     title: (c.title + " · Bord " + g.number).slice(0, 120),
     created: c.start || c.created,
     duration: Math.max(

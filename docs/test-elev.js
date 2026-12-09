@@ -10,6 +10,7 @@ import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
 import { imageAt } from "./kafe-store.js";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
+import { shareLocalBoard } from "./kafe-lokaltavle.js";
 import { readBoard } from "./kafe-bord.js";
 
 import { openFraming } from "./kafe-utsnitt.js";
@@ -42,8 +43,48 @@ function setImages(items) {
   choose(items[0]?.id || null);
 }
 const fileInput = document.createElement("input");
-let boardFile, boardData;
+let boardFile, boardData, sharing;
+const shareToggle = document.createElement("input"),
+  shareState = document.createElement("p");
+function closeSharing() {
+  sharing?.close();
+  sharing = null;
+}
+function updateSharing() {
+  closeSharing();
+  if (!shareToggle.checked || recorder?.state !== "recording") {
+    shareState.textContent = shareToggle.checked
+      ? "Tavlen kobles til når du starter opptaket."
+      : "Med nettilgang kan elever med samme bordfil dele tavlebidrag mens de tar opp.";
+    return;
+  }
+  try {
+    sharing = shareLocalBoard({
+      group: plan.group,
+      key: person.id,
+      name,
+      images,
+      time: elapsed,
+      update: (peers) => board.setPeers(peers),
+      status: (text) => {
+        shareState.textContent = text;
+      },
+    });
+  } catch (e) {
+    shareState.textContent = e.message;
+  }
+}
 if (local) {
+  shareToggle.type = "checkbox";
+  const shareLabel = document.createElement("label");
+  shareLabel.className = "check";
+  shareLabel.append(shareToggle, "Del tavlebidrag med gruppen");
+  shareState.className = "board-help";
+  shareState.setAttribute("role", "status");
+  shareState.textContent =
+    "Med nettilgang kan elever med samme bordfil dele tavlebidrag mens de tar opp.";
+  $("picture").before(shareLabel, shareState);
+  shareToggle.onchange = updateSharing;
   document.title = "Lokalt elevopptak · Fortellerom";
   document.querySelector("h1").textContent = "Ta opp med bordfil";
   $("student").setAttribute("aria-label", "Lokalt elevopptak");
@@ -101,7 +142,10 @@ const help = (msg) => {
 function practiceBoard() {
   return makeBoard($("picture"), $("boardTools"), {
     time: elapsed,
-    onMark: (mark) => person.drawings.push(mark),
+    onMark: (mark) => {
+      person.drawings.push(mark);
+      sharing?.mark(mark);
+    },
     status: help,
   });
 }
@@ -200,6 +244,7 @@ $("camera").onclick = async () => {
 function stop() {
   if (recorder?.state !== "recording") return;
   board.stop();
+  closeSharing();
   stoppedAt = elapsed();
   $("syncMark").hidden = true;
   $("endMine").hidden = true;
@@ -247,6 +292,7 @@ $("practiceStart").onclick = () => {
       stop();
     };
     recorder.start(1000);
+    if (local && shareToggle.checked) updateSharing();
     $("markState").textContent = "";
     $("syncMark").hidden = !local;
     $("practiceStart").hidden = true;
@@ -283,6 +329,7 @@ function animateReplay() {
 }
 async function finish() {
   board.stop();
+  closeSharing();
   releaseCamera();
   session = await copy.finish(stoppedAt ?? elapsed(), person.interrupted);
   if (!session) {

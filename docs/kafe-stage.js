@@ -1,5 +1,5 @@
 import { imageAt } from "./kafe-store.js";
-import { drawBoard, contain } from "./kafe-board.js";
+import { drawBoardLayers, contain } from "./kafe-board.js";
 import { shotAt } from "./kafe-cut.js";
 
 export function makeStage(s, canvas, repaint, mediaError) {
@@ -98,7 +98,13 @@ export function makeStage(s, canvas, repaint, mediaError) {
       id = imageAt(focus, t),
       w = canvas.width,
       h = canvas.height;
-    drawBoard(ctx, images.get(id), focus.drawings, id, t);
+    drawBoardLayers(
+      ctx,
+      images.get(id),
+      s.boardMode === "shared" ? s.people : [focus],
+      id,
+      t,
+    );
     if (shot.boardFront) return;
     for (const b of shot.boxes) {
       const source = videos.get(b.id);

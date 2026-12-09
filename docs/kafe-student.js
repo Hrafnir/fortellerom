@@ -2,12 +2,15 @@ import { startCopy } from "./kafe-elevfil.js";
 import { connectPeer, roomId, formatCode, send } from "./kafe-room.js";
 import { el } from "./view.js";
 import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
+import { validMark, maxMarks } from "./kafe-ink.js";
 import { makeBoard } from "./kafe-board.js";
 import { openFraming } from "./kafe-utsnitt.js";
 const $ = (id) => document.getElementById(id);
 export function joinStudent(code, name, status, copies) {
   let frame, copy, recorder, stopAt;
-  let detached = false;
+  let detached = false,
+    roomOffset = 0;
+  const classmates = new Map();
   $("endLocal").hidden = true;
   const time = () => copy.person.offset + (performance.now() - started) / 1000;
   let conn,
@@ -169,6 +172,27 @@ export function joinStudent(code, name, status, copies) {
       }
       if (!accepted) return;
       if (msg.type === "materials") materials(msg);
+      if (msg.type === "board-members" && Array.isArray(msg.people)) {
+        for (const p of msg.people)
+          if (
+            p &&
+            typeof p.id === "string" &&
+            typeof p.name === "string" &&
+            !classmates.has(p.id)
+          )
+            classmates.set(p.id, { id: p.id, name: p.name, drawings: [] });
+        board.setPeers([...classmates.values()]);
+      }
+      if (msg.type === "board-mark") {
+        const p = classmates.get(msg.id);
+        if (p && p.drawings.length < maxMarks && validMark(msg.mark, images)) {
+          p.drawings.push({
+            ...msg.mark,
+            t: Math.max(0, p.drawings.at(-1)?.t || 0, msg.mark.t - roomOffset),
+          });
+          board.setPeers([...classmates.values()]);
+        }
+      }
       if (msg.type === "instruction") {
         $("teacherBanner").querySelector("p").textContent = msg.text;
         if (copy && recorder?.state === "recording")
@@ -180,6 +204,7 @@ export function joinStudent(code, name, status, copies) {
       }
       if (msg.type === "recording" && !copy) {
         started = performance.now();
+        roomOffset = msg.offset || 0;
         try {
           copy = startCopy({
             title: $("studentTitle").textContent,
@@ -206,7 +231,7 @@ export function joinStudent(code, name, status, copies) {
         $("studentRecording").hidden = false;
         status("Læreren tar opp samtalen.");
         hint(
-          "Velg et oppgavebilde når du vil. Bildevalget følger elevsporet ditt.",
+          "Dere ser hverandres tavlebidrag når dere har samme bilde åpent. Velg hvilke elever du vil se under tavlen.",
         );
       }
       if (msg.type === "end")

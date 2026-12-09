@@ -71,6 +71,7 @@ async function teacher(req, env) {
 }
 const dataPrefix = (id) => "data/" + id + "/";
 const seatPath = (id, g, s) => dataPrefix(id) + "seats/" + g + "/" + s;
+const boardPath = (id, g, s) => dataPrefix(id) + "boards/" + g + "/" + s;
 const partPrefix = (id, g, s) => dataPrefix(id) + "parts/" + g + "/" + s + "/";
 const pkey = (id, g, s, n) => partPrefix(id, g, s) + String(n).padStart(5, "0");
 async function read(b, k) {
@@ -89,6 +90,65 @@ async function put(b, k, value, etag) {
       : new Headers({ "If-None-Match": "*" }),
   });
   ensure(saved, 409, "Status er endret. Oppdater og prøv igjen.");
+}
+
+// Status already reads the group index. Keep just the names and mark counts
+// there, so an idle table doesn't fetch board files on every student's poll.
+async function boardIndex(b, key, group, update) {
+  let entry = group;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const g = entry.data;
+    if (!g.boards) {
+      // Also works for rooms opened by an earlier worker.
+      g.boards = await Promise.all(
+        [0, 1, 2].map(async (seat) => {
+          const pupil = (await read(b, seatPath(g.id, g.g, seat)))?.data;
+          if (!pupil?.ready) return null;
+          const board = await read(b, boardPath(g.id, g.g, seat));
+          return { name: pupil.name, count: board?.data.drawings.length || 0 };
+        }),
+      );
+    } else if (
+      !update ||
+      (g.boards[update.seat]?.count ?? -1) >= update.count
+    ) {
+      return g.boards;
+    }
+    if (update && (g.boards[update.seat]?.count ?? -1) < update.count)
+      g.boards[update.seat] = { name: update.name, count: update.count };
+    const saved = await b.put(key, JSON.stringify(g), {
+      onlyIf: { etagMatches: entry.etag },
+    });
+    if (saved) return g.boards;
+    entry = await required(b, key);
+    ensure(
+      entry.data.id === group.data.id && entry.data.g === group.data.g,
+      410,
+      "Rommet er lukket.",
+    );
+  }
+  fail(409, "Tavlen oppdateres. Prøv igjen.");
+}
+
+// Keep the shared projection limited to the drawing fields used by the board.
+function publicMark(mark) {
+  const base = { kind: mark.kind, t: mark.t, image: mark.image };
+  switch (mark.kind) {
+    case "pen":
+      return { ...base, color: mark.color, points: mark.points };
+    case "text":
+      return {
+        ...base,
+        color: mark.color,
+        x: mark.x,
+        y: mark.y,
+        text: mark.text,
+      };
+    case "laser":
+      return { ...base, x: mark.x, y: mark.y };
+    default:
+      return base;
+  }
 }
 async function listing(b, prefix, opts = {}) {
   const out = [];
@@ -295,7 +355,12 @@ async function handle(req, env) {
         const existing = await read(b, "join/" + g.code);
         if (existing)
           ensure(existing.data.id === c.id, 409, "Gruppekoden er opptatt.");
-        else await put(b, "join/" + g.code, { id: c.id, g: g.number });
+        else
+          await put(b, "join/" + g.code, {
+            id: c.id,
+            g: g.number,
+            boards: [null, null, null],
+          });
         await verifyStillPresent(b, c.id, "join/" + g.code);
       }
       c.phase = "open";
@@ -451,7 +516,9 @@ async function handle(req, env) {
     404,
     "Fant ikke gruppekoden.",
   );
-  const j = (await required(b, "join/" + v[1])).data,
+  const groupKey = "join/" + v[1],
+    group = await required(b, groupKey),
+    j = group.data,
     c = (await required(b, "classes/" + j.id)).data,
     g = c.groups[j.g - 1];
   ensure(
@@ -526,8 +593,44 @@ async function handle(req, env) {
     seat = await required(b, sk),
     s = seat.data;
   ensure(s.secret === secret, 403, "Dette er en annen elevs plass.");
-  if (v[3] === "status" && m === "GET")
-    return json({ ...brief, done: s.done, ready: s.ready });
+  if (v[3] === "status" && m === "GET") {
+    const status = { ...brief, done: s.done, ready: s.ready };
+    if (
+      u.searchParams.has("boards") &&
+      c.phase === "recording" &&
+      s.ready &&
+      !s.done
+    ) {
+      const cursors = u.searchParams.get("boards").split(",").map(Number);
+      ensure(
+        cursors.length === 3 &&
+          cursors.every((n) => Number.isInteger(n) && n >= 0 && n <= maxMarks),
+        400,
+        "Ugyldig posisjon på tavlen.",
+      );
+      const peers = await boardIndex(b, groupKey, group);
+      const others = [0, 1, 2].filter((n) => n !== slot && peers[n]);
+      status.boards = await Promise.all(
+        others.map(async (n) => {
+          const peer = peers[n];
+          const from = cursors[n] <= peer.count ? cursors[n] : 0;
+          const log =
+            from < peer.count
+              ? await required(b, boardPath(c.id, g.number, n))
+              : null;
+          return {
+            seat: n,
+            name: peer.name,
+            from,
+            drawings: log
+              ? log.data.drawings.slice(from, peer.count).map(publicMark)
+              : [],
+          };
+        }),
+      );
+    }
+    return json(status);
+  }
   if (v[3] === "image" && m === "GET") {
     ensure(
       g.images.some((i) => i.id === v[4]),
@@ -544,6 +647,11 @@ async function handle(req, env) {
       s.ready = true;
       await put(b, sk, s, seat.etag);
     }
+    await boardIndex(b, groupKey, group, {
+      seat: slot,
+      name: s.name,
+      count: 0,
+    });
     return json(brief);
   }
   ensure(
@@ -553,22 +661,47 @@ async function handle(req, env) {
   );
   if (v[3] === "board" && m === "PUT") {
     ensure(!s.done && !s.locked, 409, "Elevsporet er avsluttet.");
-    const { drawings } = await body(req);
+    const { from = 0, drawings } = await body(req);
     ensure(
       Array.isArray(drawings) &&
-        drawings.length <= maxMarks &&
+        Number.isInteger(from) &&
+        from >= 0 &&
+        from + drawings.length <= maxMarks &&
         drawings.every(
           (d, i) => validMark(d, g.images) && (!i || d.t >= drawings[i - 1].t),
         ),
       400,
       "Ugyldig tavlelogg.",
     );
-    const path = dataPrefix(c.id) + "boards/" + g.number + "/" + slot;
+    const path = boardPath(c.id, g.number, slot);
     const previous = await read(b, path);
-    if (!previous || previous.data.drawings.length < drawings.length) {
-      await put(b, path, { drawings }, previous?.etag);
+    const saved = previous?.data.drawings || [];
+    ensure(from <= saved.length, 409, "En tidligere tavlehendelse mangler.");
+    const incoming = drawings.map(publicMark);
+    const overlap = Math.min(saved.length - from, incoming.length);
+    for (let n = 0; n < overlap; n++)
+      ensure(
+        JSON.stringify(publicMark(saved[from + n])) ===
+          JSON.stringify(incoming[n]),
+        409,
+        "Tavlehistorikken har en annen rekkefølge.",
+      );
+    const extra = incoming.slice(overlap);
+    if (extra.length) {
+      ensure(
+        !saved.length || extra[0].t >= saved.at(-1).t,
+        400,
+        "Ugyldig tidspunkt på tavlen.",
+      );
+      saved.push(...extra);
+      await put(b, path, { drawings: saved }, previous?.etag);
       await verifyStillPresent(b, c.id, path);
     }
+    await boardIndex(b, groupKey, group, {
+      seat: slot,
+      name: s.name,
+      count: saved.length,
+    });
     return json({ ok: true });
   }
   if (v[3] === "part" && m === "PUT") {

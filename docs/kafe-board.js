@@ -1,5 +1,5 @@
 import { el } from "./view.js";
-import { maxMarks, visibleMarks } from "./kafe-ink.js";
+import { laserLifetime, maxMarks, visibleMarks } from "./kafe-ink.js";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -15,11 +15,45 @@ export function contain(ctx, img, x, y, w, h) {
   );
 }
 export function drawBoard(ctx, img, marks, id, time) {
+  return drawBoardLayers(ctx, img, [{ drawings: marks }], id, time);
+}
+
+function laserPoint(ctx, mark, time, w, h) {
+  const x = (mark.x * w) / 1000,
+    y = (mark.y * h) / 1000;
+  const radius = Math.max(5, h * 0.016);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (mark.t + laserLifetime - time) / 0.55);
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, radius * 2.5);
+  halo.addColorStop(0, "rgba(255,40,68,0.9)");
+  halo.addColorStop(0.4, "rgba(255,40,68,0.55)");
+  halo.addColorStop(1, "rgba(255,40,68,0)");
+  ctx.fillStyle = halo;
+  ctx.fillRect(x - radius * 2.5, y - radius * 2.5, radius * 5, radius * 5);
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 0.65, 0, Math.PI * 2);
+  ctx.fillStyle = "#ff244a";
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.5, radius * 0.23);
+  ctx.strokeStyle = "#fff";
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function drawBoardLayers(ctx, img, layers, id, time) {
   const { width: w, height: h } = ctx.canvas;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   if (img) contain(ctx, img, 0, 0, w, h);
-  for (const m of visibleMarks(marks, id, time)) {
+  const visible = layers
+    .flatMap(({ drawings, tools }) => visibleMarks(drawings, id, time, tools))
+    .sort((a, b) => a.t - b.t);
+  const lasers = [];
+  for (const m of visible) {
+    if (m.kind === "laser") {
+      lasers.push(m);
+      continue;
+    }
     ctx.fillStyle = ctx.strokeStyle = m.color;
     if (m.kind === "text") {
       ctx.font = "600 " + Math.round(h * 0.047) + "px system-ui, sans-serif";
@@ -49,16 +83,21 @@ export function drawBoard(ctx, img, marks, id, time) {
     }
     ctx.stroke();
   }
+  for (const m of lasers) laserPoint(ctx, m, time, w, h);
+  return lasers.length > 0;
 }
 export function makeBoard(container, tools, { time, onMark, status }) {
   const canvas = el("canvas"),
     ctx = canvas.getContext("2d"),
     pen = el("button", "", "Penn"),
     textTool = el("button", "", "Tekst"),
+    laser = el("button", "", "Laserpeker"),
     undo = el("button", "", "Angre"),
     input = el("input"),
     color = el("input"),
-    hint = el("span", "board-help");
+    hint = el("span", "board-help"),
+    peerChoices = el("fieldset", "board-peers"),
+    peerNames = el("div", "board-peer-names");
   canvas.width = 960;
   canvas.height = 540;
   canvas.setAttribute("aria-label", "Tavle for tegning og tekst");
@@ -68,38 +107,108 @@ export function makeBoard(container, tools, { time, onMark, status }) {
   color.type = "color";
   color.value = "#284da2";
   color.setAttribute("aria-label", "Farge");
-  for (const b of [pen, textTool, undo]) b.type = "button";
+  for (const b of [pen, textTool, laser, undo]) b.type = "button";
+  peerChoices.hidden = true;
+  peerChoices.append(el("legend", "", "Vis tavlebidrag fra"), peerNames);
   container.replaceChildren(canvas);
-  tools.replaceChildren(pen, textTool, color, undo, input, hint);
-  const marks = [];
+  tools.replaceChildren(
+    pen,
+    textTool,
+    laser,
+    color,
+    undo,
+    input,
+    hint,
+    peerChoices,
+  );
+  const marks = [],
+    muted = new Set(),
+    controls = new Map();
   let image = null,
     picture,
     mode,
     stroke,
     pointer,
+    peers = [],
+    animation,
+    wakeup,
     active = false;
   function paint() {
-    drawBoard(
-      ctx,
-      picture,
-      stroke ? [...marks, stroke] : marks,
-      image,
-      Infinity,
-    );
+    cancelAnimationFrame(animation);
+    clearTimeout(wakeup);
+    const now = active ? time() : Infinity;
+    const layers = peers.filter((p) => !muted.has(p.id));
+    layers.push({ drawings: stroke ? [...marks, stroke] : marks });
+    const glowing = drawBoardLayers(ctx, picture, layers, image, now);
+    if (glowing && active) animation = requestAnimationFrame(paint);
+    else if (active) {
+      // A peer's clock can be slightly ahead of this browser.
+      const next = Math.min(
+        ...layers.map(
+          (layer) =>
+            layer.drawings?.find((m) => m.t > now && m.image === image)?.t ??
+            Infinity,
+        ),
+      );
+      if (Number.isFinite(next))
+        wakeup = setTimeout(
+          paint,
+          Math.min(60000, Math.max(16, (next - now) * 1000)),
+        );
+    }
+  }
+  function setPeers(next) {
+    peers = next;
+    for (const [id, control] of controls) {
+      if (!peers.some((p) => p.id === id)) {
+        control.label.remove();
+        controls.delete(id);
+      }
+    }
+    for (const p of peers) {
+      let control = controls.get(p.id);
+      if (!control) {
+        const label = el("label"),
+          check = el("input"),
+          name = el("span");
+        check.type = "checkbox";
+        check.checked = !muted.has(p.id);
+        check.onchange = () => {
+          if (check.checked) muted.delete(p.id);
+          else muted.add(p.id);
+          paint();
+        };
+        label.append(check, name);
+        peerNames.append(label);
+        control = { label, name };
+        controls.set(p.id, control);
+      }
+      control.name.textContent = p.name;
+    }
+    peerChoices.hidden = !peers.length;
+    paint();
   }
   function setMode(value) {
     mode = value;
     pen.setAttribute("aria-pressed", String(mode === "pen"));
     textTool.setAttribute("aria-pressed", String(mode === "text"));
+    laser.setAttribute("aria-pressed", String(mode === "laser"));
     input.hidden = mode !== "text";
+    color.hidden = mode === "laser";
+    if (active)
+      hint.textContent = {
+        pen: "Dra for å tegne på tavlen.",
+        text: "Skriv teksten og trykk der den skal stå.",
+        laser: "Trykk der du vil peke. Lyspunktet forsvinner av seg selv.",
+      }[mode];
     if (mode === "text") input.focus();
   }
   function setActive(value) {
     active = value;
-    for (const b of [pen, textTool, undo, input, color]) b.disabled = !value;
-    hint.textContent = active
-      ? "Dra for å tegne. Velg Tekst for å skrive på tavlen."
-      : "Tavlen åpnes når opptaket starter.";
+    for (const b of [pen, textTool, laser, undo, input, color])
+      b.disabled = !value;
+    if (active) setMode(mode);
+    else hint.textContent = "Tavlen åpnes når opptaket starter.";
   }
   function point(e) {
     const r = canvas.getBoundingClientRect();
@@ -127,6 +236,10 @@ export function makeBoard(container, tools, { time, onMark, status }) {
     if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
     const [x, y] = point(e),
       t = time();
+    if (mode === "laser") {
+      add({ kind: "laser", image, t, x, y });
+      return;
+    }
     if (mode === "text") {
       if (!input.value.trim()) {
         input.focus();
@@ -169,6 +282,7 @@ export function makeBoard(container, tools, { time, onMark, status }) {
       end;
   pen.onclick = () => setMode("pen");
   textTool.onclick = () => setMode("text");
+  laser.onclick = () => setMode("laser");
   undo.onclick = () => {
     if (visibleMarks(marks, image, Infinity).length)
       add({ kind: "undo", image, t: time() });
@@ -177,6 +291,7 @@ export function makeBoard(container, tools, { time, onMark, status }) {
   setActive(false);
   paint();
   return {
+    setPeers,
     setImage(id, url) {
       end();
       image = id;
@@ -189,10 +304,12 @@ export function makeBoard(container, tools, { time, onMark, status }) {
     },
     start() {
       setActive(true);
+      paint();
     },
     stop() {
       end();
       setActive(false);
+      paint();
       hint.textContent = "Tavlen er avsluttet.";
     },
   };

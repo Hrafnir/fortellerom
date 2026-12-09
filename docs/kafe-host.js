@@ -225,6 +225,10 @@ export function hostRoom(title, status, onReview) {
             Math.min(elapsed, mark.t + m.track.offset),
           );
           m.track.drawings.push(mark);
+          for (const other of approved()) {
+            if (other !== m)
+              send(other.conn, { type: "board-mark", id: m.track.id, mark });
+          }
           persist(saveMeta(session));
         }
       }
@@ -400,6 +404,14 @@ export function hostRoom(title, status, onReview) {
         return;
       }
     }
+    const group = approved();
+    for (const m of group)
+      send(m.conn, {
+        type: "board-members",
+        people: group
+          .filter((other) => other !== m)
+          .map((other) => ({ id: other.track.id, name: other.name })),
+      });
     persist(saveMeta(session));
     timer = setInterval(() => {
       $("hostClock").textContent = clock(seconds());

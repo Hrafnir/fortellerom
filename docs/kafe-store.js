@@ -21,6 +21,7 @@ export function newSession(title) {
     title,
     created: Date.now(),
     duration: 0,
+    boardMode: "shared",
     images: [],
     people: [],
     notes: [],
@@ -45,6 +46,7 @@ export function encodeSession(session) {
     title: session.title,
     created: session.created,
     duration: session.duration,
+    boardMode: session.boardMode,
     images: session.images.map(({ id, title, blob }) => ({
       id,
       title,
@@ -85,6 +87,8 @@ export async function decodeSession(file) {
     h.version !== 1 ||
     (h.group !== undefined && !label(h.group, 100)) ||
     (h.task !== undefined && !label(h.task, 3000)) ||
+    (h.boardMode !== undefined &&
+      !["shared", "individual"].includes(h.boardMode)) ||
     !label(h.title, 120) ||
     !finite(h.created) ||
     !finite(h.duration) ||
@@ -152,6 +156,19 @@ export async function decodeSession(file) {
       return { t: c.t, image: c.image };
     });
     const drawings = p.drawings || [];
+    const tools = p.tools;
+    if (
+      tools !== undefined &&
+      (!tools ||
+        typeof tools !== "object" ||
+        Array.isArray(tools) ||
+        !Object.entries(tools).every(
+          ([kind, visible]) =>
+            ["pen", "text", "laser"].includes(kind) &&
+            typeof visible === "boolean",
+        ))
+    )
+      bad();
     if (
       !Array.isArray(drawings) ||
       drawings.length > maxMarks ||
@@ -171,6 +188,7 @@ export async function decodeSession(file) {
       interrupted: !!p.interrupted,
       history,
       drawings,
+      ...(tools !== undefined && { tools }),
       blob,
       mime: blob?.type || "",
     };
@@ -223,6 +241,7 @@ export async function decodeSession(file) {
     task: h.task,
     created: h.created,
     duration: h.duration,
+    boardMode: h.boardMode || "individual",
     images,
     people,
     notes,

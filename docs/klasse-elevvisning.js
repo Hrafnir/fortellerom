@@ -11,7 +11,7 @@ export function pupilView({ practice = false, code = "" } = {}) {
       <label>Ditt navn<input id="name" required maxlength="60" autocomplete="given-name"></label>
       <button class="primary">Bli med</button>
       <details id="recordInfo"><summary>Læreren får opptaket av deg og tavlen din</summary>
-        <p>Læreren får navnet ditt, bilde, lyd og det du viser på tavlen. Du får en lokal elevfil på maskinen din. Serverkopien lagres privat til læreren har lastet den ned og bekreftet sletting.</p>
+        <p>Læreren får navnet ditt, bilde, lyd og det du viser på tavlen. Elevene ved bordet ditt kan se det du tegner, skriver og peker på. Du får en lokal elevfil på maskinen din. Serverkopien lagres privat til læreren har lastet den ned og bekreftet sletting.</p>
       </details>
     </form>
     <section id="desk" hidden>
