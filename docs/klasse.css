@@ -193,7 +193,9 @@ progress {
 }
 #recorded {
   width: 100%;
-  aspect-ratio: 16/9;
+  height: auto;
+  max-height: 340px;
+  object-fit: contain;
   background: #233c33;
   border-radius: 8px;
 }

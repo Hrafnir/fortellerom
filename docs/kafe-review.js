@@ -231,20 +231,22 @@ export function openReview(s, { persist, status, onExit }) {
       return;
     const shot = structuredClone(current()),
       [x, y] = point(e);
-    const b = shot.boxes.findLast(
-      (b) =>
-        x >= b.x &&
-        x <= b.x + b.size &&
-        y >= b.y &&
-        y <= b.y + b.size &&
+    const b = shot.boxes.findLast((b) => {
+      const bounds = stage.boxRect(b);
+      return (
+        x >= bounds.x &&
+        x <= bounds.x + bounds.width &&
+        y >= bounds.y &&
+        y <= bounds.y + bounds.height &&
         person(b.id).blob &&
         position >= person(b.id).offset &&
-        position < person(b.id).end,
-    );
+        position < person(b.id).end
+      );
+    });
     if (!b) return;
     pause();
     bringForward(shot, b.id);
-    drag = { shot, b, dx: x - b.x, dy: y - b.y };
+    drag = { shot, b, dx: x - stage.boxRect(b).x, dy: y - b.y };
     canvas.setPointerCapture(e.pointerId);
     render();
   };
@@ -252,7 +254,8 @@ export function openReview(s, { persist, status, onExit }) {
     if (!drag) return;
     const [x, y] = point(e),
       { b, dx, dy } = drag;
-    b.x = clamp(x - dx, 0, 1 - b.size);
+    const travel = 1 - stage.boxRect(b).width;
+    b.x = clamp((x - dx) / travel, 0, 1) * (1 - b.size);
     b.y = clamp(y - dy, 0, 1 - b.size);
     stage.draw(position, drag.shot);
   };
@@ -459,6 +462,27 @@ export function openReview(s, { persist, status, onExit }) {
     onExit();
   };
   $("reviewTitle").textContent = s.title;
+  $("reviewTask").textContent = s.task || "";
+  $("reviewTask").hidden = !s.task;
+  const marked = s.people.filter((p) => Number.isFinite(p.syncAt));
+  const shared =
+    marked.length === s.people.length &&
+    marked.length > 1 &&
+    marked.every((p) => Math.abs(p.syncAt - marked[0].syncAt) < 0.001);
+  $("bookmarks").hidden = !marked.length;
+  $("bookmarks").replaceChildren(
+    ...(shared ? marked.slice(0, 1) : marked).map((p) => {
+      const b = el(
+        "button",
+        "subtle",
+        (shared ? "Felles synkmerke" : "Synkmerke · " + p.name) +
+          " · " +
+          stamp(p.syncAt),
+      );
+      b.onclick = () => seek(p.syncAt);
+      return b;
+    }),
+  );
   $("trackMessage").textContent = "";
   editList();
   ranges();

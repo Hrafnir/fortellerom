@@ -1,12 +1,19 @@
+import { startCopy } from "./kafe-elevfil.js";
 import { connectPeer, roomId, formatCode, send } from "./kafe-room.js";
 import { el } from "./view.js";
-import { cameraConstraints } from "./kafe-settings.js";
+import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
 import { makeBoard } from "./kafe-board.js";
+import { openFraming } from "./kafe-utsnitt.js";
 const $ = (id) => document.getElementById(id);
-export function joinStudent(code, name, status) {
+export function joinStudent(code, name, status, copies) {
+  let frame, copy, recorder, stopAt;
+  let detached = false;
+  $("endLocal").hidden = true;
+  const time = () => copy.person.offset + (performance.now() - started) / 1000;
   let conn,
     call,
     stream,
+    framing,
     accepted = false,
     closed = false,
     finished = false,
@@ -19,7 +26,11 @@ export function joinStudent(code, name, status) {
   const hint = (t) => ($("studentHelp").textContent = t);
   const board = makeBoard($("studentPicture"), $("boardTools"), {
     time: () => (performance.now() - started) / 1000,
-    onMark: (mark) => send(conn, { type: "mark", mark }),
+    onMark: (mark) => {
+      send(conn, { type: "mark", mark });
+      if (copy)
+        copy.person.drawings.push({ ...mark, t: mark.t + copy.person.offset });
+    },
     status: hint,
   });
   const peer = connectPeer("fr-elev-" + crypto.randomUUID(), (t) => {
@@ -28,6 +39,7 @@ export function joinStudent(code, name, status) {
   $("myName").textContent = name;
   $("studentTitle").textContent = "Rom " + formatCode(code);
   $("ready").hidden = true;
+  $("ready").textContent = "Klargjør kamera og mikrofon";
   $("ready").disabled = false;
   $("studentRecording").hidden = true;
   $("self").hidden = true;
@@ -42,6 +54,8 @@ export function joinStudent(code, name, status) {
       );
   }, 18000);
   function release() {
+    framing?.close();
+    framing = null;
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     $("self").srcObject = null;
@@ -49,10 +63,35 @@ export function joinStudent(code, name, status) {
     $("ready").hidden = true;
     $("studentRecording").hidden = true;
   }
-  function finish(message) {
+  function disconnected(message) {
+    if (finished || closed || detached) return;
+    if (recorder?.state !== "recording") {
+      finish(message);
+      return;
+    }
+    detached = true;
+    status(
+      "Kontakten med lærerrommet er brutt. Opptaket fortsetter på maskinen din.",
+    );
+    hint(
+      "Fortsett samtalen. Avslutt her når dere er ferdige, og gi elevfilen til læreren.",
+    );
+    $("endLocal").hidden = false;
+    $("endLocal").onclick = () =>
+      finish("Det lokale opptaket er avsluttet.", false);
+  }
+  function endCopy(interrupted) {
+    if (recorder?.state !== "recording") return;
+    stopAt = time();
+    copy.person.interrupted = interrupted;
+    recorder.stop();
+  }
+  function finish(message, interrupted = true) {
     if (closed || finished) return;
     board.stop();
     finished = true;
+    $("endLocal").hidden = true;
+    endCopy(interrupted);
     release();
     status(message);
     hint("Du kan forlate rommet.");
@@ -67,15 +106,16 @@ export function joinStudent(code, name, status) {
     for (const b of $("choices").children)
       b.setAttribute("aria-pressed", String((b.dataset.id || null) === id));
     if (notify) send(conn, { type: "picture", id });
+    if (recorder?.state === "recording")
+      copy.person.history.push({ t: time(), image: id });
   }
   function materials(msg) {
     if (!Array.isArray(msg.images)) return;
     const old = images;
-    images = msg.images.map((i) => ({
-      id: i.id,
-      title: i.title,
-      url: URL.createObjectURL(new Blob([i.data], { type: "image/jpeg" })),
-    }));
+    images = msg.images.map((i) => {
+      const blob = new Blob([i.data], { type: "image/jpeg" });
+      return { id: i.id, title: i.title, blob, url: URL.createObjectURL(blob) };
+    });
     const options = [{ id: "", title: "Blank tavle" }, ...images];
     $("choices").replaceChildren(
       ...options.map((i) => {
@@ -131,10 +171,37 @@ export function joinStudent(code, name, status) {
       if (msg.type === "materials") materials(msg);
       if (msg.type === "instruction") {
         $("teacherBanner").querySelector("p").textContent = msg.text;
+        if (copy && recorder?.state === "recording")
+          copy.session.messages.push({
+            t: Number.isFinite(msg.t) ? msg.t : time(),
+            text: msg.text,
+          });
         $("teacherBanner").hidden = false;
       }
-      if (msg.type === "recording") {
+      if (msg.type === "recording" && !copy) {
         started = performance.now();
+        try {
+          copy = startCopy({
+            title: $("studentTitle").textContent,
+            group: msg.group || code,
+            created: msg.epoch || Date.now(),
+            offset: msg.offset || 0,
+            name,
+            images: images.map(({ id, title, blob }) => ({ id, title, blob })),
+            selected: chosen,
+            library: copies,
+          });
+          recorder.ondataavailable = (e) =>
+            copy.append(e.data, stopAt ?? time(), recorder.mimeType);
+          recorder.onstop = () =>
+            copy.finish(stopAt ?? time(), copy.person.interrupted);
+          recorder.onerror = () => endCopy(true);
+          recorder.start(2000);
+        } catch {
+          copies.warn(
+            "Den lokale opptakeren kunne ikke starte. Gi beskjed til læreren.",
+          );
+        }
         board.start();
         $("studentRecording").hidden = false;
         status("Læreren tar opp samtalen.");
@@ -143,35 +210,57 @@ export function joinStudent(code, name, status) {
         );
       }
       if (msg.type === "end")
-        finish("Læreren har avsluttet økten. Kamera og mikrofon er slått av.");
+        finish(
+          "Læreren har avsluttet økten. Kamera og mikrofon er slått av.",
+          false,
+        );
     });
     conn.on("close", () =>
-      finish(
+      disconnected(
         "Forbindelsen til lærerrommet er lukket. Kamera og mikrofon er slått av.",
       ),
     );
-    conn.on("error", () => finish("Forbindelsen til lærerrommet ble brutt."));
+    conn.on("error", () =>
+      disconnected("Forbindelsen til lærerrommet ble brutt."),
+    );
   });
   $("ready").onclick = async () => {
     if (opening || !accepted || finished) return;
     opening = true;
     $("ready").disabled = true;
     try {
-      const incoming = await navigator.mediaDevices.getUserMedia(
-        cameraConstraints(resolution),
-      );
-      if (closed || finished) {
-        incoming.getTracks().forEach((t) => t.stop());
+      if (!framing) {
+        const incoming = await navigator.mediaDevices.getUserMedia(
+          cameraConstraints(resolution),
+        );
+        if (closed || finished) {
+          incoming.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = incoming;
+        const editor = await openFraming($("self"), stream);
+        if (closed || finished) {
+          editor.close();
+          return;
+        }
+        framing = editor;
+        $("ready").textContent = "Del utsnitt og mikrofon";
+        $("ready").disabled = false;
+        hint("Velg format og plasser rammen før du deler med læreren.");
         return;
       }
-      stream = incoming;
-      $("self").srcObject = stream;
-      $("self").hidden = false;
-      call = peer.call(roomId(code), stream);
+      frame = framing.commit();
+      recorder = new MediaRecorder(
+        frame.stream,
+        recordingOptions(resolution, "auto", frame),
+      );
+      call = peer.call(roomId(code), frame.stream, {
+        metadata: { width: frame.width, height: frame.height },
+      });
       if (!call) throw Error("Kameraet kunne ikke kobles til rommet.");
-      call.on("error", () => finish("Kameraoverføringen ble avbrutt."));
+      call.on("error", () => disconnected("Kameraoverføringen ble avbrutt."));
       call.on("close", () =>
-        finish("Kameraoverføringen til lærerrommet er avsluttet."),
+        disconnected("Kameraoverføringen til lærerrommet er avsluttet."),
       );
       for (const t of stream.getTracks())
         t.addEventListener(
@@ -188,6 +277,7 @@ export function joinStudent(code, name, status) {
       if (!closed && !finished) {
         $("ready").hidden = false;
         $("ready").disabled = false;
+        $("ready").textContent = "Klargjør kamera og mikrofon";
         hint(
           "Kunne ikke åpne kamera og mikrofon. Sjekk tilgangen i nettleseren og prøv igjen.",
         );
@@ -200,6 +290,8 @@ export function joinStudent(code, name, status) {
     busy: () => !!stream,
     close: () => {
       closed = true;
+      board.stop();
+      endCopy(true);
       clearTimeout(timeout);
       release();
       call?.close();

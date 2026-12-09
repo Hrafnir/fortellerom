@@ -1,3 +1,4 @@
+import { startCopy, copyLibrary } from "./kafe-elevfil.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard } from "./kafe-board.js";
@@ -8,6 +9,7 @@ import {
   openCamera,
   cameraHelp,
 } from "./klasse-elevvisning.js";
+import { openFraming } from "./kafe-utsnitt.js";
 const $ = (s) => document.getElementById(s);
 const db = new Promise((ok, fail) => {
   const r = indexedDB.open("fortellerom-klasse-utboks", 1);
@@ -34,10 +36,16 @@ async function localDB(key, op, value) {
   });
 }
 export function studentMode(message) {
+  const copies = copyLibrary($("student"));
+  let copy,
+    group,
+    localSaving = false;
   let path,
     token,
     info,
     stream,
+    framing,
+    frame,
     rec,
     meta,
     key,
@@ -60,11 +68,16 @@ export function studentMode(message) {
     time: () => meta.offset + (performance.now() - recordStart) / 1000,
     onMark: (mark) => {
       meta.drawings.push(mark);
+      if (copy) copy.person.drawings.push(mark);
       remember();
     },
     status: help,
   });
   function stopCamera() {
+    framing?.close();
+    framing = null;
+    frame = null;
+    $("confirmFrame").hidden = true;
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     $("preview").srcObject = null;
@@ -73,11 +86,14 @@ export function studentMode(message) {
   function choose(id) {
     selected = id;
     selectPicture(board, images.get(id), id);
-    if (rec?.state === "recording")
-      meta.history.push({
+    if (rec?.state === "recording") {
+      const cue = {
         t: meta.offset + (performance.now() - recordStart) / 1000,
         image: id,
-      });
+      };
+      meta.history.push(cue);
+      copy?.person.history.push(cue);
+    }
   }
   const cacheKey = (i) => key + "/" + i;
   async function remember() {
@@ -169,12 +185,17 @@ export function studentMode(message) {
         submitted = true;
         clearInterval(timer);
         await localDB(key, "delete").catch(() => {});
-        help("Alle opptaksdelene er mottatt. Du kan lukke fanen.");
+        help("Alle opptaksdelene er mottatt av læreren.");
         $("pupilState").textContent = "Levert";
         $("retry").hidden = true;
       }
     } catch (e) {
-      help(e.message + " Opptaket venter på levering fra denne fanen.");
+      help(
+        e.message +
+          (ended
+            ? " Du kan gi læreren den lokale elevfilen eller prøve leveringen igjen."
+            : " Opptaket fortsetter på maskinen din."),
+      );
       $("retry").hidden = false;
     } finally {
       pumping = false;
@@ -193,11 +214,11 @@ export function studentMode(message) {
     $("endMine").hidden = true;
   }
   function start() {
-    if (!stream || rec || ended || info.phase !== "recording") return;
+    if (!frame || rec || ended || info.phase !== "recording") return;
     try {
       rec = new MediaRecorder(
-        stream,
-        recordingOptions(info.resolution || 720, info.format || "auto"),
+        frame.stream,
+        recordingOptions(info.resolution || 720, info.format || "auto", frame),
       );
       recordStart = performance.now();
       meta = {
@@ -211,18 +232,44 @@ export function studentMode(message) {
         drawings: [],
         finished: false,
       };
+      copy = startCopy({
+        title: info.title + " · Bord " + info.number,
+        task: info.task,
+        group,
+        created: info.start,
+        name: $("myName").textContent,
+        offset: meta.offset,
+        selected,
+        images: [...images.values()].map(({ id, title, blob }) => ({
+          id,
+          title,
+          blob,
+        })),
+        library: copies,
+      });
       rec.ondataavailable = (e) => {
         const seconds =
           rec.state === "inactive" && stoppedSeconds !== undefined
             ? stoppedSeconds
             : (performance.now() - recordStart) / 1000;
         if (!meta.mime) meta.mime = e.data.type;
+        copy.append(e.data, meta.offset + seconds, rec.mimeType);
         writing = writing
           .then(() => queue(e.data, seconds))
           .catch((err) => help(err.message));
       };
       rec.onstop = async () => {
+        localSaving = true;
         stopCamera();
+        copy
+          .finish(
+            meta.offset +
+              (stoppedSeconds ?? (performance.now() - recordStart) / 1000),
+            !!meta.interrupted,
+          )
+          .finally(() => {
+            localSaving = false;
+          });
         await writing;
         meta.finished = true;
         await remember();
@@ -258,12 +305,17 @@ export function studentMode(message) {
       info = await api("status");
       const last = info.message;
       if (last && $("teacherBanner").dataset.at !== String(last.at)) {
+        if (copy && rec?.state === "recording")
+          copy.session.messages.push({
+            t: Math.max(0, (last.at - info.start) / 1000),
+            text: last.text,
+          });
         $("teacherBanner").dataset.at = last.at;
         $("teacherBanner").querySelector("p").textContent = last.text;
         $("teacherBanner").hidden = false;
       }
       serverDelta = info.now - (before + Date.now()) / 2;
-      if (info.phase === "recording" && stream && !rec && !ended) {
+      if (info.phase === "recording" && frame && !rec && !ended) {
         clearTimeout(startTimer);
         startTimer = setTimeout(
           start,
@@ -286,7 +338,13 @@ export function studentMode(message) {
       )
         pump();
     } catch (e) {
-      if (!submitted) help(e.message + " Prøver igjen.");
+      if (!submitted)
+        help(
+          e.message +
+            (rec?.state === "recording"
+              ? " Du tar fortsatt opp lokalt. Avslutt ditt opptak når dere er ferdige."
+              : " Prøver igjen."),
+        );
     } finally {
       polling = false;
     }
@@ -319,14 +377,25 @@ export function studentMode(message) {
         data: { name },
       });
       path = "/group/" + code + "/" + info.seat;
+      const hash = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(code),
+      );
+      group =
+        "klasse-" +
+        Array.from(new Uint8Array(hash), (n) =>
+          n.toString(16).padStart(2, "0"),
+        ).join("");
       key = sessionKey + "/" + token;
       for (const image of images.values()) URL.revokeObjectURL(image.url);
       images.clear();
       for (const item of info.images) {
         const res = await api("image/" + item.id, { raw: true });
+        const blob = await res.blob();
         images.set(item.id, {
           ...item,
-          url: URL.createObjectURL(await res.blob()),
+          blob,
+          url: URL.createObjectURL(blob),
         });
       }
       pictureChoices([...images.values()], choose);
@@ -380,23 +449,59 @@ export function studentMode(message) {
     try {
       help("Velg Tillat i nettleseren for å fortsette.");
       stream = await openCamera(info.resolution || 720, info.format || "auto");
-      if (!info.ready) await api("ready", { method: "POST" });
-      $("preview").srcObject = stream;
-      $("preview").hidden = false;
+      const current = stream;
+      const editor = await openFraming($("preview"), current);
+      if (current !== stream || info.phase === "stopped") {
+        editor.close();
+        stopCamera();
+        return;
+      }
+      framing = editor;
       b.hidden = true;
-      $("pupilState").textContent = "Klar";
+      $("pupilState").textContent = "Velg utsnitt";
+      $("confirmFrame").hidden = false;
       for (const t of stream.getTracks())
         t.onended = () => {
           if (rec?.state === "recording") {
             meta.interrupted = true;
             stop();
+          } else if (!ended) {
+            stopCamera();
+            $("camera").hidden = false;
+            help(
+              "Utstyret ble koblet fra. Klargjør kamera og mikrofon på nytt.",
+            );
           }
         };
-      help("Du er klar. Vent her. Læreren starter opptaket.");
-      await poll();
+      help(
+        "Juster rammen hvis du vil. Trykk «Jeg er klar» når utsnittet passer.",
+      );
     } catch (err) {
       stopCamera();
       help(cameraHelp(err));
+    } finally {
+      b.disabled = false;
+    }
+  };
+  $("confirmFrame").onclick = async () => {
+    const b = $("confirmFrame");
+    if (!framing || b.disabled) return;
+    b.disabled = true;
+    try {
+      const current = framing,
+        selected = current.commit();
+      if (!info.ready) await api("ready", { method: "POST" });
+      if (current !== framing) return;
+      frame = selected;
+      b.hidden = true;
+      $("pupilState").textContent = "Klar";
+      help("Du er klar. Vent her. Læreren starter opptaket.");
+      await poll();
+    } catch (e) {
+      stopCamera();
+      $("pupilState").textContent = "Ved bordet";
+      $("camera").hidden = info.phase === "stopped";
+      help(cameraHelp(e));
     } finally {
       b.disabled = false;
     }
@@ -411,8 +516,17 @@ export function studentMode(message) {
       pump();
     }
   });
+  window.addEventListener("pagehide", () => {
+    if (rec?.state === "recording") {
+      meta.interrupted = true;
+      stop();
+    } else stopCamera();
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted && path) location.reload();
+  });
   window.addEventListener("beforeunload", (e) => {
-    if (!submitted && (stream || meta)) {
+    if (localSaving || (!submitted && (stream || meta))) {
       e.preventDefault();
       e.returnValue = "";
     }

@@ -1,3 +1,5 @@
+import { collectTracks } from "./kafe-samle.js";
+import { copyLibrary } from "./kafe-elevfil.js";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
@@ -14,16 +16,18 @@ import {
 
 const $ = (id) => document.getElementById(id);
 let room = null;
+const copies = copyLibrary($("pupilCopies"));
 function status(t) {
   $("status").textContent = t;
 }
 function page(id) {
   for (const view of ["home", "host", "student", "review"])
     $(view).hidden = view !== id;
+  $("pupilCopies").hidden = id === "host" || id === "review";
 }
 async function library() {
   try {
-    const sessions = await listSessions();
+    const sessions = (await listSessions()).filter((s) => !s.pupilCopy);
     $("savedList").replaceChildren(
       ...sessions.map((s) => {
         const row = el("div", "library-row"),
@@ -114,7 +118,7 @@ $("joinForm").onsubmit = (e) => {
   try {
     page("student");
     status("Kobler til lærerrommet …");
-    room = joinStudent(code, name, status);
+    room = joinStudent(code, name, status, copies);
   } catch (e) {
     home();
     status(e.message);
@@ -135,12 +139,15 @@ window.addEventListener("beforeunload", (e) => {
   if (room?.busy()) e.preventDefault();
 });
 $("openArchive").onclick = () => $("archive").click();
-$("archive").onchange = async (e) => {
-  const file = e.target.files[0];
+$("collect").onclick = () => $("individualFiles").click();
+async function importFiles(e, multi) {
+  const files = [...e.target.files];
   e.target.value = "";
-  if (!file) return;
+  if (!files.length) return;
   try {
-    const s = await decodeSession(file);
+    const decoded = await Promise.all(files.map(decodeSession));
+    const collected = multi ? collectTracks(decoded) : null;
+    const s = collected?.project || decoded[0];
     let persisted = true;
     try {
       await storeImported(s);
@@ -148,10 +155,20 @@ $("archive").onchange = async (e) => {
       persisted = false;
     }
     review(s, persisted);
+    if (collected && persisted)
+      status(
+        s.people.length +
+          " elevspor er samlet etter " +
+          (collected.marked ? "felles synkmerke." : "starttidspunkt.") +
+          " Velg en elev for å se og høre sporet.",
+      );
   } catch (err) {
     status(err.message);
   }
-};
+}
+$("archive").onchange = (e) => importFiles(e, false);
+$("individualFiles").onchange = (e) => importFiles(e, true);
 const code = cleanCode(location.hash.slice(1));
 if (validCode(code)) $("joinCode").value = formatCode(code);
 home();
+if (location.hash === "#samle") $("collect").focus();

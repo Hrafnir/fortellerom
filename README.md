@@ -19,7 +19,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 [Åpne kafédialog](https://hrafnir.github.io/fortellerom/kafe.html)
 
 1. Læreren skriver inn oppgaven, oppretter et rom og legger eventuelt til oppgavebilder. Del romkoden eller elevlenken med gruppen.
-2. Elevene åpner siden på hver sin maskin, skriver inn navn og kode og ber om å bli med. Læreren slipper dem inn. Hver elev velger **Del kamera og mikrofon** og ser sitt eget kamerabilde.
+2. Elevene åpner siden på hver sin maskin, skriver inn navn og kode og ber om å bli med. Læreren slipper dem inn. Hver elev velger **Klargjør kamera og mikrofon**, justerer rammen og velger **Del utsnitt og mikrofon**.
 3. Når alle godkjente elever er klare, velger læreren **Start felles opptak**. Elevene snakker sammen ved bordet og kan velge ulike bilder underveis. Lærerens maskin tar opp separate kamera- og mikrofonsignaler og tidsfester bildebyttene på én tidslinje. Lærerrommet må holdes åpent under opptaket.
 4. Velg **Avslutt opptaket** og deretter et navn for å se og høre eleven. Avspillingsposisjonen beholdes ved bytte. Et notat knyttes til eleven og tidspunktet der læreren begynte å skrive. Klikk på et lagret notat for å gå tilbake dit.
 5. **Last ned øktfil** samler elevspor, oppgavebilder, bildevalg og lærernotater i én `.kafe`-fil. Åpne den med **Åpne øktfil**. Lærerens nettleser lagrer også øktene i IndexedDB og har en sletteknapp per økt. Ved brudd i en elevforbindelse beholdes den innspilte delen av sporet. De andre sporene fortsetter.
@@ -32,15 +32,28 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 [Åpne klasserommet](https://hrafnir.github.io/fortellerom/klasse.html) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html)
 
-På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Opptaket blir i fanen. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
+På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
 Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn en klasseliste for å fordele navn tre og tre. Hvert bord får en egen kode og elevlenke. Elevene bruker navn og gruppekode.
+
+Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. I klasseøkten bekrefter eleven med **Jeg er klar**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
 Klargjorte elevmaskiner starter på en felles tidslinje. Hver maskin sender sitt eget spor til et privat R2-lager på ChatGPT Sites, uavhengig av lærerens maskin. Elevfanen har en midlertidig utboks for deler som venter på kvittering. Hold fanen åpen til den viser **Levert**. Ved nettbrudd prøver den på nytt. Hvis en elev ikke kommer tilbake, kan læreren avslutte en ufullstendig levering og hente de sammenhengende delene som nådde serveren.
 
 Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og én spillbar `.kafe`-fil per bord med opptak. Nedlastingen kontrollerer SHA-256 for hver videodel. Pakk ut ZIP-filen og åpne gruppefilene i Kafédialog for å bytte elev og ta tidsfestede notater. Når læreren har kontrollert den lokale ZIP-filen, kvitterer læreren i panelet. Tjenesten sletter elevspor, navn, oppgaver, bilder og gruppekoder fra øktens aktive lager. Leverandørens driftslogger og eventuelle sikkerhetskopier følger leverandørens rutiner.
 
 Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
+
+### Samle elevfiler uten skylagring
+
+1. Åpne klasserommet og fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle tre ved hvert bord. Denne arbeidsmåten krever ingen lærerinnlogging.
+2. Elevene åpner **Ta opp med bordfil**, velger filen og skriver navnet sitt. Etter kamerajusteringen trykker hver elev **Start mitt opptak**. Når alle tar opp, teller én elev til tre og alle trykker **Sett synkmerke** på tre.
+3. Ved avslutning starter nedlastingen av en personlig `.kafe`-fil med kamera, mikrofon, oppgavebilder, tavle og tidsmerker. Nettleseren lagrer også opptaksdeler underveis. Under **Elevfiler på denne maskinen** kan eleven hente filen igjen i samme nettleserprofil eller slette den lokale kopien. Elevene gir hver sin fil til læreren.
+4. Velg **Samle elevfiler** i lærerens grensesnitt og marker alle filene fra samme bord. Sporene plasseres etter felles synkmerke når alle har satt det. Ellers brukes starttidspunktene. Ved lokale opptak avhenger denne siste metoden av klokkene på maskinene. **Last ned øktfil** lagrer hele prosjektet med alle spor og lærernotater.
+
+Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
+
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
 
 ### Tavle, beskjeder og filmklipp
 

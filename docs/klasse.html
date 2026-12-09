@@ -16,7 +16,8 @@
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
       </div>
       <nav>
-        <a href="./kafe.html">Gjennomgå øktfil</a
+        <a href="./kafe.html#samle">Samle elevfiler</a
+        ><a href="./kafe.html">Gjennomgå øktfil</a
         ><a href="./">Presentasjonsstudio</a>
       </nav>
     </header>
@@ -33,7 +34,9 @@
         <div class="section-title">
           <p>Ti kafébord med plass til tre elever ved hvert bord.</p>
           <div class="actions">
-            <a class="mode-link" href="./test-elev.html">Prøv som elev</a>
+            <a class="mode-link" href="./test-elev.html?lokal"
+              >Ta opp med bordfil</a
+            ><a class="mode-link" href="./test-elev.html">Prøv som elev</a>
             <a class="action" id="login">Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
           </div>
@@ -115,8 +118,15 @@
           </details>
           <div id="groupPlans" class="group-grid"></div>
           <div class="actions">
-            <button id="create" class="primary">Opprett klasseøkt</button>
+            <button id="create" class="primary">Opprett klasseøkt</button
+            ><button id="makeBoards">
+              Last ned bordfiler for lokale opptak
+            </button>
           </div>
+          <p>
+            Ved lokal innsamling deler du én bordfil med hver gruppe. Elevene
+            leverer elevfilene til deg etter samtalen.
+          </p>
         </form>
         <section id="dashboard" hidden>
           <div class="section-title">

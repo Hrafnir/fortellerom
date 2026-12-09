@@ -11,7 +11,7 @@ export function pupilView({ practice = false, code = "" } = {}) {
       <label>Ditt navn<input id="name" required maxlength="60" autocomplete="given-name"></label>
       <button class="primary">Bli med</button>
       <details id="recordInfo"><summary>Læreren får opptaket av deg og tavlen din</summary>
-        <p>Læreren får navnet ditt, bilde, lyd og det du viser på tavlen. Opptaket lagres privat til læreren har lastet det ned og bekreftet sletting.</p>
+        <p>Læreren får navnet ditt, bilde, lyd og det du viser på tavlen. Du får en lokal elevfil på maskinen din. Serverkopien lagres privat til læreren har lastet den ned og bekreftet sletting.</p>
       </details>
     </form>
     <section id="desk" hidden>
@@ -22,8 +22,10 @@ export function pupilView({ practice = false, code = "" } = {}) {
           <h2 id="myName"></h2>
           <p id="uploadState" role="status"></p>
           <button type="button" class="primary" id="camera">Klargjør kamera og mikrofon</button>
-          <button type="button" class="primary" id="practiceStart" hidden>Start prøveopptak</button>
           <video id="preview" playsinline autoplay muted hidden aria-label="Forhåndsvisning fra kameraet ditt"></video>
+          <button type="button" class="primary" id="practiceStart" hidden>Start prøveopptak</button>
+          <button type="button" class="primary" id="confirmFrame" hidden>Jeg er klar</button>
+          <button type="button" id="syncMark" hidden>Sett synkmerke</button><span id="markState" role="status"></span>
           <button type="button" id="endMine" hidden>Avslutt mitt opptak</button>
           <button type="button" id="retry" hidden>Prøv levering igjen</button>
         </div>
@@ -48,6 +50,12 @@ export function pupilView({ practice = false, code = "" } = {}) {
       ? "Bordet er valgt. Skriv navnet ditt for å bli med."
       : "Skriv gruppekoden fra læreren og navnet ditt.";
   if (practice) $("name").value = "Testelev";
+  else {
+    const a = document.createElement("a");
+    a.href = "./test-elev.html?lokal";
+    a.textContent = "Har du fått en bordfil? Åpne lokalt opptak";
+    $("join").append(a);
+  }
 }
 
 export function openDesk(group, name, task) {

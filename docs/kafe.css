@@ -327,6 +327,105 @@ select {
   margin-top: 0.4rem;
   text-align: left;
 }
+.camera-framing {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.frame-view {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  background: #19322b;
+  border-radius: 8px;
+  isolation: isolate;
+  touch-action: none;
+}
+.frame-view #self,
+.frame-view #preview,
+.frame-view canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.crop-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1px #175e4c,
+    0 0 0 150vmax rgba(9, 23, 18, 0.56);
+  cursor: move;
+}
+.crop-frame:focus-visible {
+  outline: 3px solid #ffe482;
+  outline-offset: -4px;
+}
+.crop-handle {
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  height: 26px;
+  width: 26px;
+  cursor: nwse-resize;
+  display: grid;
+  place-items: center;
+  border: 1px solid #fff;
+  border-radius: 5px 0 0;
+  background: #18473d;
+}
+.crop-handle::after {
+  content: "↘";
+  font-size: 16px;
+  line-height: 1;
+  color: white;
+}
+.camera-framing.cropped .frame-view video {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.frame-settings {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+.frame-settings legend {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.frame-formats {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.frame-formats button {
+  flex: 1 1 auto;
+}
+.frame-formats button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.frame-settings input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.frame-settings p,
+.frame-dimensions {
+  font-size: 0.83rem;
+  line-height: 1.4;
+  color: var(--muted);
+  margin: 0;
+}
 #trackMessage:empty {
   display: none;
 }

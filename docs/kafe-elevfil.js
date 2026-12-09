@@ -1,0 +1,213 @@
+import {
+  newSession,
+  encodeSession,
+  saveLocalPart,
+  saveMeta,
+  storeImported,
+  restore,
+  listSessions,
+  deleteSession,
+} from "./kafe-store.js";
+import { downloadBlob } from "./kafe-film.js";
+import { el } from "./view.js";
+
+export function startCopy({
+  title,
+  group,
+  name,
+  created,
+  offset = 0,
+  images,
+  selected,
+  task,
+  autoDownload = true,
+  library,
+}) {
+  const session = newSession(title.slice(0, 120));
+  const person = {
+    id: crypto.randomUUID(),
+    name,
+    offset,
+    end: offset,
+    history: [{ t: offset, image: selected }],
+    drawings: [],
+    interrupted: false,
+    mime: "",
+  };
+  Object.assign(session, {
+    pupilCopy: true,
+    task,
+    group,
+    created,
+    active: true,
+    duration: offset,
+    images,
+    people: [person],
+  });
+  const chunks = [];
+  let writing = Promise.resolve(),
+    failed = false;
+  function boundary(end) {
+    person.end = Math.max(
+      person.offset,
+      end,
+      person.history.at(-1)?.t || 0,
+      person.drawings.at(-1)?.t || 0,
+      person.syncAt || 0,
+    );
+    session.duration = person.end;
+  }
+  return {
+    session,
+    person,
+    append(blob, end, mime) {
+      if (!blob.size) return;
+      const n = chunks.length;
+      chunks.push(blob);
+      person.mime ||= blob.type || mime;
+      boundary(end);
+      const snapshot = {
+        ...session,
+        messages: [...session.messages],
+        people: [
+          {
+            ...person,
+            history: [...person.history],
+            drawings: [...person.drawings],
+          },
+        ],
+      };
+      writing = writing
+        .then(() => {
+          if (!failed) return saveLocalPart(snapshot, n, blob);
+        })
+        .catch(() => {
+          failed = true;
+          library.warn(
+            "Nettleseren fikk ikke lagret hele opptaket. Hold fanen åpen og last ned elevfilen etterpå.",
+          );
+        });
+    },
+    async finish(end, interrupted = false) {
+      await writing;
+      boundary(end);
+      session.active = false;
+      person.interrupted = interrupted;
+      if (!chunks.length) {
+        library.warn("Opptaket inneholdt ingen lyd- eller videodeler.");
+        return;
+      }
+      person.blob = new Blob(chunks, { type: person.mime });
+      chunks.length = 0;
+      let saved = true,
+        downloadStarted = false;
+      try {
+        if (failed) await storeImported(session);
+        else await saveMeta(session);
+      } catch {
+        saved = false;
+      }
+      if (autoDownload || !saved) {
+        try {
+          downloadCopy(session);
+          downloadStarted = true;
+        } catch {}
+      }
+      await library.show(session, saved, downloadStarted);
+      return session;
+    },
+  };
+}
+
+export function downloadCopy(s) {
+  const name = [
+    s.title,
+    s.people[0].name,
+    new Date(s.created)
+      .toISOString()
+      .slice(0, 19)
+      .replace("T", " ")
+      .replaceAll(":", "-"),
+  ]
+    .join(" - ")
+    .replace(/[\\/:*?"<>|]/g, "-");
+  downloadBlob(encodeSession(s), name + ".kafe");
+}
+
+export function copyLibrary(parent) {
+  const panel = el("section", "panel card library");
+  const heading = el("h2", "", "Elevfiler på denne maskinen"),
+    notice = el("p"),
+    list = el("div");
+  notice.setAttribute("role", "status");
+  panel.append(heading, notice, list);
+  parent.append(panel);
+  panel.hidden = true;
+  const memory = new Map();
+  async function refresh() {
+    let items = [];
+    try {
+      items = (await listSessions()).filter((s) => s.pupilCopy);
+    } catch {}
+    for (const s of memory.values())
+      if (!items.some((i) => i.id === s.id)) items.unshift(s);
+    list.replaceChildren();
+    for (const s of items) {
+      const row = el("div", "library-row"),
+        details = el("div"),
+        save = el("button", "", "Last ned elevfil"),
+        remove = el("button", "subtle", "Slett lokal kopi");
+      details.append(
+        el("strong", "", s.people[0].name + " · " + s.title),
+        el(
+          "p",
+          "",
+          new Date(s.created).toLocaleString("nb-NO") +
+            (s.active ? " · avbrutt opptak" : ""),
+        ),
+      );
+      save.onclick = async () => {
+        try {
+          downloadCopy(memory.get(s.id) || (await restore(s.id)));
+        } catch (e) {
+          warn(e.message);
+        }
+      };
+      remove.onclick = async () => {
+        if (!confirm("Slette denne elevkopien fra nettleseren?")) return;
+        try {
+          await deleteSession(s.id);
+          memory.delete(s.id);
+          notice.textContent = "";
+          await refresh();
+        } catch {
+          warn("Kunne ikke slette den lokale kopien.");
+        }
+      };
+      const buttons = el("div", "actions");
+      buttons.append(save, remove);
+      row.append(details, buttons);
+      list.append(row);
+    }
+    panel.hidden = !items.length && !notice.textContent;
+  }
+  function warn(text) {
+    panel.hidden = false;
+    notice.textContent = text;
+  }
+  refresh();
+  return {
+    warn,
+    async show(s, saved, downloadStarted) {
+      if (!saved) memory.set(s.id, s);
+      warn(
+        saved
+          ? downloadStarted
+            ? "Elevfilen er lagret i nettleseren og sendt til nedlasting. Gi .kafe-filen til læreren. Du kan laste den ned på nytt her."
+            : "Elevfilen er lagret i denne nettleseren. Last ned en kopi som du kan gi til læreren."
+          : "Nettleseren kunne ikke beholde en kopi. Kontroller at elevfilen ligger i Nedlastinger, eller last den ned her før du lukker fanen.",
+      );
+      await refresh();
+    },
+  };
+}

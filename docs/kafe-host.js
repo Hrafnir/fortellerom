@@ -15,7 +15,7 @@ import {
   saveChunk,
   storeImported,
 } from "./kafe-store.js";
-import { recordingOptions } from "./kafe-settings.js";
+import { recordingOptions, videoRate } from "./kafe-settings.js";
 import { validMark, maxMarks } from "./kafe-ink.js";
 const $ = (id) => document.getElementById(id);
 export function hostRoom(title, status, onReview) {
@@ -315,7 +315,14 @@ export function hostRoom(title, status, onReview) {
     }
   };
   function record(m) {
-    const recorder = new MediaRecorder(m.stream, options);
+    const frame = m.call?.metadata || {
+      width: m.preview?.videoWidth,
+      height: m.preview?.videoHeight,
+    };
+    const recorder = new MediaRecorder(m.stream, {
+      ...options,
+      videoBitsPerSecond: videoRate(resolution, frame),
+    });
     const offset = seconds();
     const track = {
       id: crypto.randomUUID(),
@@ -375,12 +382,18 @@ export function hostRoom(title, status, onReview) {
     if ($("startSession").disabled) return;
     phase = "recording";
     started = performance.now();
+    session.created = Date.now();
     session.active = true;
     refresh();
     for (const m of approved()) {
       try {
         record(m);
-        send(m.conn, { type: "recording" });
+        send(m.conn, {
+          type: "recording",
+          group: session.id,
+          epoch: session.created,
+          offset: seconds(),
+        });
       } catch {
         status("Kunne ikke starte opptaket fra " + m.name + ".");
         await finish();
@@ -441,8 +454,10 @@ export function hostRoom(title, status, onReview) {
       status("Beskjedloggen er full.");
       return;
     }
-    session.messages.push({ t: seconds(), text });
-    for (const m of approved()) send(m.conn, { type: "instruction", text });
+    const message = { t: seconds(), text };
+    session.messages.push(message);
+    for (const m of approved())
+      send(m.conn, { type: "instruction", ...message });
     $("lastInstruction").textContent = text;
     $("instruction").value = "";
     persist(saveMeta(session));

@@ -40,6 +40,8 @@ export function encodeSession(session) {
   }
   const header = {
     version: 1,
+    group: session.group,
+    task: session.task,
     title: session.title,
     created: session.created,
     duration: session.duration,
@@ -81,6 +83,8 @@ export async function decodeSession(file) {
   if (
     !h ||
     h.version !== 1 ||
+    (h.group !== undefined && !label(h.group, 100)) ||
+    (h.task !== undefined && !label(h.task, 3000)) ||
     !label(h.title, 120) ||
     !finite(h.created) ||
     !finite(h.duration) ||
@@ -125,6 +129,10 @@ export async function decodeSession(file) {
       !finite(p.offset) ||
       !finite(p.end) ||
       p.offset > p.end ||
+      (p.syncAt != null &&
+        (!finite(p.syncAt) ||
+          p.syncAt < p.offset ||
+          p.syncAt > p.end + 0.01)) ||
       p.end > h.duration + 0.01 ||
       !Array.isArray(p.history)
     )
@@ -158,6 +166,7 @@ export async function decodeSession(file) {
       id: p.id,
       name: p.name,
       offset: p.offset,
+      ...(p.syncAt != null && { syncAt: p.syncAt }),
       end: p.end,
       interrupted: !!p.interrupted,
       history,
@@ -210,6 +219,8 @@ export async function decodeSession(file) {
   if (pos !== file.size) bad();
   return {
     ...newSession(h.title),
+    group: h.group,
+    task: h.task,
     created: h.created,
     duration: h.duration,
     images,
@@ -250,6 +261,20 @@ async function write(stores, action) {
   });
   action(tx);
   return done;
+}
+export function saveLocalPart(session, n, blob) {
+  const snap = metadata(session),
+    [p] = snap.people;
+  return write(["chunks", "sessions"], (tx) => {
+    tx.objectStore("sessions").put(snap);
+    tx.objectStore("chunks").put({
+      session: session.id,
+      person: p.id,
+      n,
+      blob,
+      until: p.end,
+    });
+  });
 }
 const chunkRange = (id) => IDBKeyRange.bound([id], [id, []]);
 export function saveMeta(s) {

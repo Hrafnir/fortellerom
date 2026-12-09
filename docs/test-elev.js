@@ -8,27 +8,89 @@ import {
 } from "./klasse-elevvisning.js";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
-import { newSession, imageAt, encodeSession } from "./kafe-store.js";
-import { downloadBlob } from "./kafe-film.js";
+import { imageAt } from "./kafe-store.js";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
+import { readBoard } from "./kafe-bord.js";
 
+import { openFraming } from "./kafe-utsnitt.js";
 const $ = (id) => document.getElementById(id);
 pupilView({ practice: true });
-const session = newSession("Prøveøkt");
-const image = {
-  id: "fjord",
-  title: "Fjordbildet",
-  url: "./assets/geiranger.jpg",
+const local = new URLSearchParams(location.search).has("lokal");
+const copies = copyLibrary($("pupilCopies"));
+let plan = {
+  title: "Prøveøkt",
+  group: crypto.randomUUID(),
+  resolution: 360,
+  format: "auto",
+  task: "Hva legger du merke til i fjordbildet? Fortell kort, og marker gjerne noe på tavlen.",
 };
-const picture = new Image();
-picture.src = image.url;
+let images = [],
+  pictures = new Map(),
+  copy,
+  session,
+  stoppedAt;
+function setImages(items) {
+  images = items;
+  pictures = new Map();
+  for (const item of items) {
+    item.url = URL.createObjectURL(item.blob);
+    const img = new Image();
+    img.src = item.url;
+    pictures.set(item.id, img);
+  }
+  pictureChoices(images, choose);
+  choose(items[0]?.id || null);
+}
+const fileInput = document.createElement("input");
+let boardFile, boardData;
+if (local) {
+  document.title = "Lokalt elevopptak · Fortellerom";
+  document.querySelector("h1").textContent = "Ta opp med bordfil";
+  $("student").setAttribute("aria-label", "Lokalt elevopptak");
+  $("join").querySelector("h2").textContent = "Åpne bordet ditt";
+  $("joinHelp").textContent =
+    "Velg bordfilen fra læreren og skriv navnet ditt. Opptaket lagres på denne maskinen.";
+  const label = document.createElement("label");
+  label.textContent = "Bordfil fra læreren";
+  Object.assign(fileInput, {
+    type: "file",
+    accept: ".kafebord",
+    required: true,
+  });
+  const choices = document.createElement("datalist");
+  choices.id = "seatNames";
+  $("name").setAttribute("list", choices.id);
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0];
+    boardFile = file;
+    choices.replaceChildren();
+    boardData = file && readBoard(file);
+    if (!file) return;
+    try {
+      const b = await boardData;
+      if (file !== boardFile) return;
+      choices.replaceChildren(...(b.names || []).map((n) => new Option(n)));
+      $("joinHelp").textContent = b.title + " · " + b.task;
+    } catch (e) {
+      if (file === boardFile) $("joinHelp").textContent = e.message;
+    }
+  };
+  label.append(fileInput, choices);
+  $("name").parentElement.before(label);
+  $("name").value = "";
+  $("practiceStart").textContent = "Start mitt opptak";
+  $("replayTitle").textContent = "Opptaket ditt";
+  $("again").textContent = "Til nytt opptak";
+  $("downloadPractice").textContent = "Last ned elevfil til læreren";
+}
 const replay = $("recorded"),
   context = $("replayBoard").getContext("2d");
-const chunks = [];
 let name,
   stream,
   recorder,
+  framing,
   person,
-  selected = image.id,
+  selected = null,
   started,
   movieUrl,
   replayFrame;
@@ -46,33 +108,55 @@ function practiceBoard() {
 let board = practiceBoard();
 function choose(id) {
   selected = id;
-  selectPicture(board, image.id === id ? image : null, id);
+  selectPicture(
+    board,
+    images.find((i) => i.id === id),
+    id,
+  );
   if (recorder?.state === "recording")
     person.history.push({ t: elapsed(), image: id });
 }
-pictureChoices([image], choose);
-choose(image.id);
 
-$("join").onsubmit = (e) => {
+$("join").onsubmit = async (e) => {
   e.preventDefault();
   name = $("name").value.trim();
   if (!name) {
     $("name").focus();
     return;
   }
-  openDesk(
-    "Bord 1 · Prøveøkt",
-    name,
-    "Hva legger du merke til i fjordbildet? Fortell kort, og marker gjerne noe på tavlen.",
-  );
+  const btn = $("join").querySelector("button");
+  btn.disabled = true;
+  try {
+    if (local) {
+      plan = await (boardFile === fileInput.files[0] && boardData
+        ? boardData
+        : readBoard(fileInput.files[0]));
+      setImages(plan.images);
+    } else {
+      const response = await fetch("./assets/geiranger.jpg");
+      if (!response.ok)
+        throw Error("Prøvebildet kunne ikke hentes. Prøv igjen.");
+      setImages([
+        { id: "fjord", title: "Fjordbildet", blob: await response.blob() },
+      ]);
+    }
+  } catch (e) {
+    $("joinHelp").textContent = e.message;
+    return;
+  } finally {
+    btn.disabled = false;
+  }
+  openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task);
   $("pupilState").textContent = "Ved bordet";
   help(
-    "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter prøveopptaket selv.",
+    "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
   );
   $("camera").focus();
 };
 
 function releaseCamera() {
+  framing?.close();
+  framing = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   $("preview").srcObject = null;
@@ -90,7 +174,7 @@ $("camera").onclick = async () => {
   button.disabled = true;
   help("Velg Tillat i nettleseren for å fortsette.");
   try {
-    stream = await openCamera(360, "auto");
+    stream = await openCamera(plan.resolution, plan.format);
     for (const t of stream.getTracks())
       t.onended = () => {
         if (recorder?.state === "recording") {
@@ -101,14 +185,11 @@ $("camera").onclick = async () => {
             "Kameraet eller mikrofonen ble koblet fra. Koble til utstyret og prøv igjen.",
           );
       };
-    $("preview").srcObject = stream;
-    $("preview").hidden = false;
+    framing = await openFraming($("preview"), stream);
     button.hidden = true;
     $("practiceStart").hidden = false;
     $("pupilState").textContent = "Klar";
-    help(
-      "Se at du er i bildet. Her starter du selv. I en klasseøkt starter læreren.",
-    );
+    help("Velg utsnittet du vil ha med, og start når du er klar.");
     $("practiceStart").focus();
   } catch (e) {
     cameraSetup(cameraHelp(e));
@@ -119,30 +200,46 @@ $("camera").onclick = async () => {
 function stop() {
   if (recorder?.state !== "recording") return;
   board.stop();
-  session.duration = person.end = elapsed();
+  stoppedAt = elapsed();
+  $("syncMark").hidden = true;
   $("endMine").hidden = true;
   $("boardTools").hidden = true;
   $("pupilState").textContent = "Avslutter …";
   recorder.stop();
   releaseCamera();
 }
-$("endMine").textContent = "Avslutt prøveopptaket";
+$("endMine").textContent = local
+  ? "Avslutt mitt opptak"
+  : "Avslutt prøveopptaket";
+$("syncMark").onclick = () => {
+  if (recorder?.state !== "recording") return;
+  person.syncAt = elapsed();
+  $("syncMark").hidden = true;
+  $("markState").textContent = "Synkmerket er satt.";
+};
 $("endMine").onclick = stop;
 $("practiceStart").onclick = () => {
   if (!stream || recorder) return;
   try {
-    recorder = new MediaRecorder(stream, recordingOptions(360, "auto"));
-    person = {
-      id: "elev",
+    const frame = framing.commit();
+    recorder = new MediaRecorder(
+      frame.stream,
+      recordingOptions(plan.resolution, plan.format, frame),
+    );
+    started = performance.now();
+    copy = startCopy({
+      ...plan,
+      autoDownload: local,
+      created: Date.now(),
       name,
-      offset: 0,
-      end: 0,
-      history: [{ t: 0, image: selected }],
-      drawings: [],
-      interrupted: false,
-    };
+      images: images.map(({ id, title, blob }) => ({ id, title, blob })),
+      selected,
+      library: copies,
+    });
+    person = copy.person;
+    stoppedAt = undefined;
     recorder.ondataavailable = (e) => {
-      if (e.data.size) chunks.push(e.data);
+      copy.append(e.data, stoppedAt ?? elapsed(), recorder.mimeType);
     };
     recorder.onstop = finish;
     recorder.onerror = () => {
@@ -150,14 +247,17 @@ $("practiceStart").onclick = () => {
       stop();
     };
     recorder.start(1000);
-    started = performance.now();
+    $("markState").textContent = "";
+    $("syncMark").hidden = !local;
     $("practiceStart").hidden = true;
     $("endMine").hidden = false;
     $("boardTools").hidden = false;
     board.start();
     $("pupilState").textContent = "● Tar opp";
     help(
-      "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
+      local
+        ? "Når alle tar opp, teller én i gruppen til tre. Trykk «Sett synkmerke» samtidig på tre, og begynn samtalen."
+        : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
     );
     $("endMine").focus();
   } catch (e) {
@@ -169,7 +269,7 @@ function paintReplay() {
   const id = imageAt(person, replay.currentTime);
   drawBoard(
     context,
-    id === image.id ? picture : null,
+    pictures.get(id) || null,
     person.drawings,
     id,
     replay.currentTime,
@@ -181,9 +281,12 @@ function animateReplay() {
   if (!replay.paused && !replay.ended)
     replayFrame = requestAnimationFrame(animateReplay);
 }
-function finish() {
+async function finish() {
+  board.stop();
   releaseCamera();
-  if (!chunks.length) {
+  session = await copy.finish(stoppedAt ?? elapsed(), person.interrupted);
+  if (!session) {
+    $("syncMark").hidden = true;
     recorder = null;
     board = practiceBoard();
     choose(selected);
@@ -194,18 +297,17 @@ function finish() {
     );
     return;
   }
-  if (!person.end) {
-    board.stop();
-    session.duration = person.end = elapsed();
-  }
-  person.blob = new Blob(chunks, { type: recorder.mimeType || chunks[0].type });
-  chunks.length = 0;
-  session.people = [person];
+  $("syncMark").hidden = true;
   movieUrl = URL.createObjectURL(person.blob);
+  replay.onloadedmetadata = () => {
+    if (replay.videoHeight)
+      replay.style.maxWidth =
+        Math.round((340 * replay.videoWidth) / replay.videoHeight) + "px";
+  };
   replay.src = movieUrl;
   replay.onplay = animateReplay;
   replay.ontimeupdate = replay.onseeked = replay.onpause = paintReplay;
-  picture.onload = paintReplay;
+  for (const picture of pictures.values()) picture.onload = paintReplay;
   paintReplay();
   $("student").hidden = true;
   $("replay").hidden = false;
@@ -219,22 +321,24 @@ $("downloadPractice").onclick = async () => {
   const b = $("downloadPractice");
   b.disabled = true;
   try {
-    if (!session.images.length) {
-      const r = await fetch(image.url);
-      if (!r.ok) throw Error("Oppgavebildet kunne ikke hentes. Prøv igjen.");
-      session.images = [
-        { id: image.id, title: image.title, blob: await r.blob() },
-      ];
-    }
-    downloadBlob(encodeSession(session), "Prøveøkt.kafe");
-    $("replayMessage").textContent =
-      "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
+    downloadCopy(session);
+    $("replayMessage").textContent = local
+      ? "Gi elevfilen til læreren. Alle ved bordet leverer hver sin fil."
+      : "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
   } catch (e) {
     $("replayMessage").textContent = e.message;
   } finally {
     b.disabled = false;
   }
 };
+window.addEventListener("beforeunload", (e) => {
+  if (
+    recorder &&
+    !session &&
+    (recorder.state === "recording" || stoppedAt !== undefined)
+  )
+    e.preventDefault();
+});
 window.addEventListener("pagehide", () => {
   if (recorder?.state === "recording") stop();
   releaseCamera();

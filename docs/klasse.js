@@ -1,4 +1,5 @@
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
+import { downloadBoards } from "./kafe-bord.js";
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
@@ -179,8 +180,9 @@ $("back").onclick = () => {
 };
 $("plan").onsubmit = (e) => {
   e.preventDefault();
+  const local = e.submitter?.id === "makeBoards";
   operate(async () => {
-    if (!token) {
+    if (!local && !token) {
       message("Logg inn som lærer før du oppretter en økt.");
       $("login").focus();
       return;
@@ -209,13 +211,21 @@ $("plan").onsubmit = (e) => {
         images: common ? shared : await transform(g.pics.files),
       });
     }
-    message("Oppretter ti bord …");
-    const c = await call("/classes", "POST", {
+    const plan = {
       title: $("classTitle").value.trim(),
       resolution: Number($("resolution").value),
       format: $("format").value,
       groups,
-    });
+    };
+    if (local) {
+      await downloadBoards(plan, images);
+      message(
+        "Bordfilene er klare. Pakk ut ZIP-filen og gi hver gruppe sin bordfil. Elevene åpner den under «Ta opp med bordfil».",
+      );
+      return;
+    }
+    message("Oppretter ti bord …");
+    const c = await call("/classes", "POST", plan);
     try {
       for (const [id, blob] of images)
         await request("/classes/" + c.id + "/image/" + id, {

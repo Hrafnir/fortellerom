@@ -89,8 +89,15 @@
         <div class="panel card library">
           <div class="section-title">
             <h2>Gjennomgå en økt</h2>
-            <button id="openArchive">Åpne øktfil</button>
+            <div class="actions">
+              <button id="openArchive">Åpne øktfil</button
+              ><button id="collect" class="primary">Samle elevfiler</button>
+            </div>
           </div>
+          <p>
+            Velg alle elevfilene fra ett bord samtidig for å legge sporene på
+            samme tidslinje.
+          </p>
           <div id="savedList"></div>
         </div>
       </section>
@@ -167,15 +174,19 @@
             <h2 id="myName"></h2>
             <video id="self" muted autoplay playsinline hidden></video>
             <p id="studentHelp"></p>
+            <button id="endLocal" hidden>Avslutt mitt lokale opptak</button>
             <button id="ready" class="primary" hidden>
-              Del kamera og mikrofon</button
+              Klargjør kamera og mikrofon</button
             ><strong id="studentRecording" hidden>● Opptak pågår</strong>
           </div>
         </div>
       </section>
       <section id="review" hidden>
         <div class="section-title">
-          <h2 id="reviewTitle"></h2>
+          <div>
+            <h2 id="reviewTitle"></h2>
+            <p id="reviewTask" hidden></p>
+          </div>
           <div class="actions">
             <button id="saveArchive" class="primary">Last ned øktfil</button
             ><button id="exitReview">Tilbake</button>
@@ -214,6 +225,7 @@
               value="0"
               aria-label="Tid i samtalen"
             />
+            <div class="actions" id="bookmarks" hidden></div>
             <p id="trackMessage" role="status"></p>
             <fieldset class="editor-group">
               <legend>Bilde og mikrofon fra dette tidspunktet</legend>
@@ -279,7 +291,14 @@
           </aside>
         </div>
       </section>
-      <input type="file" id="archive" accept=".kafe" hidden />
+      <input
+        type="file"
+        id="individualFiles"
+        accept=".kafe"
+        multiple
+        hidden
+      /><input type="file" id="archive" accept=".kafe" hidden />
+      <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
     <script type="module" src="./kafe.js"></script>

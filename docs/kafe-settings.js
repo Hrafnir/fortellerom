@@ -15,7 +15,16 @@ export function cameraConstraints(height = 360) {
     },
   };
 }
-export function recordingOptions(height, format = "auto") {
+export function videoRate(height, frame) {
+  const profile = profiles[height];
+  if (!frame || !(frame.width > 0 && frame.height > 0)) return profile.rate;
+  const fraction = Math.min(
+    1,
+    (frame.width * frame.height) / (profile.width * height),
+  );
+  return Math.max(64000, Math.round(profile.rate * fraction));
+}
+export function recordingOptions(height, format = "auto", frame) {
   const types = {
     webm: ["video/webm;codecs=vp8,opus", "video/webm"],
     mp4: ["video/mp4"],
@@ -30,7 +39,7 @@ export function recordingOptions(height, format = "auto") {
     );
   return {
     ...(mimeType ? { mimeType } : {}),
-    videoBitsPerSecond: profiles[height].rate,
+    videoBitsPerSecond: videoRate(height, frame),
     audioBitsPerSecond: AUDIO_RATE,
   };
 }

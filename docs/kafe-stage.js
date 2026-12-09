@@ -76,6 +76,22 @@ export function makeStage(s, canvas, repaint, mediaError) {
       source.active = true;
     }
   }
+  // Archives store positions inside a square of normalized stage coordinates.
+  // Map that travel range to the width of the actual camera frame.
+  function boxRect(b) {
+    const v = videos.get(b.id)?.video;
+    const aspect =
+      v?.videoWidth && v.videoHeight
+        ? v.videoWidth / v.videoHeight
+        : canvas.width / canvas.height;
+    const width = b.size * Math.min(1, (aspect * canvas.height) / canvas.width);
+    return {
+      x: (b.x / (1 - b.size)) * (1 - width),
+      y: b.y,
+      width,
+      height: b.size,
+    };
+  }
   function draw(t, override) {
     const shot = override || shotAt(s.edit.cuts, t),
       focus = s.people.find((p) => p.id === shot.focus),
@@ -87,10 +103,11 @@ export function makeStage(s, canvas, repaint, mediaError) {
     for (const b of shot.boxes) {
       const source = videos.get(b.id);
       if (!source || t < source.p.offset || t >= source.p.end) continue;
-      const x = b.x * w,
-        y = b.y * h,
-        bw = b.size * w,
-        bh = b.size * h;
+      const bounds = boxRect(b);
+      const x = bounds.x * w,
+        y = bounds.y * h,
+        bw = bounds.width * w,
+        bh = bounds.height * h;
       ctx.fillStyle = "#243831";
       ctx.fillRect(x, y, bw, bh);
       if (source.video.readyState >= 2)
@@ -137,6 +154,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
   }
   return {
     draw,
+    boxRect,
     sync,
     hold,
     prepare,

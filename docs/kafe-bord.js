@@ -1,0 +1,100 @@
+import { downloadZip } from "./vendor/client-zip-2.6.0.js";
+import { downloadBlob } from "./kafe-film.js";
+const signature = "KAFEBORD1";
+export function packBoard(plan, images) {
+  const header = new TextEncoder().encode(
+    JSON.stringify({
+      ...plan,
+      images: images.map(({ id, title, blob }) => ({
+        id,
+        title,
+        size: blob.size,
+      })),
+    }),
+  );
+  const length = new DataView(new ArrayBuffer(4));
+  length.setUint32(0, header.length, true);
+  return new Blob([
+    signature,
+    length.buffer,
+    header,
+    ...images.map((i) => i.blob),
+  ]);
+}
+export async function readBoard(file) {
+  const invalid = () => {
+    throw Error("Velg bordfilen (.kafebord) som læreren delte med gruppen.");
+  };
+  if (file.size < 13) invalid();
+  const prefix = await file.slice(0, 13).arrayBuffer();
+  if (new TextDecoder().decode(prefix.slice(0, 9)) !== signature) invalid();
+  const size = new DataView(prefix).getUint32(9, true);
+  let pos = 13 + size,
+    board;
+  if (size > 65536 || pos > file.size) invalid();
+  try {
+    board = JSON.parse(await file.slice(13, pos).text());
+  } catch {
+    invalid();
+  }
+  const label = (value, max) =>
+    typeof value === "string" && value.trim().length > 0 && value.length <= max;
+  if (
+    !board ||
+    !label(board.group, 100) ||
+    !label(board.title, 120) ||
+    !label(board.task, 3000) ||
+    (board.names !== undefined &&
+      (!Array.isArray(board.names) ||
+        board.names.length > 3 ||
+        !board.names.every((n) => label(n, 60)))) ||
+    ![360, 480, 720].includes(board.resolution) ||
+    !["auto", "mp4", "webm"].includes(board.format) ||
+    !Array.isArray(board.images) ||
+    board.images.length > 12
+  )
+    invalid();
+  const ids = new Set();
+  board.images = board.images.map((i) => {
+    if (
+      !i ||
+      !label(i.id, 80) ||
+      ids.has(i.id) ||
+      !label(i.title, 160) ||
+      !Number.isSafeInteger(i.size) ||
+      i.size <= 0 ||
+      pos + i.size > file.size
+    )
+      invalid();
+    ids.add(i.id);
+    const blob = file.slice(pos, pos + i.size, "image/jpeg");
+    pos += i.size;
+    return { id: i.id, title: i.title, blob };
+  });
+  if (pos !== file.size) invalid();
+  return board;
+}
+export async function downloadBoards(
+  { title, resolution, format, groups },
+  blobs,
+) {
+  const files = groups.map((g, i) => {
+    const boardName = "Bord " + (i + 1);
+    const data = packBoard(
+      {
+        group: crypto.randomUUID(),
+        title: (title + " · " + boardName).slice(0, 120),
+        task: g.task,
+        names: g.names.map((n) => n.slice(0, 60)),
+        resolution,
+        format,
+      },
+      g.images.map((i) => ({ ...i, blob: blobs.get(i.id) })),
+    );
+    return { name: boardName + ".kafebord", input: data };
+  });
+  downloadBlob(
+    await downloadZip(files).blob(),
+    title.replace(/[\\/:*?"<>|]/g, "-") + " - bordfiler.zip",
+  );
+}
