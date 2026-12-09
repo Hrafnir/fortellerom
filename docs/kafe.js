@@ -101,6 +101,8 @@ function home() {
 }
 function review(session, persist) {
   room = null;
+  for (const video of $("collectionReport").querySelectorAll("video"))
+    video.pause();
   page("review");
   status(
     persist === false
@@ -156,15 +158,14 @@ window.addEventListener("beforeunload", (e) => {
 });
 $("openArchive").onclick = () => $("archive").click();
 $("collect").onclick = () => $("individualFiles").click();
-let releasePreviews = () => {};
+const previewUrls = new Set();
 // Used only when the browser refuses durable local storage.
 const temporaryTables = new Map();
 
 function manualSync(table, wrap, open) {
   if (table.sessions.length < 2) return;
   const details = el("details"),
-    fields = [],
-    urls = [];
+    fields = [];
   details.append(
     el("summary", "", "Juster synkmerker"),
     el(
@@ -206,16 +207,11 @@ function manualSync(table, wrap, open) {
       for (const { video } of fields) video.pause();
       return;
     }
-    if (urls.length) return;
     for (const { p, video } of fields) {
+      if (video.getAttribute("src")) continue;
       video.src = URL.createObjectURL(p.blob);
-      urls.push(video.src);
+      previewUrls.add(video.src);
     }
-  };
-  const prior = releasePreviews;
-  releasePreviews = () => {
-    prior();
-    for (const u of urls) URL.revokeObjectURL(u);
   };
   const apply = el("button", "", "Åpne med disse synkmerkene");
   apply.onclick = async () => {
@@ -237,8 +233,8 @@ function manualSync(table, wrap, open) {
 async function collectBatch(files) {
   const { tables, warnings } = await collectFiles(files, decodeSession);
   const report = $("collectionReport");
-  releasePreviews();
-  releasePreviews = () => {};
+  for (const url of previewUrls) URL.revokeObjectURL(url);
+  previewUrls.clear();
   report.replaceChildren(el("h3", "", "Samlede elevfiler"));
   report.hidden = false;
   for (const text of warnings) report.append(el("p", "", text));
