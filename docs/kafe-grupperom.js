@@ -1,0 +1,581 @@
+// The group code identifies a rendezvous point. The first pupil becomes the
+// coordinator; recordings stay on each pupil's machine. A manual WebRTC
+// transport can use the same protocol without contacting a rendezvous service.
+const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= 3;
+const validId = (id) =>
+  typeof id === "string" && id.length > 0 && id.length <= 80;
+
+export function createGroupRoom({
+  group,
+  name,
+  id = crypto.randomUUID(),
+  count = 3,
+  transport = peerTransport,
+  onState = () => {},
+  onStatus = () => {},
+  onPeer = () => {},
+  onMessage = () => {},
+  onCountdown = () => {},
+  onStart = () => {},
+}) {
+  const self = { id, name: name.trim().slice(0, 60), ready: false };
+  let members = [self],
+    role = null,
+    connected = false,
+    closed = false;
+  let phase = "waiting",
+    status = "Kobler til bordet …",
+    revision = 0;
+  let ballot = null,
+    tick,
+    confirmation,
+    lastSecond,
+    link,
+    wanted = false;
+  let offset = null,
+    bestRtt = Infinity,
+    admitted = new Set();
+  const wires = new Map(),
+    peers = new Set(),
+    confirmed = new Set();
+  const now = () => performance.now();
+  if (!validCount(count)) count = 3;
+
+  function display() {
+    if (closed) return;
+    onState({
+      connected,
+      isHost: role === "host",
+      count,
+      phase,
+      status,
+      members: members.map((p) => ({ ...p })),
+    });
+    const next = new Set(members.map((p) => p.id).filter((key) => key !== id));
+    for (const key of peers)
+      if (!next.has(key)) {
+        peers.delete(key);
+        onPeer(key, false);
+      }
+    for (const key of next)
+      if (!peers.has(key)) {
+        peers.add(key);
+        onPeer(key, true);
+      }
+  }
+  function tell(text) {
+    status = text;
+    if (!closed) onStatus(text);
+  }
+  function pack(wire, packet) {
+    return !closed && link?.send(wire, packet) === true;
+  }
+  function fan(packet) {
+    for (const wire of wires.keys()) pack(wire, packet);
+  }
+  function announce() {
+    fan({
+      kind: "roster",
+      members,
+      count,
+      revision,
+      phase,
+      ballot,
+      clock: now(),
+    });
+    display();
+  }
+  function stopClock() {
+    clearTimeout(tick);
+    clearTimeout(confirmation);
+    confirmed.clear();
+    if (lastSecond != null) onCountdown(null);
+    lastSecond = null;
+  }
+  function resetVotes() {
+    if (phase === "started") return;
+    stopClock();
+    phase = "waiting";
+    ballot = null;
+    wanted = false;
+    revision++;
+    members.forEach((m) => {
+      m.ready = false;
+    });
+  }
+  function startLocal() {
+    if (phase !== "countdown" || !ballot || !wanted) return;
+    const due = role === "host" ? ballot.at : ballot.at - offset;
+    phase = "started";
+    admitted = new Set(members.map((m) => m.id));
+    stopClock();
+    display();
+    onStart({
+      count,
+      runId: ballot.id,
+      scheduledAt: ballot.scheduledAt,
+      due,
+      lateMs: Math.max(0, now() - due),
+    });
+  }
+  function finishVote() {
+    if (role !== "host" || phase !== "countdown" || confirmed.size !== count)
+      return;
+    fan({ kind: "go", run: ballot.id });
+    startLocal();
+    announce();
+  }
+  function clockTick() {
+    clearTimeout(tick);
+    if (phase !== "countdown" || !ballot) return;
+    const left = ballot.at - (now() + (role === "guest" ? offset : 0));
+    const secs = Math.max(0, Math.ceil(left / 1000));
+    if (lastSecond !== secs) {
+      lastSecond = secs;
+      onCountdown(secs);
+    }
+    if (left > 0) {
+      tick = setTimeout(clockTick, Math.max(1, left - (secs - 1) * 1000));
+    } else if (role === "host" && !confirmed.size) {
+      // Check every open laptop again at zero, not just when it first voted.
+      confirmed.add(id);
+      fan({ kind: "confirm", run: ballot.id });
+      confirmation = setTimeout(() => {
+        if (phase !== "countdown") return;
+        resetVotes();
+        tell(
+          "En elev svarte ikke ved start. Sjekk tilkoblingen og trykk start på nytt.",
+        );
+        announce();
+      }, 3500);
+      finishVote();
+    }
+  }
+  function vote(key, value) {
+    if (phase === "started") return;
+    const m = members.find((p) => p.id === key);
+    if (!m || m.ready === value) return;
+    if (phase === "countdown" && !value) resetVotes();
+    m.ready = value;
+    if (members.length === count && members.every((p) => p.ready)) {
+      phase = "countdown";
+      ballot = {
+        id: crypto.randomUUID(),
+        at: now() + 5000,
+        scheduledAt: Date.now() + 5000,
+      };
+    }
+    announce();
+    if (phase === "countdown") clockTick();
+  }
+  function resize(n) {
+    if (!validCount(n) || n < members.length || phase === "started")
+      return false;
+    if (count !== n) {
+      count = n;
+      resetVotes();
+      announce();
+    }
+    return true;
+  }
+  function send(to, data) {
+    if (!connected || to === id || !members.some((m) => m.id === to))
+      return false;
+    if (role === "guest") return pack("0", { kind: "data", to, data });
+    for (const [wire, key] of wires)
+      if (key === to) return pack(wire, { kind: "data", from: id, data });
+    return false;
+  }
+  function hostPacket(wire, msg) {
+    if (msg.kind === "hello") {
+      if (wires.has(wire)) return;
+      if (!validId(msg.id) || typeof msg.name !== "string" || !msg.name.trim())
+        return;
+      if (
+        members.length >= 3 ||
+        members.some((p) => p.id === msg.id) ||
+        phase === "countdown" ||
+        (phase === "started" && !admitted.has(msg.id))
+      ) {
+        pack(wire, {
+          kind: "refused",
+          text:
+            phase === "waiting"
+              ? "Dette bordet er fullt. Sjekk gruppekoden."
+              : "Bordet har allerede startet. Be læreren om en ny samtalekode for en ny økt.",
+        });
+        return;
+      }
+      wires.set(wire, msg.id);
+      members.push({
+        id: msg.id,
+        name: msg.name.trim().slice(0, 60),
+        ready: false,
+      });
+      tell("Tilkoblet gruppen.");
+      if (count < members.length) resize(members.length);
+      else announce();
+      return;
+    }
+    const key = wires.get(wire);
+    if (!key) return;
+    switch (msg.kind) {
+      case "ping":
+        if (Number.isFinite(msg.t))
+          pack(wire, { kind: "pong", t: msg.t, h: now() });
+        break;
+      case "ready":
+        if (msg.revision === revision && typeof msg.value === "boolean")
+          vote(key, msg.value);
+        break;
+      case "count":
+        if (msg.revision === revision) resize(msg.value);
+        break;
+      case "ok":
+        if (phase === "countdown" && confirmed.size && msg.run === ballot.id) {
+          confirmed.add(key);
+          finishVote();
+        }
+        break;
+      case "data":
+        if (msg.to === id) onMessage(key, msg.data);
+        else {
+          for (const [target, member] of wires)
+            if (member === msg.to && member !== key)
+              pack(target, { kind: "data", from: key, data: msg.data });
+        }
+        break;
+    }
+  }
+  function guestPacket(msg) {
+    if (msg.kind === "roster") {
+      if (
+        !Array.isArray(msg.members) ||
+        msg.members.length > 3 ||
+        !validCount(msg.count) ||
+        !msg.members.every(
+          (m) =>
+            m &&
+            validId(m.id) &&
+            typeof m.name === "string" &&
+            typeof m.ready === "boolean",
+        ) ||
+        !msg.members.some((m) => m.id === id) ||
+        !Number.isFinite(msg.clock)
+      )
+        return;
+      const isCountdown = msg.phase === "countdown";
+      if (
+        isCountdown &&
+        (!msg.ballot ||
+          !validId(msg.ballot.id) ||
+          !Number.isFinite(msg.ballot.at) ||
+          !Number.isFinite(msg.ballot.scheduledAt))
+      )
+        return;
+      if (msg.revision !== revision) wanted = false;
+      members = msg.members;
+      count = msg.count;
+      revision = msg.revision;
+      if (!connected) tell("Tilkoblet gruppen.");
+      connected = true;
+      if (phase !== "started") {
+        if (isCountdown) {
+          offset ??= msg.clock - now();
+          phase = "countdown";
+          ballot = msg.ballot;
+        } else if (phase === "countdown") {
+          stopClock();
+          phase = "waiting";
+          ballot = null;
+        }
+      }
+      display();
+      if (isCountdown) clockTick();
+    } else if (
+      msg.kind === "pong" &&
+      Number.isFinite(msg.h) &&
+      Number.isFinite(msg.t)
+    ) {
+      const rtt = now() - msg.t;
+      if (rtt >= 0 && rtt < bestRtt && phase === "waiting") {
+        bestRtt = rtt;
+        offset = msg.h - (msg.t + rtt / 2);
+      }
+    } else if (
+      msg.kind === "confirm" &&
+      phase === "countdown" &&
+      wanted &&
+      msg.run === ballot.id
+    ) {
+      pack("0", { kind: "ok", run: ballot.id });
+    } else if (
+      msg.kind === "go" &&
+      phase === "countdown" &&
+      msg.run === ballot.id
+    ) {
+      startLocal();
+    } else if (
+      msg.kind === "data" &&
+      members.some((p) => p.id === msg.from && p.id !== id)
+    ) {
+      onMessage(msg.from, msg.data);
+    } else if (msg.kind === "refused") {
+      link?.close();
+      isolate();
+      role = null;
+      tell(
+        typeof msg.text === "string"
+          ? msg.text.slice(0, 200)
+          : "Bordet er fullt.",
+      );
+      display();
+    }
+  }
+  function isolate() {
+    connected = false;
+    members = [self];
+    self.ready = false;
+    resetVotes();
+    wires.clear();
+    offset = null;
+    bestRtt = Infinity;
+  }
+  function requestReady(value) {
+    if (!connected || phase === "started" || typeof value !== "boolean")
+      return false;
+    wanted = value;
+    if (role === "host") {
+      vote(id, value);
+      return true;
+    }
+    return pack("0", { kind: "ready", revision, value });
+  }
+  function ping() {
+    if (role === "guest" && connected) pack("0", { kind: "ping", t: now() });
+  }
+  const pingTimer = setInterval(ping, 4500);
+  const handlers = {
+    id,
+    group,
+    onOpen(host) {
+      if (closed) return;
+      isolate();
+      role = host ? "host" : "guest";
+      connected = host;
+      tell(host ? "Bordet er åpent." : "Kobler til gruppen …");
+      display();
+    },
+    onLink(wire) {
+      if (!closed && role === "guest" && wire === "0") {
+        pack(wire, { kind: "hello", id, name: self.name });
+        pack(wire, { kind: "ping", t: now() });
+      }
+    },
+    onPacket(wire, msg) {
+      if (closed || !msg || typeof msg !== "object") return;
+      if (role === "host") hostPacket(wire, msg);
+      else if (role === "guest" && wire === "0") guestPacket(msg);
+    },
+    onDrop(wire) {
+      if (closed) return;
+      if (role === "host") {
+        const key = wires.get(wire);
+        if (!key) return;
+        wires.delete(wire);
+        members = members.filter((m) => m.id !== key);
+        resetVotes();
+        tell("En elev mistet forbindelsen til bordet.");
+        announce();
+      } else {
+        isolate();
+        tell("Forbindelsen til bordet ble brutt.");
+        display();
+      }
+    },
+    onOffline(text) {
+      if (closed) return;
+      isolate();
+      role = null;
+      tell(text);
+      display();
+    },
+    onStatus(text) {
+      if (!closed) {
+        tell(text);
+        display();
+      }
+    },
+  };
+  queueMicrotask(() => {
+    if (closed) return;
+    try {
+      link = transport(handlers);
+      display();
+    } catch {
+      handlers.onOffline(
+        "Kunne ikke koble til bordet. Prøv manuell tilkobling.",
+      );
+    }
+  });
+  return {
+    id,
+    send,
+    broadcast(data) {
+      for (const key of peers) send(key, data);
+    },
+    setReady: requestReady,
+    setCount(n) {
+      if (!validCount(n) || n < members.length || phase === "started")
+        return false;
+      if (role === "guest" && connected)
+        return pack("0", { kind: "count", revision, value: n });
+      if (role === "host") return resize(n);
+      count = n;
+      display();
+      return true;
+    },
+    retry() {
+      link?.retry?.();
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      stopClock();
+      clearInterval(pingTimer);
+      link?.close();
+    },
+  };
+}
+
+function peerTransport({ group, onOpen, onLink, onDrop, onPacket, onOffline }) {
+  if (!globalThis.Peer || !globalThis.RTCPeerConnection)
+    throw Error("Nettleseren støtter ikke automatisk tilkobling.");
+  let target,
+    node,
+    closed = false,
+    timer,
+    watchdog,
+    failures = 0;
+  const channels = new Map();
+  function tearDown() {
+    clearTimeout(timer);
+    clearTimeout(watchdog);
+    const old = node;
+    node = null;
+    channels.clear();
+    old?.destroy();
+  }
+  function retry(text = "Kontakter romtjenesten på nytt …") {
+    if (closed || !target) return;
+    tearDown();
+    onOffline(text);
+    const backoff = Math.min(16000, 1800 * 2 ** Math.min(failures++, 4));
+    timer = setTimeout(() => open(true), backoff + Math.random() * 1200);
+  }
+  function open(host) {
+    if (closed) return;
+    tearDown();
+    const peer = new globalThis.Peer(host ? target : undefined, { debug: 0 });
+    node = peer;
+    const current = () => !closed && peer === node;
+    watchdog = setTimeout(() => {
+      if (current())
+        retry(
+          "Romtjenesten svarer ikke. Prøv manuell tilkobling om skolen blokkerer forbindelsen.",
+        );
+    }, 12000);
+    function attach(conn) {
+      if (!conn) {
+        if (!host) retry();
+        return;
+      }
+      const wire = host ? conn.peer : "0";
+      if (!current() || channels.has(wire) || (host && channels.size >= 3)) {
+        conn.close();
+        return;
+      }
+      channels.set(wire, conn);
+      function lost() {
+        if (!current() || channels.get(wire) !== conn) return;
+        channels.delete(wire);
+        onDrop(wire);
+        if (!host) retry();
+      }
+      conn.on("close", lost);
+      conn.on("error", lost);
+      conn.on("open", () => {
+        if (!current() || channels.get(wire) !== conn) return;
+        if (!host) {
+          clearTimeout(watchdog);
+          failures = 0;
+        }
+        onLink(wire);
+      });
+      conn.on("data", (msg) => {
+        if (current() && channels.get(wire) === conn) onPacket(wire, msg);
+      });
+    }
+    peer.on("connection", (conn) => {
+      if (host && current()) attach(conn);
+      else conn.close();
+    });
+    peer.on("open", () => {
+      if (!current()) return;
+      if (host) {
+        clearTimeout(watchdog);
+        failures = 0;
+      }
+      onOpen(host);
+      if (!host) attach(peer.connect(target, { reliable: true }));
+    });
+    peer.on("error", (err) => {
+      if (!current()) return;
+      if (host && err.type === "unavailable-id") open(false);
+      else if (!host || !["peer-unavailable", "webrtc"].includes(err.type))
+        retry(
+          "Kunne ikke koble til bordet. Prøver igjen. Du kan også velge manuell tilkobling.",
+        );
+    });
+    peer.on("disconnected", () => {
+      if (current()) retry("Romtilkoblingen ble brutt. Kobler til på nytt …");
+    });
+    peer.on("close", () => {
+      if (current()) retry();
+    });
+  }
+  crypto.subtle
+    .digest("SHA-256", new TextEncoder().encode(group))
+    .then((bytes) => {
+      target =
+        "fortellerom-bord-v2-" +
+        Array.from(new Uint8Array(bytes), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+      open(true);
+    })
+    .catch(() => {
+      if (!closed)
+        onOffline(
+          "Kunne ikke åpne automatisk tilkobling. Prøv manuell tilkobling.",
+        );
+    });
+  return {
+    send(wire, packet) {
+      const conn = channels.get(wire);
+      if (!conn?.open) return false;
+      try {
+        conn.send(packet);
+        return true;
+      } catch {
+        conn.close();
+        return false;
+      }
+    },
+    retry,
+    close() {
+      closed = true;
+      tearDown();
+    },
+  };
+}

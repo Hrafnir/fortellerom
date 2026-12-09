@@ -7,7 +7,7 @@ const pupilFile = (s) =>
 
 export function roundLabel(s) {
   if (s.group?.startsWith("samtale/")) {
-    const round = readConversationCode(s.group.slice(8));
+    const round = readConversationCode(s.group.split("/")[1]);
     if (round) return "Samtalekode " + round.code;
   }
   const match = /\/([A-Z2-9]{3})([A-Z2-9]{4})$/.exec(s.group || "");
@@ -32,6 +32,9 @@ export function collectTracks(sessions) {
     Number.isFinite(s.people[0].syncAt),
   );
   const marked = sessions.length > 1 && markedFiles.length === sessions.length;
+  const commonStart =
+    Number.isFinite(first.sharedStart) &&
+    sessions.every((s) => s.sharedStart === first.sharedStart);
   // Use a marked laptop as the reference clock. Unmarked tracks keep their
   // capture times, while every marked track aligns on the same event.
   const eventClocks = markedFiles
@@ -106,7 +109,7 @@ export function collectTracks(sessions) {
       );
   } else if (counts.length > 1)
     warnings.push("Elevfilene oppgir forskjellig antall deltakere i runden.");
-  if (unmarked.length && sessions.length > 1)
+  if (unmarked.length && sessions.length > 1 && !commonStart)
     warnings.push(
       "Starttid fra elevmaskinen er brukt for " +
         unmarked.join(", ") +
@@ -117,7 +120,7 @@ export function collectTracks(sessions) {
       warnings.push(
         "Opptaket til " + p.name + " ble avbrutt. Den lagrede delen er med.",
       );
-  return { project, marked, warnings };
+  return { project, marked, commonStart, warnings };
 }
 
 // Decode each input independently so a damaged download cannot hide the
@@ -191,6 +194,7 @@ export function sourceMetadata(sessions) {
       task: s.task,
       group: s.group,
       created: s.created,
+      sharedStart: s.sharedStart,
       expectedCount: s.expectedCount,
       duration: s.duration,
       boardMode: s.boardMode,

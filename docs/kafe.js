@@ -273,9 +273,11 @@ async function collectBatch(files) {
             " elevspor. " +
             (table.marked
               ? "Synkronisert etter felles synkmerke."
-              : table.project.people.length > 1
-                ? "Kontroller plasseringen på tidslinjen."
-                : ""),
+              : table.commonStart
+                ? "Synkronisert etter gruppens felles start."
+                : table.project.people.length > 1
+                  ? "Kontroller plasseringen på tidslinjen."
+                  : ""),
           ...table.warnings,
           table.manual &&
             "Den opprinnelige versjonen med eventuelle notater og filmklipp ligger fortsatt i øktlisten.",

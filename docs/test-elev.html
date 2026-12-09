@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; form-action 'none'; base-uri 'none'"
     />
     <title>Prøv som elev · Fortellerom</title>
     <link rel="icon" href="./assets/logo.svg" />
@@ -63,6 +63,38 @@
           </label>
         </details>
         <datalist id="seatNames"></datalist>
+      </template>
+      <template id="groupConnectionPicker">
+        <label>Hvordan vil dere koble sammen bordet?
+          <select id="joinMethod">
+            <option value="auto">Automatisk med gruppekoden</option>
+            <option value="direct">Direkte på samme nett</option>
+            <option value="local">Ta opp hver for oss</option>
+          </select>
+          <small id="methodHelp">PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.</small>
+        </label>
+      </template>
+      <template id="groupDeskTemplate">
+        <section class="panel card group-lobby" id="groupLobby" aria-labelledby="lobbyTitle">
+          <div class="section-title">
+            <h2 id="lobbyTitle">Gruppen din</h2>
+            <label>Antall elever ved bordet
+              <select id="groupSize">
+                <option value="1">1 elev</option><option value="2">2 elever</option><option value="3">3 elever</option>
+              </select>
+            </label>
+          </div>
+          <p id="groupConnection" role="status"></p>
+          <ul id="groupMembers" aria-label="Elever ved bordet"></ul>
+          <strong id="groupReadiness" role="status"></strong>
+          <p id="groupCountdown" class="group-countdown" role="status" hidden></p>
+          <div id="directConnection"></div>
+          <details id="networkHelp">
+            <summary>Problemer med å koble til?</summary>
+            <p id="switchHelp"></p>
+            <button type="button" id="switchConnection"></button>
+          </details>
+        </section>
       </template>
       <template id="ownPicturePicker">
         <div
@@ -193,6 +225,7 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
+    <script src="./vendor/peerjs-1.5.5.min.js"></script>
     <script src="./klasse-inngang.js" data-module="./test-elev.js"></script>
   </body>
 </html>

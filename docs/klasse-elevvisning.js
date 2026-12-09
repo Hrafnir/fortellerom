@@ -67,7 +67,7 @@ export function openDesk(group, name, task) {
   $("prompt").textContent = task;
 }
 
-export function pictureChoices(images, choose) {
+export function pictureChoices(images, choose, hide) {
   const choices = [{ id: "", title: "Blank tavle" }, ...images];
   const fragment = document.createDocumentFragment();
   for (const item of choices) {
@@ -84,14 +84,25 @@ export function pictureChoices(images, choose) {
       b.prepend(img);
     }
     b.onclick = () => choose(item.id || null);
-    fragment.append(b);
+    if (hide && item.id) {
+      const card = document.createElement("div"),
+        control = document.createElement("button");
+      card.className = "shared-picture";
+      control.type = "button";
+      control.className = "subtle";
+      control.textContent = "Skjul for meg";
+      control.setAttribute("aria-label", "Skjul " + item.title + " for meg");
+      control.onclick = () => hide(item.id);
+      card.append(b, control);
+      fragment.append(card);
+    } else fragment.append(b);
   }
   $("choices").replaceChildren(fragment);
 }
 
 export function selectPicture(board, image, id) {
   board.setImage(id, image?.url);
-  for (const b of $("choices").children)
+  for (const b of $("choices").querySelectorAll("button[data-image]"))
     b.setAttribute("aria-pressed", String((b.dataset.image || null) === id));
 }
 

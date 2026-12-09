@@ -46,6 +46,7 @@ function sessionParts(session) {
     task: session.task,
     title: session.title,
     created: session.created,
+    sharedStart: session.sharedStart,
     duration: session.duration,
     boardMode: session.boardMode,
     images: session.images.map(({ id, title, blob }) => ({
@@ -123,6 +124,8 @@ export async function decodeSession(file) {
       !["shared", "individual"].includes(h.boardMode)) ||
     !label(h.title, 120) ||
     !finite(h.created) ||
+    (h.sharedStart !== undefined &&
+      (!finite(h.sharedStart) || h.sharedStart > h.created)) ||
     !finite(h.duration) ||
     !Array.isArray(h.images) ||
     !Array.isArray(h.people) ||
@@ -285,6 +288,7 @@ export async function decodeSession(file) {
     expectedCount: h.expectedCount,
     task: h.task,
     created: h.created,
+    ...(h.sharedStart !== undefined && { sharedStart: h.sharedStart }),
     duration: h.duration,
     boardMode: h.boardMode || "individual",
     images,

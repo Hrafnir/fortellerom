@@ -15,6 +15,7 @@ import { createStartCode, readStartCode } from "./kafe-startkode.js";
 import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
 import { readConversationCode } from "./kafe-samtalekode.js";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
+import { openGroupDesk } from "./klasse-gruppebord.js";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -35,13 +36,15 @@ let plan = {
 let images = [],
   ownImages = [],
   pictures = new Map(),
+  groupDesk,
+  picturesBusy = false,
   copy,
   session,
   stoppedAt;
-function showBoardImages(preferred) {
-  const available = new Map();
-  for (const item of [...plan.images, ...ownImages])
-    available.set(item.id, item);
+function renderGallery(items, shared) {
+  const available = new Map(
+    items.filter((i) => !i.hidden).map((i) => [i.id, i]),
+  );
   for (const item of images) {
     if (available.get(item.id) !== item) {
       URL.revokeObjectURL(item.url);
@@ -49,15 +52,51 @@ function showBoardImages(preferred) {
     }
   }
   images = [...available.values()];
-  pictures = new Map();
   for (const item of images) {
     item.url ||= URL.createObjectURL(item.blob);
   }
-  pictureChoices(images, choose);
+  pictureChoices(
+    images,
+    shared ? (id) => groupDesk.select(id) : choose,
+    shared ? (id) => groupDesk.hide(id, true) : undefined,
+  );
+  if (shared) {
+    const hidden = items.filter((i) => i.hidden);
+    const restore = $("hiddenPictures");
+    restore.hidden = !hidden.length;
+    restore.replaceChildren();
+    for (const item of hidden) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Vis igjen · " + item.title;
+      button.onclick = () => groupDesk.hide(item.id, false);
+      restore.append(button);
+    }
+    for (const b of $("choices").querySelectorAll("button[data-image]"))
+      b.setAttribute(
+        "aria-pressed",
+        String((b.dataset.image || null) === selected),
+      );
+    if (recorder?.state === "recording") {
+      const used = new Set(
+        [...person.history, ...person.drawings].map((cue) => cue.image),
+      );
+      const saved = copy.session.images.filter(
+        (i) => used.has(i.id) && !available.has(i.id),
+      );
+      copy.session.images = [
+        ...saved,
+        ...images.map(({ id, title, blob }) => ({ id, title, blob })),
+      ];
+    }
+  }
+}
+function showBoardImages(preferred) {
+  renderGallery([...plan.images, ...ownImages], false);
   choose(
-    preferred === null || available.has(preferred)
+    preferred === null || images.some((item) => item.id === preferred)
       ? preferred
-      : images[0]?.id ?? null,
+      : (images[0]?.id ?? null),
   );
 }
 let boardFile,
@@ -74,6 +113,20 @@ if (local) {
   $("join").querySelector("h2").textContent = "Åpne bordet ditt";
   $("joinHelp").setAttribute("role", "status");
   $("name").parentElement.before($("localBoardPicker").content.cloneNode(true));
+  $("joinPupil").before($("groupConnectionPicker").content);
+  $("joinMethod").onchange = () => {
+    $("ownPictureLabel").textContent =
+      $("joinMethod").value === "local"
+        ? "Bilder til tavlen (valgfritt)"
+        : "Bilder å dele med gruppen (valgfritt)";
+    $("methodHelp").textContent = {
+      auto: "PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.",
+      direct:
+        "Bruk samme nett og del en invitasjon og et svar ved bordet. Denne tilkoblingen krever bare elevsiden.",
+      local:
+        "Hver elev styrer sin egen tavle og starter sitt eget opptak på avtalt signal.",
+    }[$("joinMethod").value];
+  };
   const code = $("code"),
     picker = $("filePicker"),
     fileInput = $("boardFile");
@@ -173,44 +226,64 @@ let name,
   person,
   selected = null,
   started,
+  pendingRecorder,
+  boardEpoch = performance.now(),
+  boardStart = 0,
+  beforeStart = [],
   movieUrl,
   replayFrame;
 const elapsed = () => (performance.now() - started) / 1000;
+const boardTime = () => (performance.now() - boardEpoch) / 1000;
+function recordedMark(mark) {
+  return groupDesk ? { ...mark, t: Math.max(0, mark.t - boardStart) } : mark;
+}
 const timeDisplay = recordingClock($("recordingClock"), elapsed);
 const help = (msg) => {
   $("uploadState").textContent = msg;
 };
 function practiceBoard() {
   return makeBoard($("picture"), $("boardTools"), {
-    time: elapsed,
+    time: () => (groupDesk ? boardTime() : elapsed()),
     onMark: (mark) => {
-      person.drawings.push(mark);
+      if (recorder?.state === "recording")
+        person.drawings.push(recordedMark(mark));
+      else if (groupDesk && !recorder) beforeStart.push(mark);
+      groupDesk?.mark(mark);
     },
     status: help,
   });
 }
 let board = practiceBoard();
 function choose(id) {
+  const changed = selected !== id;
   selected = id;
   selectPicture(
     board,
     images.find((i) => i.id === id),
     id,
   );
-  if (recorder?.state === "recording")
+  if (changed && recorder?.state === "recording")
     person.history.push({ t: elapsed(), image: id });
 }
 
 const addPupilFiles = enablePupilPictures(
   (items) => {
     ownImages = items;
-    if (!$("desk").hidden) showBoardImages(images.length ? selected : undefined);
+    if (groupDesk) groupDesk.setOwnImages(items);
+    else if (!$("desk").hidden)
+      showBoardImages(images.length ? selected : undefined);
   },
   (busy) => {
-    $("joinPupil").disabled = $("practiceStart").disabled = busy;
+    picturesBusy = busy;
+    $("joinPupil").disabled = busy;
+    if (groupDesk) {
+      if (busy && !recorder) groupDesk.withdraw();
+      groupDesk.updateStart();
+    } else $("practiceStart").disabled = busy;
     if (local) $("boardFile").disabled = busy;
   },
 );
+if (local) $("joinMethod").onchange();
 
 $("join").onsubmit = async (e) => {
   e.preventDefault();
@@ -290,7 +363,7 @@ $("join").onsubmit = async (e) => {
     if (local) $("boardFile").disabled = false;
     btn.textContent = "Bli med";
   }
-  if (local && !conversation) {
+  if (local && !conversation && $("joinMethod").value === "local") {
     $("join").hidden = true;
     $("rollCall").hidden = false;
     $("roundTitle").focus();
@@ -304,6 +377,8 @@ $("join").onsubmit = async (e) => {
     $("roundCount").value = String(plan.names?.length || 3);
     return;
   }
+  if (local && !conversation)
+    round = { group: plan.group, count: plan.names?.length || 3 };
   enterDesk();
 };
 
@@ -311,23 +386,55 @@ function enterDesk() {
   $("recordingClock").hidden = false;
   openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task || "");
   $("prompt").after($("ownPicturePanel"));
-  showBoardImages(ownImages[0]?.id);
+  const shared = local && $("joinMethod").value !== "local";
   if (conversation) {
     $("generatedCode").parentElement.hidden = true;
     $("prompt").previousElementSibling.textContent = "Bilder og tavle";
     $("prompt").textContent =
       "Velg bilder til samtalen, eller bruk den blanke tavlen.";
+  } else if (shared) {
+    $("generatedCode").parentElement.hidden = true;
   } else if (local) {
     $("rollCall").hidden = true;
     $("generatedCode").textContent = round.code;
     $("roundSize").textContent =
       round.count + (round.count === 1 ? " elev" : " elever") + " ved bordet";
   }
+  if (shared) {
+    const hidden = document.createElement("div");
+    hidden.id = "hiddenPictures";
+    hidden.setAttribute("role", "group");
+    hidden.setAttribute("aria-label", "Skjulte bilder");
+    hidden.hidden = true;
+    $("choices").after(hidden);
+    boardEpoch = performance.now();
+    groupDesk = openGroupDesk({
+      group: round.group,
+      name,
+      count: round.count || 3,
+      method: $("joinMethod").value,
+      baseImages: plan.images,
+      ownImages,
+      time: boardTime,
+      onImages: (items) => renderGallery(items, true),
+      onSelect: choose,
+      onPeers: (peers) => board.setPeers(peers),
+      onStart: startRecording,
+      canStart: () => !!framing && !picturesBusy && !recorder,
+      prepare: prepareRecorder,
+    });
+    $("boardTools").hidden = false;
+    board.start();
+    $("ownPictureLabel").textContent = "Del bilder med gruppen";
+    $("addOwnPictures").textContent = "Del bilder";
+  } else showBoardImages(ownImages[0]?.id);
   $("pupilState").textContent = "Ved bordet";
   help(
-    conversation
-      ? "Klargjør kamera og mikrofon. Når alle ved bordet er klare, starter dere på samme signal."
-      : "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
+    shared
+      ? "Klargjør kamera og mikrofon. Hver elev trykker «Felles start» på sin maskin."
+      : conversation
+        ? "Klargjør kamera og mikrofon. Når alle ved bordet er klare, starter dere på samme signal."
+        : "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
   );
   $("camera").focus();
 }
@@ -391,6 +498,7 @@ $("roundBack").onclick = () => {
 };
 
 function releaseCamera() {
+  pendingRecorder = null;
   framing?.close();
   framing = null;
   stream?.getTracks().forEach((t) => t.stop());
@@ -399,9 +507,15 @@ function releaseCamera() {
   $("preview").hidden = true;
 }
 function cameraSetup(message) {
+  groupDesk?.withdraw();
   timeDisplay.stop(0);
   releaseCamera();
   $("ownPicturePanel").hidden = false;
+  if (groupDesk) {
+    $("ownPicturePanel").inert = false;
+    $("choices").inert = false;
+    $("hiddenPictures").inert = false;
+  }
   $("pupilState").textContent = "Ved bordet";
   $("practiceStart").hidden = true;
   $("camera").hidden = false;
@@ -426,11 +540,14 @@ $("camera").onclick = async () => {
     framing = await openFraming($("preview"), stream);
     button.hidden = true;
     $("practiceStart").hidden = false;
+    groupDesk?.updateStart();
     $("pupilState").textContent = "Klar";
     help(
-      local
-        ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
-        : "Velg utsnittet du vil ha med, og start når du er klar.",
+      groupDesk
+        ? "Velg utsnitt og trykk «Felles start». Når alle er klare, teller bordet ned fra fem."
+        : local
+          ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
+          : "Velg utsnittet du vil ha med, og start når du er klar.",
     );
     $("practiceStart").focus();
   } catch (e) {
@@ -442,6 +559,11 @@ $("camera").onclick = async () => {
 function stop() {
   if (recorder?.state !== "recording") return;
   board.stop();
+  if (groupDesk) {
+    $("ownPicturePanel").inert = true;
+    $("choices").inert = true;
+    $("hiddenPictures").inert = true;
+  }
   stoppedAt = elapsed();
   timeDisplay.stop(stoppedAt);
   $("syncMark").hidden = true;
@@ -462,19 +584,39 @@ $("syncMark").onclick = () => {
   $("markState").textContent = "Synkmerket er satt. Dere kan begynne samtalen.";
 };
 $("endMine").onclick = stop;
-$("practiceStart").onclick = () => {
-  if (!stream || recorder || (local && !round)) return;
+function prepareRecorder() {
   try {
-    const frame = framing.commit();
-    recorder = new MediaRecorder(
-      frame.stream,
-      recordingOptions(plan.resolution, plan.format, frame),
-    );
+    if (!pendingRecorder) {
+      const frame = framing.commit();
+      pendingRecorder = new MediaRecorder(
+        frame.stream,
+        recordingOptions(plan.resolution, plan.format, frame),
+      );
+    }
+    return true;
+  } catch (e) {
+    cameraSetup("Kameraet kunne ikke klargjøres. " + cameraHelp(e));
+    return false;
+  }
+}
+function startRecording(shared) {
+  if (!stream || recorder || (local && !round)) return;
+  if (!prepareRecorder()) return;
+  try {
+    if (shared) board.stop();
+    recorder = pendingRecorder;
+    pendingRecorder = null;
+    const group = shared
+      ? (conversation ? conversation.group : "felles") + "/" + shared.runId
+      : round?.group;
     copy = startCopy({
       ...plan,
-      ...(local && { group: round.group, expectedCount: round.count }),
+      ...(local && { group, expectedCount: shared?.count || round.count }),
       autoDownload: local,
-      created: Date.now(),
+      created: shared
+        ? shared.scheduledAt + Math.max(0, performance.now() - shared.due)
+        : Date.now(),
+      sharedStart: shared?.scheduledAt,
       name,
       images: images.map(({ id, title, blob }) => ({ id, title, blob })),
       selected,
@@ -492,25 +634,44 @@ $("practiceStart").onclick = () => {
     };
     recorder.start(1000);
     started = performance.now();
+    if (shared) {
+      boardStart = (started - boardEpoch) / 1000;
+      const ids = new Set([null, ...images.map((item) => item.id)]);
+      for (const mark of beforeStart) {
+        if (!ids.has(mark.image) || mark.kind === "laser") continue;
+        person.drawings.push(
+          mark.kind === "pen"
+            ? { ...mark, t: 0, points: mark.points.map(([x, y]) => [x, y, 0]) }
+            : { ...mark, t: 0 },
+        );
+      }
+      beforeStart = [];
+    }
     timeDisplay.start();
-    $("ownPicturePanel").hidden = true;
+    $("ownPicturePanel").hidden = !shared;
     $("markState").textContent = "";
-    $("syncMark").hidden = !local;
+    $("syncMark").hidden = !local || !!shared;
     $("practiceStart").hidden = true;
     $("endMine").hidden = false;
     $("boardTools").hidden = false;
     board.start();
     $("pupilState").textContent = "● Tar opp";
     help(
-      local
-        ? "Se at det står «Tar opp» på alle skjermene. Én teller høyt til tre. Alle trykker «Sett synkmerke» på tre."
-        : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
+      shared
+        ? "Gruppen tar opp. Velg et bilde for å vise det til alle, eller tegn på tavlen."
+        : local
+          ? "Se at det står «Tar opp» på alle skjermene. Én teller høyt til tre. Alle trykker «Sett synkmerke» på tre."
+          : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
     );
-    (local ? $("syncMark") : $("endMine")).focus();
+    (local && !shared ? $("syncMark") : $("endMine")).focus();
   } catch (e) {
     recorder = null;
     cameraSetup("Opptaket kunne ikke starte. " + cameraHelp(e));
   }
+}
+$("practiceStart").onclick = () => {
+  if (groupDesk) groupDesk.vote();
+  else startRecording();
 };
 function paintReplay() {
   const id = imageAt(person, replay.currentTime);
@@ -557,12 +718,12 @@ async function finish() {
   replay.onplay = animateReplay;
   replay.ontimeupdate = replay.onseeked = replay.onpause = paintReplay;
   const used = new Set(person.history.map((cue) => cue.image));
-  for (const item of images) {
+  for (const item of session.images) {
     if (!used.has(item.id)) continue;
     const picture = new Image();
     picture.onload = paintReplay;
     pictures.set(item.id, picture);
-    picture.src = item.url;
+    picture.src = URL.createObjectURL(item.blob);
   }
   paintReplay();
   $("student").hidden = true;
@@ -610,6 +771,8 @@ window.addEventListener("pagehide", () => {
     stop();
   }
   releaseCamera();
+  groupDesk?.close();
+  for (const picture of pictures.values()) URL.revokeObjectURL(picture.src);
   cancelAnimationFrame(replayFrame);
   if (movieUrl) URL.revokeObjectURL(movieUrl);
 });

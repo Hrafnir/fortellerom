@@ -33,6 +33,24 @@ function pupil(id, group, start, syncAt) {
 }
 const file = (s) => new File([encodeSession(s)], s.people[0].name + ".kafe");
 
+test("files from a shared countdown retain the delay of a late recorder", async () => {
+  const a = pupil("A", "felles/runde", 100010);
+  const b = pupil("B", a.group, 100260);
+  a.sharedStart = b.sharedStart = 100000;
+  const { tables } = await collectFiles([file(a), file(b)], decodeSession);
+  assert.equal(tables.length, 1);
+  const [round] = tables;
+  assert.equal(round.commonStart, true);
+  assert.deepEqual(round.warnings, []);
+  assert.deepEqual(
+    round.project.people.map((p) => p.offset),
+    [0, 0.25],
+  );
+  assert.equal(sourceMetadata(round.sessions)[1].sharedStart, 100000);
+  b.sharedStart = b.created + 1;
+  await assert.rejects(decodeSession(file(b)), /skadet/);
+});
+
 test("marks still align marked pupils when the third file only has a clock", async () => {
   const a = pupil("A", "r", 100000, 4),
     b = pupil("B", "r", 300000, 2),

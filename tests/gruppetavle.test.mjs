@@ -1,0 +1,225 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGroupBoard } from "../docs/kafe-gruppetavle.js";
+
+function table() {
+  const pupils = new Map(),
+    queue = [],
+    links = new Set();
+  const link = (a, b) => [a, b].sort().join("/");
+  function seat(id) {
+    const state = {
+      images: [],
+      selected: null,
+      changes: [],
+      peers: [],
+      time: 0,
+    };
+    function send(to, msg) {
+      if (links.has(link(id, to)))
+        queue.push({ from: id, to, msg: JSON.parse(JSON.stringify(msg)) });
+    }
+    state.board = createGroupBoard({
+      id,
+      name: "Elev " + id,
+      send,
+      broadcast(msg) {
+        for (const to of pupils.keys()) if (to !== id) send(to, msg);
+      },
+      time: () => state.time,
+      onImages: (items) => {
+        state.images = items;
+      },
+      onSelect: (key) => {
+        state.selected = key;
+        state.changes.push(key);
+      },
+      onPeers: (peers) => {
+        state.peers = peers;
+      },
+    });
+    pupils.set(id, state);
+    return state;
+  }
+  async function flush() {
+    while (queue.length) {
+      const { from, to, msg } = queue.shift();
+      if (links.has(link(from, to)))
+        await pupils.get(to).board.receive(from, msg);
+    }
+  }
+  function join(a, b) {
+    links.add(link(a, b));
+    pupils.get(a).board.peerJoined(b);
+    pupils.get(b).board.peerJoined(a);
+  }
+  function leave(a, b) {
+    links.delete(link(a, b));
+    pupils.get(a).board.peerLeft(b);
+    pupils.get(b).board.peerLeft(a);
+  }
+  return { seat, join, leave, flush };
+}
+function image(id, size = 512) {
+  const bytes = new Uint8Array(size);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 17) % 256;
+  bytes.set([255, 216]);
+  return {
+    id,
+    title: "Bilde " + id,
+    blob: new Blob([bytes], { type: "image/jpeg" }),
+  };
+}
+
+test("a large prepared picture is transferred in windows, chosen at every seat and stays hidden locally", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b"),
+    c = t.seat("c");
+  const photo = image("foto", 280000),
+    next = image("annet");
+  a.board.setOwnImages([photo]);
+  t.join("a", "b");
+  t.join("a", "c");
+  t.join("b", "c");
+  await t.flush();
+  for (const pupil of [a, b, c]) {
+    assert.equal(pupil.selected, photo.id);
+    assert.deepEqual(
+      await pupil.images[0].blob.arrayBuffer(),
+      await photo.blob.arrayBuffer(),
+    );
+  }
+  b.board.setHidden(photo.id, true);
+  assert.equal(b.images[0].hidden, true);
+  assert.equal(b.selected, null);
+  a.board.setOwnImages([photo, next]);
+  await t.flush();
+  assert.deepEqual(c.changes, [photo.id, next.id]);
+  for (const pupil of [a, b, c]) assert.equal(pupil.selected, next.id);
+  c.board.select(photo.id);
+  await t.flush();
+  assert.equal(b.selected, null);
+  assert.equal(a.selected, photo.id);
+  b.board.setHidden(photo.id, false);
+  assert.equal(b.selected, photo.id);
+  b.board.select(next.id);
+  c.board.select(photo.id);
+  await t.flush();
+  assert.equal(a.selected, b.selected);
+  assert.equal(b.selected, c.selected);
+});
+
+test("a later seat gets teacher pictures from the first laptop and the shared marks retain authorship", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b");
+  a.board.setBaseImages([image("laerer")]);
+  t.join("a", "b");
+  await t.flush();
+  const mark = {
+    image: "laerer",
+    t: 1,
+    kind: "text",
+    x: 10,
+    y: 40,
+    text: "Her",
+    color: "#112244",
+  };
+  a.time = 2;
+  b.time = 2;
+  a.board.mark(mark);
+  await t.flush();
+  assert.deepEqual(b.peers.find((p) => p.id === "a").drawings, [mark]);
+  const c = t.seat("c");
+  c.time = 2;
+  t.join("b", "c");
+  t.join("a", "c");
+  await t.flush();
+  assert.equal(c.selected, "laerer");
+  assert.equal(c.images[0].source, "Læreren");
+  assert.deepEqual(c.peers.find((p) => p.id === "a").drawings, [mark]);
+  t.leave("a", "c");
+  t.join("a", "c");
+  await t.flush();
+  assert.deepEqual(c.peers.find((p) => p.id === "a").drawings, [mark]);
+  b.board.setOwnImages([image("annet")]);
+  await t.flush();
+  assert.equal(c.selected, "annet");
+  b.board.setOwnImages([]);
+  await t.flush();
+  assert.deepEqual(
+    c.images.map((i) => i.id),
+    ["laerer"],
+  );
+  assert.equal(c.selected, null);
+});
+
+test("distinct contributors can share identical originals; a surviving pupil can supply the image to a late pupil", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b"),
+    photo = image("sammen");
+  a.board.setOwnImages([photo]);
+  b.board.setOwnImages([photo]);
+  t.join("a", "b");
+  await t.flush();
+  a.board.setOwnImages([]);
+  await t.flush();
+  assert.equal(a.images.length, 1);
+  a.board.select("sammen");
+  await t.flush();
+  t.leave("a", "b");
+  const c = t.seat("c");
+  t.join("a", "c");
+  await t.flush();
+  assert.equal(c.selected, "sammen");
+  assert.deepEqual(
+    await c.images[0].blob.arrayBuffer(),
+    await photo.blob.arrayBuffer(),
+  );
+});
+
+test("media and marking messages from outside the table or with invalid data are ignored", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b");
+  t.join("a", "b");
+  await t.flush();
+  const ink = {
+    type: "ink",
+    index: 0,
+    clock: 1,
+    m: { t: 1, image: null, kind: "laser", x: 45, y: 45 },
+  };
+  a.board.receive("other", ink);
+  a.board.receive("b", { ...ink, m: { ...ink.m, x: 1200 } });
+  assert.deepEqual(a.peers.find((p) => p.id === "b").drawings, []);
+  b.board.setOwnImages([
+    { id: "fake", title: "Uleselig", blob: new Blob(["not a jpeg"]) },
+  ]);
+  await t.flush();
+  assert.equal(a.images.length, 0);
+  assert.equal(a.selected, null);
+});
+
+test("an arriving pupil with a prepared photo keeps the established group's current board", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b");
+  a.board.setOwnImages([image("allerede-vist")]);
+  t.join("a", "b");
+  await t.flush();
+  const newcomer = t.seat("z");
+  newcomer.board.setOwnImages([image("ny-fil")]);
+  t.join("a", "z");
+  t.join("b", "z");
+  await t.flush();
+  for (const pupil of [a, b, newcomer]) {
+    assert.equal(pupil.selected, "allerede-vist");
+    assert.deepEqual(
+      new Set(pupil.images.map((i) => i.id)),
+      new Set(["allerede-vist", "ny-fil"]),
+    );
+  }
+});
