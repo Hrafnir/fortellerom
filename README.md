@@ -44,6 +44,8 @@ Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og é
 
 Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
+Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filvelgeren flere ganger. Hvert nytt valg legges til listen. Du kan fjerne enkeltbilder før du oppretter klasseøkten eller laster ned bordfilene. Fellesoppgaven og hvert bord har hver sin bildeliste. Antallet bilder har ingen fast grense i appen. Store samlinger trenger mer plass på maskinene og mer tid til overføring.
+
 ### Samle elevfiler uten skylagring
 
 1. Åpne klasserommet og fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle tre ved hvert bord. Denne arbeidsmåten krever ingen lærerinnlogging.

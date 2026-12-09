@@ -36,11 +36,17 @@ class Bucket {
   async head(k) {
     return this.items.get(k);
   }
-  async list({ prefix, limit = 1000 }) {
+  async list({ prefix, limit = 1000, cursor }) {
     const all = [...this.items.values()]
       .filter((x) => x.key.startsWith(prefix))
       .sort((a, b) => a.key.localeCompare(b.key));
-    return { objects: all.slice(0, limit), truncated: all.length > limit };
+    const start = Number(cursor || 0),
+      end = start + limit;
+    return {
+      objects: all.slice(start, end),
+      truncated: all.length > end,
+      cursor: String(end),
+    };
   }
   async delete(k) {
     for (const key of [].concat(k)) this.items.delete(key);
@@ -329,6 +335,77 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
   );
   assert.equal(env.BUCKET.items.size, 0);
   assert.equal(estimate(30), 5832000000);
+});
+
+test("a class with paginated image uploads opens only when every assigned image exists", async () => {
+  const env = { BUCKET: new Bucket(), CLASS_SIGNING_KEY: crypto.randomUUID() };
+  const teacher = await signTeacher(env),
+    token = crypto.randomUUID();
+  const call = (path, auth, method = "GET", data) =>
+    worker.fetch(
+      new Request("https://example.test" + path, {
+        method,
+        headers: { Authorization: "Bearer " + auth },
+        body: data instanceof Blob ? data : JSON.stringify(data),
+      }),
+      env,
+    );
+  const images = Array.from({ length: 1050 }, (_, i) => ({
+    id: "p-" + i,
+    title: "Bilde " + String(i).padStart(4, "0") + " · " + "x".repeat(82),
+  }));
+  const groups = Array.from({ length: 10 }, (_, i) => ({
+    task: "Oppgave",
+    names: [],
+    images: i === 9 ? [] : images,
+  }));
+  assert.ok(
+    new TextEncoder().encode(JSON.stringify(groups)).length > 1024 * 1024,
+  );
+  const created = await call("/classes", teacher, "POST", {
+    title: "Bilder",
+    groups,
+  });
+  assert.equal(created.status, 201);
+  const c = await created.json(),
+    path = "/classes/" + c.id;
+  const jpeg = new Blob([Uint8Array.of(255, 216, 255, 0)]);
+  for (const image of images.slice(1)) {
+    await env.BUCKET.put("data/" + c.id + "/img/" + image.id, jpeg);
+  }
+  assert.equal((await call(path + "/open", teacher, "POST")).status, 409);
+  assert.equal(
+    (await call(path + "/image/" + images[0].id, teacher, "PUT", jpeg)).status,
+    200,
+  );
+  assert.equal((await call(path + "/open", teacher, "POST")).status, 200);
+  const group = "/group/" + c.groups[0].code;
+  const joined = await (
+    await call(group + "/join", token, "POST", { name: "Elev" })
+  ).json();
+  assert.deepEqual(joined.images, images);
+  const endpoint = group + "/" + joined.seat;
+  assert.equal(
+    (await call(endpoint + "/image/" + images.at(-1).id, token)).status,
+    200,
+  );
+  const compact = await (
+    await call(endpoint + "/status?materials=0", token)
+  ).json();
+  assert.ok(!("images" in compact));
+  const previous = await (await call(endpoint + "/status", token)).json();
+  assert.deepEqual(previous.images, images);
+  const other = "/group/" + c.groups[9].code;
+  const otherToken = crypto.randomUUID();
+  const last = await (
+    await call(other + "/join", otherToken, "POST", { name: "Elev" })
+  ).json();
+  assert.deepEqual(last.images, []);
+  assert.equal(
+    (await call(other + "/" + last.seat + "/image/" + images[0].id, otherToken))
+      .status,
+    404,
+  );
 });
 
 test("teacher recovery keeps a disconnected student's received video and image history", async () => {

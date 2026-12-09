@@ -51,6 +51,58 @@ const field = (title, control) => {
   node.append(control);
   return node;
 };
+function picturePicker(input, title) {
+  const box = input.parentElement,
+    add = el("button", "", "Legg til bilder"),
+    count = el("span", "picture-count"),
+    list = el("ul", "picture-files"),
+    actions = el("div", "actions"),
+    selected = new Map();
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", title);
+  input.hidden = true;
+  add.type = "button";
+  add.onclick = () => input.click();
+  count.setAttribute("role", "status");
+  list.setAttribute("aria-label", title);
+  const updateCount = () => {
+    const n = selected.size;
+    count.textContent =
+      n === 0
+        ? "Ingen bilder valgt"
+        : n === 1
+          ? "1 bilde valgt"
+          : n + " bilder valgt";
+    list.hidden = !n;
+  };
+  input.onchange = () => {
+    const batch = document.createDocumentFragment();
+    for (const file of input.files) {
+      const item = el("li"),
+        remove = el("button", "subtle", "Fjern");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Fjern " + file.name);
+      remove.onclick = () => {
+        const neighbor = item.nextElementSibling || item.previousElementSibling;
+        selected.delete(item);
+        item.remove();
+        updateCount();
+        (neighbor?.querySelector("button") || add).focus();
+      };
+      selected.set(item, file);
+      item.append(el("span", "", file.name), remove);
+      batch.append(item);
+    }
+    list.append(batch);
+    input.value = "";
+    updateCount();
+  };
+  actions.append(add, count);
+  box.append(el("span", "picture-label", title), actions, list);
+  updateCount();
+  return () => Array.from(selected.values());
+}
+const commonPictures = picturePicker($("commonPics"), "Felles oppgavebilder");
 const fields = Array.from({ length: 10 }, (_, i) => {
   const box = el("fieldset", "group-plan"),
     seats = el("div", "seat-list"),
@@ -61,11 +113,14 @@ const fields = Array.from({ length: 10 }, (_, i) => {
   pics.type = "file";
   pics.multiple = true;
   pics.accept = "image/jpeg,image/png,image/webp,image/avif";
+  pics.setAttribute("aria-label", "Oppgavebilder");
   const taskField = field("Oppgave", task),
-    picField = field("Oppgavebilder", pics);
+    picField = el("div", "picture-picker");
+  picField.append(pics);
+  const pictures = picturePicker(pics, "Oppgavebilder");
   box.append(el("legend", "", "Bord " + (i + 1)), seats, taskField, picField);
   $("groupPlans").append(box);
-  return { seats, task, pics, taskField, picField };
+  return { seats, task, pictures, taskField, picField };
 });
 const planner = seatPlanner(fields.map((g) => g.seats));
 function layout(isCommon) {
@@ -166,36 +221,46 @@ $("plan").onsubmit = (e) => {
       $("login").focus();
       return;
     }
-    const assigned = planner.groups();
-    const images = new Map();
-    async function transform(files) {
-      if (files.length > 12)
-        throw Error("Bruk maksimalt 12 bilder per oppgave.");
-      const out = [];
-      for (const f of files) {
-        const img = await prepareImage(f);
-        img.title = img.title.slice(0, 100);
-        images.set(img.id, img.blob);
-        out.push({ id: img.id, title: img.title });
-      }
-      return out;
-    }
-    const shared = common ? await transform($("commonPics").files) : [],
-      groups = [];
-    for (const [index, g] of fields.entries()) {
-      const names = assigned[index];
-      groups.push({
-        task: (common ? $("commonTask") : g.task).value.trim(),
-        names,
-        images: common ? shared : await transform(g.pics.files),
-      });
-    }
+    const assigned = planner.groups(),
+      isCommon = common,
+      selections = isCommon
+        ? [commonPictures()]
+        : fields.map((g) => g.pictures()),
+      total = selections.reduce((sum, files) => sum + files.length, 0);
     const plan = {
       title: $("classTitle").value.trim(),
       resolution: Number($("resolution").value),
       format: $("format").value,
-      groups,
+      groups: fields.map((g, index) => ({
+        task: (isCommon ? $("commonTask") : g.task).value.trim(),
+        names: assigned[index],
+        images: [],
+      })),
     };
+    const images = new Map();
+    for (const [index, files] of selections.entries()) {
+      const items = [];
+      for (const file of files) {
+        message("Klargjør bilde " + (images.size + 1) + " av " + total + " …");
+        let image;
+        try {
+          image = await prepareImage(file);
+        } catch {
+          throw Error(
+            "Kunne ikke åpne «" +
+              file.name +
+              "». Fjern filen fra listen eller velg den på nytt som JPEG, PNG, WebP eller AVIF.",
+          );
+        }
+        items.push({ id: image.id, title: image.title.slice(0, 100) });
+        images.set(image.id, image.blob);
+      }
+      if (isCommon) {
+        for (const g of plan.groups) g.images = items;
+      } else {
+        plan.groups[index].images = items;
+      }
+    }
     if (local) {
       await downloadBoards(plan, images);
       message(
@@ -206,12 +271,16 @@ $("plan").onsubmit = (e) => {
     message("Oppretter ti bord …");
     const c = await call("/classes", "POST", plan);
     try {
-      for (const [id, blob] of images)
+      let sent = 0;
+      for (const [id, blob] of images) {
+        sent++;
+        message("Sender bilde " + sent + " av " + images.size + " …");
         await request("/classes/" + c.id + "/image/" + id, {
           token,
           method: "PUT",
           data: blob,
         });
+      }
       await call("/classes/" + c.id + "/open", "POST");
     } catch (e) {
       await open(c.id);

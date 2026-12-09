@@ -35,9 +35,6 @@ function setImages(items) {
   pictures = new Map();
   for (const item of items) {
     item.url = URL.createObjectURL(item.blob);
-    const img = new Image();
-    img.src = item.url;
-    pictures.set(item.id, img);
   }
   pictureChoices(images, choose);
   choose(items[0]?.id || null);
@@ -354,7 +351,14 @@ async function finish() {
   replay.src = movieUrl;
   replay.onplay = animateReplay;
   replay.ontimeupdate = replay.onseeked = replay.onpause = paintReplay;
-  for (const picture of pictures.values()) picture.onload = paintReplay;
+  const used = new Set(person.history.map((cue) => cue.image));
+  for (const item of images) {
+    if (!used.has(item.id)) continue;
+    const picture = new Image();
+    picture.onload = paintReplay;
+    pictures.set(item.id, picture);
+    picture.src = item.url;
+  }
   paintReplay();
   $("student").hidden = true;
   $("replay").hidden = false;

@@ -103,3 +103,32 @@ test("all task materials travel in one board file and truncated files fail clean
   invalid.people[0].syncAt = 200;
   await assert.rejects(decodeSession(encodeSession(invalid)));
 });
+
+test("a board preserves all images when their metadata exceeds 64 KiB", async () => {
+  const plan = {
+    group: "gruppe",
+    title: "Mange bilder",
+    task: "Velg et bilde.",
+    resolution: 360,
+    format: "auto",
+  };
+  const images = Array.from({ length: 1000 }, (_, i) => ({
+    id: "b-" + i,
+    title: "Oppgavebilde " + i + " " + "x".repeat(52),
+    blob: new Blob([String(i)], { type: "image/jpeg" }),
+  }));
+  const file = packBoard(plan, images);
+  const prefix = await file.slice(9, 13).arrayBuffer();
+  assert.ok(new DataView(prefix).getUint32(0, true) > 65536);
+  const read = await readBoard(file);
+  assert.deepEqual(
+    read.images.map((i) => i.title),
+    images.map((i) => i.title),
+  );
+  assert.equal(await read.images.at(-1).blob.text(), "999");
+  await assert.rejects(readBoard(file.slice(0, -1)), /bordfilen/);
+  await assert.rejects(
+    readBoard(packBoard(plan, [images[0], images[0]])),
+    /bordfilen/,
+  );
+});

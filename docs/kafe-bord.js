@@ -1,6 +1,8 @@
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
 import { downloadBlob } from "./kafe-film.js";
 const signature = "KAFEBORD1";
+// Bound the JSON read independently of the number or combined size of the images.
+const maxHeaderBytes = 16 * 1024 * 1024;
 export function packBoard(plan, images) {
   const header = new TextEncoder().encode(
     JSON.stringify({
@@ -13,6 +15,8 @@ export function packBoard(plan, images) {
     }),
   );
   const length = new DataView(new ArrayBuffer(4));
+  if (header.byteLength > maxHeaderBytes)
+    throw Error("Bildelisten er for stor til å lagre i én bordfil.");
   length.setUint32(0, header.length, true);
   return new Blob([
     signature,
@@ -31,7 +35,7 @@ export async function readBoard(file) {
   const size = new DataView(prefix).getUint32(9, true);
   let pos = 13 + size,
     board;
-  if (size > 65536 || pos > file.size) invalid();
+  if (size > maxHeaderBytes || pos > file.size) invalid();
   try {
     board = JSON.parse(await file.slice(13, pos).text());
   } catch {
@@ -50,8 +54,7 @@ export async function readBoard(file) {
         !board.names.every((n) => label(n, 60)))) ||
     ![360, 480, 720].includes(board.resolution) ||
     !["auto", "mp4", "webm"].includes(board.format) ||
-    !Array.isArray(board.images) ||
-    board.images.length > 12
+    !Array.isArray(board.images)
   )
     invalid();
   const ids = new Set();

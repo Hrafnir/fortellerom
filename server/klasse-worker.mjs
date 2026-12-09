@@ -196,11 +196,9 @@ async function limited(req, limit) {
   }
   return new Uint8Array(await new Blob(pieces).arrayBuffer());
 }
-async function body(req) {
+async function body(req, limit = 1024 * 1024) {
   try {
-    return JSON.parse(
-      new TextDecoder().decode(await limited(req, 1024 * 1024)),
-    );
+    return JSON.parse(new TextDecoder().decode(await limited(req, limit)));
   } catch (e) {
     if (e.status) throw e;
     fail(400, "Ugyldige data.");
@@ -214,20 +212,29 @@ function taskData(tasks) {
   );
   return tasks.map((t, i) => {
     ensure(
-      Array.isArray(t.names) &&
+      t &&
+        Array.isArray(t.names) &&
         t.names.length <= 3 &&
-        Array.isArray(t.images) &&
-        t.images.length <= 12,
+        Array.isArray(t.images),
       400,
       "Sjekk gruppen.",
     );
+    const imageIds = new Set();
     return {
       number: i + 1,
       task: clean(t.task, 3000),
       names: t.names.map((n) => clean(n, 60)),
       code: code(),
       images: t.images.map((img) => {
-        ensure(/^[a-zA-Z0-9-]{1,64}$/.test(img.id), 400, "Ugyldig bilde.");
+        ensure(
+          img &&
+            typeof img.id === "string" &&
+            /^[a-zA-Z0-9-]{1,64}$/.test(img.id) &&
+            !imageIds.has(img.id),
+          400,
+          "Ugyldig eller gjentatt bilde-ID i oppgaven.",
+        );
+        imageIds.add(img.id);
         return { id: img.id, title: clean(img.title, 100) };
       }),
     };
@@ -293,7 +300,7 @@ async function handle(req, env) {
         return json(rows.sort((a, b) => b.created - a.created));
       }
       ensure(m === "POST", 405, "Ukjent handling.");
-      const input = await body(req),
+      const input = await body(req, 4 * 1024 * 1024),
         c = {
           id: crypto.randomUUID(),
           title: clean(input.title),
@@ -342,15 +349,20 @@ async function handle(req, env) {
     }
     if (action === "open" && m === "POST") {
       ensure(c.phase === "draft", 409, "Økten er allerede åpnet.");
-      const ids = [
-        ...new Set(c.groups.flatMap((g) => g.images.map((i) => i.id))),
-      ];
-      for (const id of ids)
-        ensure(
-          await b.head(dataPrefix(c.id) + "img/" + id),
-          409,
-          "Et oppgavebilde mangler.",
-        );
+      const missing = new Set(
+        c.groups.flatMap((g) => g.images.map((image) => image.id)),
+      );
+      if (missing.size) {
+        const prefix = dataPrefix(c.id) + "img/";
+        let cursor;
+        do {
+          const page = await b.list({ prefix, cursor });
+          for (const image of page.objects)
+            missing.delete(image.key.slice(prefix.length));
+          cursor = page.truncated ? page.cursor : null;
+        } while (cursor && missing.size);
+        ensure(!missing.size, 409, "Et oppgavebilde mangler.");
+      }
       for (const g of c.groups) {
         const existing = await read(b, "join/" + g.code);
         if (existing)
@@ -595,6 +607,7 @@ async function handle(req, env) {
   ensure(s.secret === secret, 403, "Dette er en annen elevs plass.");
   if (v[3] === "status" && m === "GET") {
     const status = { ...brief, done: s.done, ready: s.ready };
+    if (u.searchParams.get("materials") === "0") delete status.images;
     if (
       u.searchParams.has("boards") &&
       c.phase === "recording" &&

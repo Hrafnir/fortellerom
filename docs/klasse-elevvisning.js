@@ -68,22 +68,24 @@ export function openDesk(group, name, task) {
 
 export function pictureChoices(images, choose) {
   const choices = [{ id: "", title: "Blank tavle" }, ...images];
-  $("choices").replaceChildren(
-    ...choices.map((item) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.dataset.image = item.id;
-      b.textContent = item.title;
-      if (item.url) {
-        const img = new Image();
-        img.src = item.url;
-        img.alt = "";
-        b.prepend(img);
-      }
-      b.onclick = () => choose(item.id || null);
-      return b;
-    }),
-  );
+  const fragment = document.createDocumentFragment();
+  for (const item of choices) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.image = item.id;
+    b.textContent = item.title;
+    if (item.url) {
+      const img = new Image();
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.src = item.url;
+      img.alt = "";
+      b.prepend(img);
+    }
+    b.onclick = () => choose(item.id || null);
+    fragment.append(b);
+  }
+  $("choices").replaceChildren(fragment);
 }
 
 export function selectPicture(board, image, id) {

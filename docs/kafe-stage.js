@@ -15,7 +15,11 @@ export function makeStage(s, canvas, repaint, mediaError) {
     urls.push(value);
     return value;
   }
+  const used = new Set(
+    s.people.flatMap((p) => p.history.map((cue) => cue.image)),
+  );
   for (const i of s.images) {
+    if (!used.has(i.id)) continue;
     const img = new Image();
     img.onload = repaint;
     img.onerror = () => mediaError("Et oppgavebilde kunne ikke åpnes.");

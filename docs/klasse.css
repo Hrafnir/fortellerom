@@ -207,6 +207,41 @@ progress {
   display: grid;
   gap: 12px;
 }
+.picture-picker {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.picture-label {
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+.picture-count {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.picture-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+.picture-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 2px;
+  font-size: 0.9rem;
+}
+.picture-files li span {
+  overflow-wrap: anywhere;
+}
+.picture-files li button {
+  flex: none;
+}
 #dashboard > .group-grid {
   margin-top: 16px;
 }

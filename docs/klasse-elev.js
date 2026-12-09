@@ -350,7 +350,7 @@ export function studentMode(message) {
     try {
       const before = Date.now();
       const progress = [0, 1, 2].map((n) => peers.get(n)?.drawings.length || 0);
-      info = await api("status?boards=" + progress.join(","));
+      info = await api("status?materials=0&boards=" + progress.join(","));
       if (info.boards) receiveBoards(info.boards);
       const last = info.message;
       if (last && $("teacherBanner").dataset.at !== String(last.at)) {
@@ -398,10 +398,7 @@ export function studentMode(message) {
       polling = false;
       clearTimeout(timer);
       if (!submitted)
-        timer = setTimeout(
-          poll,
-          info?.boards?.length && !ended ? 650 : 2500,
-        );
+        timer = setTimeout(poll, info?.boards?.length && !ended ? 650 : 2500);
     }
   }
   $("join").onsubmit = async (e) => {
@@ -431,6 +428,7 @@ export function studentMode(message) {
         token,
         data: { name },
       });
+      const materials = info.images;
       path = "/group/" + code + "/" + info.seat;
       const hash = await crypto.subtle.digest(
         "SHA-256",
@@ -444,7 +442,9 @@ export function studentMode(message) {
       key = sessionKey + "/" + token;
       for (const image of images.values()) URL.revokeObjectURL(image.url);
       images.clear();
-      for (const item of info.images) {
+      for (const [index, item] of materials.entries()) {
+        button.textContent =
+          "Henter bilde " + (index + 1) + " av " + materials.length + " …";
         const res = await api("image/" + item.id, { raw: true });
         const blob = await res.blob();
         images.set(item.id, {
@@ -455,7 +455,7 @@ export function studentMode(message) {
       }
       pictureChoices([...images.values()], choose);
       message("");
-      choose(info.images[0]?.id || null);
+      choose(materials[0]?.id || null);
       meta = await localDB(key, "get").catch(() => null);
       openDesk("Bord " + info.number + " · " + info.title, name, info.task);
       if (info.done) {

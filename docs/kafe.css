@@ -114,6 +114,11 @@ section > .section-title {
 .gallery {
   align-items: stretch;
 }
+#choices.gallery {
+  max-height: min(34vh, 18rem);
+  overflow-y: auto;
+  padding: 4px;
+}
 .gallery button {
   display: grid;
   justify-items: center;

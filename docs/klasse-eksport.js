@@ -90,11 +90,11 @@ export async function exportClass(c, token, handle, onProgress) {
       for (const i of g.images) {
         const img = await (
           await request(root + "img/" + i.id, { token, raw: true })
-        ).arrayBuffer();
+        ).blob();
         images.push(img);
         header.images.push({
           ...i,
-          asset: { type: "image/jpeg", size: img.byteLength },
+          asset: { type: "image/jpeg", size: img.size },
         });
       }
       const meta = enc.encode(JSON.stringify(header)),
@@ -104,7 +104,7 @@ export async function exportClass(c, token, handle, onProgress) {
         yield enc.encode("KAFEROM1");
         yield new Uint8Array(length.buffer);
         yield meta;
-        for (const img of images) yield new Uint8Array(img);
+        for (const img of images) yield new Uint8Array(await img.arrayBuffer());
         for (const seat of seats)
           for (const [n, p] of seat.parts.entries()) {
             const part = await (
