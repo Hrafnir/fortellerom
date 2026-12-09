@@ -14,7 +14,7 @@ async function imageId(file) {
 
 export function enablePupilPictures(onChange, onBusy) {
   const get = (id) => document.getElementById(id);
-  get("prompt").after(get("ownPicturePicker").content.cloneNode(true));
+  get("joinPupil").before(get("ownPicturePicker").content);
   const files = get("ownPictures"),
     add = get("addOwnPictures"),
     state = get("ownPictureState"),
@@ -48,9 +48,12 @@ export function enablePupilPictures(onChange, onBusy) {
     list.append(row);
   }
   add.onclick = () => files.click();
-  files.onchange = async () => {
+  files.onchange = () => {
     const batch = [...files.files];
     files.value = "";
+    return addFiles(batch);
+  };
+  async function addFiles(batch) {
     if (!batch.length || files.disabled) return;
     files.disabled = add.disabled = true;
     onBusy(true);
@@ -79,5 +82,6 @@ export function enablePupilPictures(onChange, onBusy) {
       files.disabled = add.disabled = false;
       onBusy(false);
     }
-  };
+  }
+  return addFiles;
 }

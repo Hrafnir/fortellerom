@@ -440,7 +440,7 @@ export function studentMode(message) {
     const sessionKey = "klasse-elev/" + code + "/" + name;
     token = sessionStorage.getItem(sessionKey) || crypto.randomUUID();
     sessionStorage.setItem(sessionKey, token);
-    const button = $("join").querySelector("button");
+    const button = $("joinPupil");
     button.disabled = true;
     button.textContent = "Blir med …";
     try {

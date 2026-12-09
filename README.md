@@ -35,7 +35,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 ### Enkel samtale med elevenes egne bilder
 
 1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og én kode per bord. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
-2. Elevene oppgir kode og navn, velger eventuelle bilder fra egen maskin og klargjør kamera og mikrofon. Hver elev trykker **Start mitt opptak** når bordet er klart. Opptakstiden skifter fra **00:00** til minuttene og sekundene som har gått. Når alle tar opp, teller én høyt til tre og alle trykker **Sett synkmerke** på tre.
+2. Elevene oppgir kode og navn. Med **Legg til bilder** kan de velge PNG og andre bilder fra maskinen, både før **Bli med** og ved bordet før opptaket. Hver elev klargjør kamera og mikrofon og trykker **Start mitt opptak** når bordet er klart. Opptakstiden viser hvor lenge samtalen har vart. Når alle tar opp, teller én høyt til tre og alle trykker **Sett synkmerke** på tre.
 3. Hver elev leverer den nedlastede `.kafe`-filen. Åpne **Samle elevfiler** og velg filene samlet. Samtalekoden avgjør hvilke spor som hører sammen, og synkmerket plasserer dem på tidslinjen. Bildene blir med i elevfilen. Hvis flere elever har valgt den samme originalfilen, gjenkjennes den også med forskjellig filnavn.
 
 Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag samtalekoder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.

@@ -29,28 +29,36 @@ let plan = {
   group: crypto.randomUUID(),
   resolution: 360,
   format: "auto",
-  task: "Hva legger du merke til i fjordbildet? Fortell kort, og marker gjerne noe på tavlen.",
+  task: "Velg fjordbildet eller et eget bilde. Hva legger du merke til? Fortell kort, og marker gjerne noe på tavlen.",
+  images: [],
 };
 let images = [],
+  ownImages = [],
   pictures = new Map(),
   copy,
   session,
   stoppedAt;
-function setImages(items, current = items[0]?.id || null) {
-  const kept = new Set(items);
+function showBoardImages(preferred) {
+  const available = new Map();
+  for (const item of [...plan.images, ...ownImages])
+    available.set(item.id, item);
   for (const item of images) {
-    if (!kept.has(item)) {
+    if (available.get(item.id) !== item) {
       URL.revokeObjectURL(item.url);
       delete item.url;
     }
   }
-  images = items;
+  images = [...available.values()];
   pictures = new Map();
-  for (const item of items) {
+  for (const item of images) {
     item.url ||= URL.createObjectURL(item.blob);
   }
   pictureChoices(images, choose);
-  choose(current);
+  choose(
+    preferred === null || available.has(preferred)
+      ? preferred
+      : images[0]?.id ?? null,
+  );
 }
 let boardFile,
   boardData,
@@ -80,7 +88,7 @@ if (local) {
   const choices = $("seatNames");
   let filePrompt = "";
   const instructions =
-    "Skriv koden du fikk av læreren og navnet ditt. Deretter kan du legge til bilder og klargjøre kameraet.";
+    "Skriv koden fra læreren og navnet ditt. Har du bilder til samtalen, kan du velge dem her.";
   const quickInvite = readConversationCode(invitation);
   const packageInvite = normalizeGroupCode(invitation);
   const invited = quickInvite || packageInvite;
@@ -97,26 +105,40 @@ if (local) {
           : "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
         : "Sjekk koden i lenken, eller skriv inn koden fra læreren.";
   if (invited) $("name").focus();
-  picker.ontoggle = () => {
+  function updateEntryMode() {
     fetching?.abort();
-    code.disabled = picker.open;
-    $("codeLabel").hidden = picker.open;
-    fileInput.required = picker.open;
-    if (!picker.open) $("name").removeAttribute("list");
+    const usingFile = picker.open && fileInput.files.length > 0;
+    code.disabled = usingFile;
+    $("codeLabel").hidden = usingFile;
+    if (!usingFile) $("name").removeAttribute("list");
     else $("name").setAttribute("list", choices.id);
     $("joinHelp").textContent = picker.open
       ? filePrompt ||
-        "Velg bordfilen du har fått av læreren. Opptaket lagres på din maskin."
+        "En bordfil (.kafebord) inneholder oppgaven og erstatter gruppekoden. For PNG og andre bilder, bruk «Legg til bilder»."
       : instructions;
-  };
+  }
+  picker.ontoggle = updateEntryMode;
   fileInput.onchange = async () => {
     const file = fileInput.files[0];
-    if (file) picker.open = true;
-    boardFile = file;
+    boardFile = boardData = undefined;
     filePrompt = "";
     choices.replaceChildren();
-    boardData = file && readBoard(file);
+    if (
+      file &&
+      (file.type.startsWith("image/") ||
+        /\.(png|jpe?g|webp|avif)$/i.test(file.name))
+    ) {
+      fileInput.value = "";
+      picker.open = false;
+      updateEntryMode();
+      await addPupilFiles([file]);
+      return;
+    }
+    if (file) picker.open = true;
+    updateEntryMode();
     if (!file) return;
+    boardFile = file;
+    boardData = readBoard(file);
     try {
       const b = await boardData;
       if (file !== boardFile) return;
@@ -179,6 +201,17 @@ function choose(id) {
     person.history.push({ t: elapsed(), image: id });
 }
 
+const addPupilFiles = enablePupilPictures(
+  (items) => {
+    ownImages = items;
+    if (!$("desk").hidden) showBoardImages(images.length ? selected : undefined);
+  },
+  (busy) => {
+    $("joinPupil").disabled = $("practiceStart").disabled = busy;
+    if (local) $("boardFile").disabled = busy;
+  },
+);
+
 $("join").onsubmit = async (e) => {
   e.preventDefault();
   name = $("name").value.trim();
@@ -186,12 +219,14 @@ $("join").onsubmit = async (e) => {
     $("name").focus();
     return;
   }
-  const btn = $("join").querySelector("button");
+  const btn = $("joinPupil");
   if (btn.disabled) return;
   btn.disabled = true;
+  $("ownPicturePanel").inert = true;
+  if (local) $("boardFile").disabled = true;
   try {
     if (local) {
-      const fromFile = $("filePicker").open;
+      const fromFile = $("filePicker").open && $("boardFile").files.length > 0;
       conversation = fromFile ? null : readConversationCode($("code").value);
       if (conversation) {
         round = conversation;
@@ -236,14 +271,13 @@ $("join").onsubmit = async (e) => {
         plan = downloaded.board;
         $("joinHelp").textContent = plan.title + " · " + plan.task;
       }
-      setImages(plan.images);
     } else {
       const response = await fetch("./assets/geiranger.jpg");
       if (!response.ok)
         throw Error("Prøvebildet kunne ikke hentes. Prøv igjen.");
-      setImages([
+      plan.images = [
         { id: "fjord", title: "Fjordbildet", blob: await response.blob() },
-      ]);
+      ];
     }
   } catch (e) {
     if (!fetching?.signal.aborted) $("joinHelp").textContent = e.message;
@@ -252,6 +286,8 @@ $("join").onsubmit = async (e) => {
     fetching = null;
     $("code").readOnly = $("name").readOnly = false;
     btn.disabled = false;
+    $("ownPicturePanel").inert = false;
+    if (local) $("boardFile").disabled = false;
     btn.textContent = "Bli med";
   }
   if (local && !conversation) {
@@ -274,21 +310,13 @@ $("join").onsubmit = async (e) => {
 function enterDesk() {
   $("recordingClock").hidden = false;
   openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task || "");
+  $("prompt").after($("ownPicturePanel"));
+  showBoardImages(ownImages[0]?.id);
   if (conversation) {
     $("generatedCode").parentElement.hidden = true;
     $("prompt").previousElementSibling.textContent = "Bilder og tavle";
     $("prompt").textContent =
       "Velg bilder til samtalen, eller bruk den blanke tavlen.";
-    enablePupilPictures(
-      (items) => {
-        const keep =
-          images.length && (!selected || items.some((i) => i.id === selected));
-        setImages(items, keep ? selected : items[0]?.id || null);
-      },
-      (busy) => {
-        $("practiceStart").disabled = busy;
-      },
-    );
   } else if (local) {
     $("rollCall").hidden = true;
     $("generatedCode").textContent = round.code;
@@ -373,7 +401,7 @@ function releaseCamera() {
 function cameraSetup(message) {
   timeDisplay.stop(0);
   releaseCamera();
-  if (conversation) $("ownPicturePanel").hidden = false;
+  $("ownPicturePanel").hidden = false;
   $("pupilState").textContent = "Ved bordet";
   $("practiceStart").hidden = true;
   $("camera").hidden = false;
@@ -465,7 +493,7 @@ $("practiceStart").onclick = () => {
     recorder.start(1000);
     started = performance.now();
     timeDisplay.start();
-    if (conversation) $("ownPicturePanel").hidden = true;
+    $("ownPicturePanel").hidden = true;
     $("markState").textContent = "";
     $("syncMark").hidden = !local;
     $("practiceStart").hidden = true;

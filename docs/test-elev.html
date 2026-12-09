@@ -19,9 +19,29 @@
       <div class="brand">
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
       </div>
-      <nav><a href="./klasse.html">Til klasserommet</a></nav>
+      <nav hidden><a href="./klasse.html">Til klasserommet</a></nav>
     </header>
-    <main class="cafe class-main practice">
+    <section id="fileEntry" class="cafe class-main">
+      <div class="panel card">
+        <h1>Åpne Kafédialog på nett</h1>
+        <p>
+          Du har åpnet en HTML-fil på maskinen. Åpne elevsiden for å bli med
+          ved bordet ditt.
+        </p>
+        <div class="actions">
+          <a
+            class="action"
+            id="pupilWebLink"
+            href="https://hrafnir.github.io/fortellerom/test-elev.html?lokal"
+            >Åpne elevsiden</a
+          >
+          <a class="mode-link" href="https://hrafnir.github.io/fortellerom/test-elev.html"
+            >Prøv som elev</a
+          >
+        </div>
+      </div>
+    </section>
+    <main class="cafe class-main practice" hidden>
       <div class="section-title"><h1>Prøv som elev</h1></div>
       <div id="recordingClock" hidden>
         <span id="recordingTimeLabel">Opptakstid</span>
@@ -36,7 +56,7 @@
       <section id="student" aria-label="Prøveøkt"></section>
       <template id="localBoardPicker">
         <details id="filePicker">
-          <summary>Bruk bordfil fra læreren</summary>
+          <summary>Har du fått en bordfil (.kafebord) fra læreren?</summary>
           <label
             >Bordfil fra læreren
             <input type="file" accept=".kafebord" id="boardFile" />
@@ -49,8 +69,9 @@
           class="picture-picker"
           id="ownPicturePanel"
           role="group"
-          aria-label="Bilder i samtalen"
+          aria-labelledby="ownPictureLabel"
         >
+          <span class="picture-label" id="ownPictureLabel">Bilder til tavlen (valgfritt)</span>
           <div class="actions">
             <button type="button" id="addOwnPictures">Legg til bilder</button>
             <span
@@ -64,7 +85,7 @@
             type="file"
             multiple
             hidden
-            accept="image/jpeg,image/png,image/webp,image/avif"
+            accept=".png,.jpg,.jpeg,.webp,.avif,image/png,image/jpeg,image/webp,image/avif"
             aria-label="Velg bilder fra maskinen"
           />
           <ul
@@ -172,6 +193,6 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
-    <script type="module" src="./test-elev.js"></script>
+    <script src="./klasse-inngang.js" data-module="./test-elev.js"></script>
   </body>
 </html>
