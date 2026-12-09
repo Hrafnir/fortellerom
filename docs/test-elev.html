@@ -23,6 +23,16 @@
     </header>
     <main class="cafe class-main practice">
       <div class="section-title"><h1>Prøv som elev</h1></div>
+      <div id="recordingClock" hidden>
+        <span id="recordingTimeLabel">Opptakstid</span>
+        <strong
+          id="recordingTime"
+          role="timer"
+          aria-labelledby="recordingTimeLabel"
+          aria-live="off"
+          >00:00</strong
+        >
+      </div>
       <section id="student" aria-label="Prøveøkt"></section>
       <template id="localBoardPicker">
         <details id="filePicker">
@@ -33,6 +43,37 @@
           </label>
         </details>
         <datalist id="seatNames"></datalist>
+      </template>
+      <template id="ownPicturePicker">
+        <div
+          class="picture-picker"
+          id="ownPicturePanel"
+          role="group"
+          aria-label="Bilder i samtalen"
+        >
+          <div class="actions">
+            <button type="button" id="addOwnPictures">Legg til bilder</button>
+            <span
+              id="ownPictureState"
+              class="picture-count"
+              role="status"
+            ></span>
+          </div>
+          <input
+            id="ownPictures"
+            type="file"
+            multiple
+            hidden
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            aria-label="Velg bilder fra maskinen"
+          />
+          <ul
+            class="picture-files"
+            id="ownPictureFiles"
+            aria-label="Valgte bilder"
+            hidden
+          ></ul>
+        </div>
       </template>
       <section
         class="panel card"

@@ -1,5 +1,6 @@
 import { startCopy, copyLibrary } from "./kafe-elevfil.js";
 import { normalizeGroupCode } from "./kafe-gruppepakke.js";
+import { readConversationCode } from "./kafe-samtalekode.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard } from "./kafe-board.js";
@@ -38,7 +39,7 @@ async function localDB(key, op, value) {
 }
 export function studentMode(message) {
   function localInvite(input) {
-    const code = normalizeGroupCode(input);
+    const code = readConversationCode(input)?.code || normalizeGroupCode(input);
     if (!code) return null;
     const url = new URL("./test-elev.html?lokal", location.href);
     url.hash = "gruppe=" + code;

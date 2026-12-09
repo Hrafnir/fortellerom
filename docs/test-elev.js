@@ -13,8 +13,11 @@ import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
 import { readBoard } from "./kafe-bord.js";
 import { createStartCode, readStartCode } from "./kafe-startkode.js";
 import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
+import { readConversationCode } from "./kafe-samtalekode.js";
+import { enablePupilPictures } from "./kafe-elevbilder.js";
 
 import { openFraming } from "./kafe-utsnitt.js";
+import { recordingClock } from "./kafe-opptakstid.js";
 const $ = (id) => document.getElementById(id);
 pupilView({ practice: true });
 const invitation = new URLSearchParams(location.hash.slice(1)).get("gruppe");
@@ -33,20 +36,27 @@ let images = [],
   copy,
   session,
   stoppedAt;
-function setImages(items) {
-  for (const item of images) URL.revokeObjectURL(item.url);
+function setImages(items, current = items[0]?.id || null) {
+  const kept = new Set(items);
+  for (const item of images) {
+    if (!kept.has(item)) {
+      URL.revokeObjectURL(item.url);
+      delete item.url;
+    }
+  }
   images = items;
   pictures = new Map();
   for (const item of items) {
-    item.url = URL.createObjectURL(item.blob);
+    item.url ||= URL.createObjectURL(item.blob);
   }
   pictureChoices(images, choose);
-  choose(items[0]?.id || null);
+  choose(current);
 }
 let boardFile,
   boardData,
   downloaded,
   fetching,
+  conversation,
   round,
   attendance = 0;
 if (local) {
@@ -60,7 +70,7 @@ if (local) {
     picker = $("filePicker"),
     fileInput = $("boardFile");
   Object.assign(code, {
-    placeholder: "XXX-XXX-XXX-XXX",
+    placeholder: "XXXX-XXXX",
     maxLength: 32,
     required: true,
     spellcheck: false,
@@ -70,15 +80,22 @@ if (local) {
   const choices = $("seatNames");
   let filePrompt = "";
   const instructions =
-    "Skriv gruppekoden fra læreren for å hente oppgaven og bildene. Opptaket lagres på din maskin.";
-  const invited = invitation && normalizeGroupCode(invitation);
-  if (invited) code.value = invited.match(/.{3}/g).join("-");
+    "Skriv koden du fikk av læreren og navnet ditt. Deretter kan du legge til bilder og klargjøre kameraet.";
+  const quickInvite = readConversationCode(invitation);
+  const packageInvite = normalizeGroupCode(invitation);
+  const invited = quickInvite || packageInvite;
+  if (quickInvite) code.value = quickInvite.code;
+  else if (packageInvite) code.value = packageInvite.match(/.{3}/g).join("-");
   $("joinHelp").textContent =
     invitation === null
       ? instructions
       : invited
-        ? "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
-        : "Gruppekoden i lenken er ufullstendig. Skriv inn de 12 tegnene fra læreren.";
+        ? quickInvite
+          ? "Koden er fylt ut for bord " +
+            quickInvite.number +
+            ". Skriv navnet ditt og trykk «Bli med»."
+          : "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
+        : "Sjekk koden i lenken, eller skriv inn koden fra læreren.";
   if (invited) $("name").focus();
   picker.ontoggle = () => {
     fetching?.abort();
@@ -137,6 +154,7 @@ let name,
   movieUrl,
   replayFrame;
 const elapsed = () => (performance.now() - started) / 1000;
+const timeDisplay = recordingClock($("recordingClock"), elapsed);
 const help = (msg) => {
   $("uploadState").textContent = msg;
 };
@@ -173,7 +191,18 @@ $("join").onsubmit = async (e) => {
   btn.disabled = true;
   try {
     if (local) {
-      if ($("filePicker").open) {
+      const fromFile = $("filePicker").open;
+      conversation = fromFile ? null : readConversationCode($("code").value);
+      if (conversation) {
+        round = conversation;
+        plan = {
+          title: "Kafédialog · Bord " + conversation.number,
+          group: conversation.group,
+          resolution: 360,
+          format: "auto",
+          images: [],
+        };
+      } else if (fromFile) {
         const file = $("boardFile").files[0];
         if (!file) throw Error("Velg bordfilen fra læreren.");
         plan = await (boardFile === file && boardData
@@ -183,7 +212,9 @@ $("join").onsubmit = async (e) => {
         const code = normalizeGroupCode($("code").value);
         if (!code) {
           $("code").focus();
-          throw Error("Gruppekoden skal ha 12 tegn. Sjekk koden fra læreren.");
+          throw Error(
+            "Sjekk koden fra læreren. En samtalekode har 8 tegn, og en kode til en publisert oppgave har 12 tegn.",
+          );
         }
         if (downloaded?.code !== code) {
           const controller = new AbortController();
@@ -223,7 +254,7 @@ $("join").onsubmit = async (e) => {
     btn.disabled = false;
     btn.textContent = "Bli med";
   }
-  if (local) {
+  if (local && !conversation) {
     $("join").hidden = true;
     $("rollCall").hidden = false;
     $("roundTitle").focus();
@@ -241,8 +272,24 @@ $("join").onsubmit = async (e) => {
 };
 
 function enterDesk() {
-  openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task);
-  if (local) {
+  $("recordingClock").hidden = false;
+  openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task || "");
+  if (conversation) {
+    $("generatedCode").parentElement.hidden = true;
+    $("prompt").previousElementSibling.textContent = "Bilder og tavle";
+    $("prompt").textContent =
+      "Velg bilder til samtalen, eller bruk den blanke tavlen.";
+    enablePupilPictures(
+      (items) => {
+        const keep =
+          images.length && (!selected || items.some((i) => i.id === selected));
+        setImages(items, keep ? selected : items[0]?.id || null);
+      },
+      (busy) => {
+        $("practiceStart").disabled = busy;
+      },
+    );
+  } else if (local) {
     $("rollCall").hidden = true;
     $("generatedCode").textContent = round.code;
     $("roundSize").textContent =
@@ -250,7 +297,9 @@ function enterDesk() {
   }
   $("pupilState").textContent = "Ved bordet";
   help(
-    "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
+    conversation
+      ? "Klargjør kamera og mikrofon. Når alle ved bordet er klare, starter dere på samme signal."
+      : "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
   );
   $("camera").focus();
 }
@@ -322,7 +371,9 @@ function releaseCamera() {
   $("preview").hidden = true;
 }
 function cameraSetup(message) {
+  timeDisplay.stop(0);
   releaseCamera();
+  if (conversation) $("ownPicturePanel").hidden = false;
   $("pupilState").textContent = "Ved bordet";
   $("practiceStart").hidden = true;
   $("camera").hidden = false;
@@ -364,6 +415,7 @@ function stop() {
   if (recorder?.state !== "recording") return;
   board.stop();
   stoppedAt = elapsed();
+  timeDisplay.stop(stoppedAt);
   $("syncMark").hidden = true;
   $("endMine").hidden = true;
   $("boardTools").hidden = true;
@@ -390,7 +442,6 @@ $("practiceStart").onclick = () => {
       frame.stream,
       recordingOptions(plan.resolution, plan.format, frame),
     );
-    started = performance.now();
     copy = startCopy({
       ...plan,
       ...(local && { group: round.group, expectedCount: round.count }),
@@ -412,6 +463,9 @@ $("practiceStart").onclick = () => {
       stop();
     };
     recorder.start(1000);
+    started = performance.now();
+    timeDisplay.start();
+    if (conversation) $("ownPicturePanel").hidden = true;
     $("markState").textContent = "";
     $("syncMark").hidden = !local;
     $("practiceStart").hidden = true;
@@ -447,9 +501,11 @@ function animateReplay() {
     replayFrame = requestAnimationFrame(animateReplay);
 }
 async function finish() {
+  stoppedAt ??= elapsed();
+  timeDisplay.stop(stoppedAt);
   board.stop();
   releaseCamera();
-  session = await copy.finish(stoppedAt ?? elapsed(), person.interrupted);
+  session = await copy.finish(stoppedAt, person.interrupted);
   if (!session) {
     $("syncMark").hidden = true;
     recorder = null;

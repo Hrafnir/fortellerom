@@ -30,15 +30,25 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Åpne klasserommet](https://hrafnir.github.io/fortellerom/klasse.html) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
+
+### Enkel samtale med elevenes egne bilder
+
+1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og én kode per bord. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
+2. Elevene oppgir kode og navn, velger eventuelle bilder fra egen maskin og klargjør kamera og mikrofon. Hver elev trykker **Start mitt opptak** når bordet er klart. Opptakstiden skifter fra **00:00** til minuttene og sekundene som har gått. Når alle tar opp, teller én høyt til tre og alle trykker **Sett synkmerke** på tre.
+3. Hver elev leverer den nedlastede `.kafe`-filen. Åpne **Samle elevfiler** og velg filene samlet. Samtalekoden avgjør hvilke spor som hører sammen, og synkmerket plasserer dem på tidslinjen. Bildene blir med i elevfilen. Hvis flere elever har valgt den samme originalfilen, gjenkjennes den også med forskjellig filnavn.
+
+Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag samtalekoder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
+
+### Flere måter å forberede en økt på
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Klasserommet på GitHub Pages åpner rett i lokalt oppsett. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som skal ha hvert bords gruppekode. Du kan også dele lokale bordfiler.
+Under **Fordel elever eller forbered oppgaver og bilder** kan læreren velge felles oppgave eller skrive én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som skal ha hvert bords gruppekode. Du kan også dele lokale bordfiler.
 
 Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved lokalt opptak starter eleven med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
-Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
+Den enkle samtalen bruker 360p med automatisk filmformat. For forhåndslagde oppgaver kan læreren velge 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
 Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filvelgeren flere ganger. Hvert nytt valg legges til listen. Du kan fjerne enkeltbilder før du oppretter klasseøkten eller laster ned bordfilene. Fellesoppgaven og hvert bord har hver sin bildeliste. Antallet bilder har ingen fast grense i appen. Store samlinger trenger mer plass på maskinene og mer tid til overføring.
 

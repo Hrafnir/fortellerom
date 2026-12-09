@@ -12,6 +12,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js";
+import { setupConversationCodes } from "./klasse-samtalekoder.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
 import { prepareImage } from "./kafe-room.js";
@@ -239,6 +240,12 @@ $("back").onclick = () => {
   list().catch((e) => message(e.message));
 };
 const localPupilURL = new URL("./test-elev.html?lokal", location.href).href;
+$("conversationSetup").hidden = serverMode || invited;
+$("quickAssigned").hidden = serverMode;
+if (serverMode || location.hash === "#elevfordeling" || location.hash === "#forbered")
+  $("preparedSetup").open = true;
+if (!serverMode && !invited)
+  setupConversationCodes(localPupilURL, () => planner.groups());
 let selectedPublication, lastBoardDownload;
 const showPublication =
   !invited &&
