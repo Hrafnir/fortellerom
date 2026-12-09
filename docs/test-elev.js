@@ -104,7 +104,7 @@ if (local) {
             ". Skriv navnet ditt og trykk «Bli med»."
           : "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
         : "Sjekk koden i lenken, eller skriv inn koden fra læreren.";
-  if (invited) $("name").focus();
+  if (invited) requestAnimationFrame(() => $("name").focus());
   function updateEntryMode() {
     fetching?.abort();
     const usingFile = picker.open && fileInput.files.length > 0;

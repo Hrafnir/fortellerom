@@ -12,8 +12,17 @@ if (location.protocol === "file:") {
     pupil.hash = "gruppe=" + code;
   }
 } else {
-  document.getElementById("fileEntry").remove();
+  const entry = document.getElementById("fileEntry");
+  entry.setAttribute("role", "status");
+  entry.textContent = "Åpner Kafédialog …";
   document.querySelector(".topbar nav").hidden = false;
-  document.querySelector("main").hidden = false;
-  import(document.currentScript.dataset.module);
+  import(document.currentScript.dataset.module).then(
+    () => {
+      entry.remove();
+      document.querySelector("main").hidden = false;
+    },
+    () => {
+      entry.textContent = "Kunne ikke åpne Kafédialog. Sjekk nettforbindelsen og last siden på nytt.";
+    },
+  );
 }
