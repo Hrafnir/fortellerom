@@ -25,11 +25,6 @@ export function setupConversationCodes(pupilURL, assignedTables) {
   for (let i = 1; i <= 10; i++) count.add(new Option(i, i));
   count.value = "10";
   const status = (text) => ($("conversationState").textContent = text);
-  const link = (code) => {
-    const url = new URL(pupilURL);
-    url.hash = "gruppe=" + code;
-    return url.href;
-  };
   async function copy(text, message) {
     try {
       await navigator.clipboard.writeText(text);
@@ -58,7 +53,8 @@ export function setupConversationCodes(pupilURL, assignedTables) {
           heading.append(el("small", "", t.names.join(", ")));
         const code = el("code", "group-share-code", t.code);
         const open = el("a", "", "Åpne bord " + t.number);
-        open.href = link(t.code);
+        open.dataset.pupilLink = t.code;
+        open.href = pupilURL(t.code);
         open.target = "_blank";
         open.rel = "noopener noreferrer";
         row.append(heading, code, open);
@@ -153,7 +149,7 @@ export function setupConversationCodes(pupilURL, assignedTables) {
   $("copyConversationCodes").onclick = () => {
     const lines = active.tables.map((t) => "Bord " + t.number + " · " + t.code);
     copy(
-      [pupilURL, "", ...lines].join("\n"),
+      [pupilURL(), "", ...lines].join("\n"),
       "Elevlenken og samtalekodene er kopiert.",
     );
   };

@@ -99,11 +99,6 @@ export function groupCodePanel(pupilURL, onForget) {
   const database = openLibrary().catch(() => null);
   const status = (text) => ($("groupCodeState").textContent = text);
   $("githubUpload").href = uploadURL();
-  const linkTo = (code) => {
-    const url = new URL(pupilURL);
-    url.hash = "gruppe=" + code;
-    return url.href;
-  };
   const tableName = (g) => g.label || "Bord " + g.number;
   async function copy(text, ok) {
     try {
@@ -139,7 +134,8 @@ export function groupCodePanel(pupilURL, onForget) {
         copyButton = el("button", "subtle", "Kopier elevlenke");
       who.append(el("strong", "", tableName(g)));
       if (g.names.length) who.append(el("small", "", g.names.join(", ")));
-      link.href = linkTo(g.code);
+      link.dataset.pupilLink = g.code;
+      link.href = pupilURL(g.code);
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.setAttribute("aria-label", "Åpne elevlenke for " + tableName(g));
@@ -296,13 +292,13 @@ export function groupCodePanel(pupilURL, onForget) {
     const record = current;
     const lines = [
       record.title,
-      pupilURL,
+      pupilURL(),
       "",
       ...record.groups.map((g) =>
         [
           tableName(g) + (g.names.length ? " · " + g.names.join(", ") : ""),
           g.code,
-          linkTo(g.code),
+          pupilURL(g.code),
           "",
         ].join("\n"),
       ),

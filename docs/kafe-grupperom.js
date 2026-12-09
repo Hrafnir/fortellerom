@@ -25,10 +25,12 @@ export function createGroupRoom({
     closed = false;
   let phase = "waiting",
     status = "Kobler til bordet …",
+    connectionIssue = null,
     revision = 0;
   let ballot = null,
     tick,
     confirmation,
+    rosterTimer,
     lastSecond,
     link,
     wanted = false;
@@ -49,6 +51,7 @@ export function createGroupRoom({
       count,
       phase,
       status,
+      connectionIssue,
       members: members.map((p) => ({ ...p })),
     });
     const next = new Set(members.map((p) => p.id).filter((key) => key !== id));
@@ -63,8 +66,9 @@ export function createGroupRoom({
         onPeer(key, true);
       }
   }
-  function tell(text) {
+  function tell(text, issue = null) {
     status = text;
+    connectionIssue = issue;
     if (!closed) onStatus(text);
   }
   function pack(wire, packet) {
@@ -277,6 +281,7 @@ export function createGroupRoom({
       members = msg.members;
       count = msg.count;
       revision = msg.revision;
+      clearTimeout(rosterTimer);
       if (!connected) tell("Tilkoblet gruppen.");
       connected = true;
       if (phase !== "started") {
@@ -328,11 +333,13 @@ export function createGroupRoom({
         typeof msg.text === "string"
           ? msg.text.slice(0, 200)
           : "Bordet er fullt.",
+        "room",
       );
       display();
     }
   }
   function isolate() {
+    clearTimeout(rosterTimer);
     connected = false;
     members = [self];
     self.ready = false;
@@ -368,6 +375,17 @@ export function createGroupRoom({
     },
     onLink(wire) {
       if (!closed && role === "guest" && wire === "0") {
+        clearTimeout(rosterTimer);
+        rosterTimer = setTimeout(() => {
+          if (closed || connected) return;
+          const text =
+            "Maskinene fikk kontakt, men svaret med gruppelisten kom ikke fram.";
+          if (link?.retry) link.retry(text + " Prøver igjen.", "peer");
+          else {
+            tell(text + " Prøv en ny direktekobling.", "peer");
+            display();
+          }
+        }, 12000);
         pack(wire, { kind: "hello", id, name: self.name });
         pack(wire, { kind: "ping", t: now() });
       }
@@ -393,28 +411,39 @@ export function createGroupRoom({
         display();
       }
     },
-    onOffline(text) {
+    onOffline(text, issue) {
       if (closed) return;
       isolate();
       role = null;
-      tell(text);
+      tell(text, issue);
       display();
     },
-    onStatus(text) {
+    onStatus(text, issue) {
       if (!closed) {
-        tell(text);
+        tell(text, issue);
         display();
       }
     },
   };
   queueMicrotask(() => {
     if (closed) return;
+    if (
+      transport === peerTransport &&
+      (!globalThis.Peer || !globalThis.RTCPeerConnection)
+    ) {
+      handlers.onOffline(
+        "Nettleseren kan ikke åpne WebRTC for dette bordet.",
+        "unsupported",
+      );
+      return;
+    }
     try {
       link = transport(handlers);
       display();
     } catch {
       handlers.onOffline(
-        "Kunne ikke koble til bordet. Prøv manuell tilkobling.",
+        "Tilkoblingen kunne ikke åpnes i nettleseren.",
+        "unsupported",
       );
     }
   });
@@ -443,51 +472,108 @@ export function createGroupRoom({
       closed = true;
       stopClock();
       clearInterval(pingTimer);
+      clearTimeout(rosterTimer);
       link?.close();
     },
   };
 }
 
-function peerTransport({ group, onOpen, onLink, onDrop, onPacket, onOffline }) {
-  if (!globalThis.Peer || !globalThis.RTCPeerConnection)
-    throw Error("Nettleseren støtter ikke automatisk tilkobling.");
+function peerTransport({
+  group,
+  onOpen,
+  onLink,
+  onDrop,
+  onPacket,
+  onOffline,
+  onStatus,
+}) {
+  const signalError =
+    "Fikk ikke kontakt med romtjenesten (PeerJS). Prøver igjen.";
+  const peerError =
+    "Romtjenesten svarte, men forbindelsen mellom elevmaskinene ble ikke klar. Prøver igjen.";
   let target,
     node,
+    tryHost = true,
     closed = false,
     timer,
     watchdog,
     failures = 0;
   const channels = new Map();
+  const opening = new Map();
   function tearDown() {
     clearTimeout(timer);
+    timer = undefined;
     clearTimeout(watchdog);
     const old = node;
     node = null;
+    for (const timeout of opening.values()) clearTimeout(timeout);
+    opening.clear();
     channels.clear();
     old?.destroy();
   }
-  function retry(text = "Kontakter romtjenesten på nytt …") {
+  function nextDelay() {
+    return (
+      Math.min(16000, 1800 * 2 ** Math.min(failures++, 4)) +
+      Math.random() * 1200
+    );
+  }
+  function retry(text = signalError, issue = "signaling") {
     if (closed || !target) return;
     tearDown();
-    onOffline(text);
-    const backoff = Math.min(16000, 1800 * 2 ** Math.min(failures++, 4));
-    timer = setTimeout(() => open(true), backoff + Math.random() * 1200);
+    onOffline(text, issue);
+    timer = setTimeout(() => open(tryHost), nextDelay());
   }
   function open(host) {
     if (closed) return;
     tearDown();
-    const peer = new globalThis.Peer(host ? target : undefined, { debug: 0 });
+    tryHost = host;
+    // An explicit guest ID also avoids a separate HTTP request to allocate one.
+    let peer;
+    try {
+      peer = new globalThis.Peer(
+        host ? target : "fortellerom-elev-" + crypto.randomUUID(),
+        { debug: 0 },
+      );
+    } catch {
+      retry();
+      return;
+    }
     node = peer;
+    let wasOpen = false;
     const current = () => !closed && peer === node;
-    watchdog = setTimeout(() => {
-      if (current())
-        retry(
-          "Romtjenesten svarer ikke. Prøv manuell tilkobling om skolen blokkerer forbindelsen.",
-        );
-    }, 12000);
+    function signalLost() {
+      if (!current()) return;
+      clearTimeout(watchdog);
+      if (![...channels.values()].some((conn) => conn.open)) {
+        retry();
+        return;
+      }
+      // PeerJS keeps existing WebRTC channels alive while its signaling socket
+      // is down. Keep the roster, board and any countdown on these channels.
+      onStatus(
+        "Gruppen er fortsatt tilkoblet. Gjenoppretter kontakten med romtjenesten.",
+        "signaling",
+      );
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (!current() || !peer.disconnected) return;
+        try {
+          peer.reconnect();
+        } catch {
+          if (!peer.disconnected) peer.disconnect();
+          signalLost();
+          return;
+        }
+        watchdog = setTimeout(() => {
+          if (current() && !peer.open && !peer.disconnected) peer.disconnect();
+        }, 12000);
+      }, nextDelay());
+    }
+    watchdog = setTimeout(signalLost, 12000);
     function attach(conn) {
       if (!conn) {
-        if (!host) retry();
+        if (!host) retry(peerError, "peer");
         return;
       }
       const wire = host ? conn.peer : "0";
@@ -496,16 +582,37 @@ function peerTransport({ group, onOpen, onLink, onDrop, onPacket, onOffline }) {
         return;
       }
       channels.set(wire, conn);
+      let opened = false;
       function lost() {
         if (!current() || channels.get(wire) !== conn) return;
+        clearTimeout(opening.get(conn));
+        opening.delete(conn);
         channels.delete(wire);
         onDrop(wire);
-        if (!host) retry();
+        if (!host) retry(peerError, "peer");
+        else if (!opened)
+          onStatus(
+            "En elev fant bordet, men fikk ikke åpnet forbindelsen til denne maskinen.",
+            "peer",
+          );
       }
+      // ICE negotiation gets its own time budget once signaling is ready.
+      // Expire unopened host channels too, so failed attempts do not occupy seats.
+      opening.set(
+        conn,
+        setTimeout(() => {
+          if (!current() || conn.open || channels.get(wire) !== conn) return;
+          lost();
+          conn.close();
+        }, 25000),
+      );
       conn.on("close", lost);
       conn.on("error", lost);
       conn.on("open", () => {
         if (!current() || channels.get(wire) !== conn) return;
+        opened = true;
+        clearTimeout(opening.get(conn));
+        opening.delete(conn);
         if (!host) {
           clearTimeout(watchdog);
           failures = 0;
@@ -522,26 +629,49 @@ function peerTransport({ group, onOpen, onLink, onDrop, onPacket, onOffline }) {
     });
     peer.on("open", () => {
       if (!current()) return;
-      if (host) {
-        clearTimeout(watchdog);
+      clearTimeout(timer);
+      timer = undefined;
+      clearTimeout(watchdog);
+      if (wasOpen) {
         failures = 0;
+        onStatus("Kontakten med romtjenesten er gjenopprettet.");
+        return;
       }
+      wasOpen = true;
+      if (host) failures = 0;
       onOpen(host);
-      if (!host) attach(peer.connect(target, { reliable: true }));
+      if (!host) {
+        try {
+          attach(peer.connect(target, { reliable: true }));
+        } catch {
+          retry(peerError, "peer");
+        }
+      }
     });
     peer.on("error", (err) => {
       if (!current()) return;
-      if (host && err.type === "unavailable-id") open(false);
-      else if (!host || !["peer-unavailable", "webrtc"].includes(err.type))
-        retry(
-          "Kunne ikke koble til bordet. Prøver igjen. Du kan også velge manuell tilkobling.",
-        );
+      if (host && !wasOpen && err.type === "unavailable-id") open(false);
+      else if (err.type === "browser-incompatible") {
+        tearDown();
+        onOffline("Nettleseren støtter ikke romtilkoblingen.", "unsupported");
+      } else if (["peer-unavailable", "webrtc"].includes(err.type)) {
+        if (!host) {
+          // An existing guest can reconnect straight to its previous table.
+          // Re-elect a coordinator only if the server reports that it has left.
+          if (err.type === "peer-unavailable") tryHost = true;
+          retry(peerError, "peer");
+        }
+      } else signalLost();
     });
     peer.on("disconnected", () => {
-      if (current()) retry("Romtilkoblingen ble brutt. Kobler til på nytt …");
+      signalLost();
     });
     peer.on("close", () => {
-      if (current()) retry();
+      if (current())
+        retry(
+          wasOpen ? peerError : signalError,
+          wasOpen ? "peer" : "signaling",
+        );
     });
   }
   crypto.subtle
@@ -557,7 +687,8 @@ function peerTransport({ group, onOpen, onLink, onDrop, onPacket, onOffline }) {
     .catch(() => {
       if (!closed)
         onOffline(
-          "Kunne ikke åpne automatisk tilkobling. Prøv manuell tilkobling.",
+          "Nettleseren kunne ikke klargjøre gruppekoden.",
+          "unsupported",
         );
     });
   return {

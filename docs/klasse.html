@@ -50,7 +50,7 @@
       <section id="teacher">
         <div class="section-title">
           <div class="actions">
-            <a class="mode-link" href="./test-elev.html?lokal">Åpne elevsiden</a
+            <a class="mode-link" href="./test-elev.html?lokal" data-pupil-link>Åpne elevsiden</a
             ><a class="mode-link" href="./test-elev.html">Prøv som elev</a>
             <a class="action" id="login" hidden>Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
@@ -64,6 +64,13 @@
           </p>
           <form id="conversationForm" class="actions">
             <label>Antall bord<select id="conversationCount"></select></label>
+            <label>Tilkobling i elevlenkene
+              <select id="conversationMethod">
+                <option value="auto">Automatisk med gruppekoden</option>
+                <option value="direct">Direkte på samme nett</option>
+                <option value="local">Ta opp hver for oss</option>
+              </select>
+            </label>
             <button id="makeConversationCodes" class="primary">
               Lag samtalekoder
             </button>
@@ -71,7 +78,7 @@
           <div id="conversationResult" hidden>
             <h3 id="conversationTitle" tabindex="-1">Samtalekoder</h3>
             <p>
-              Del <a href="./test-elev.html?lokal">elevsiden</a> og koden til
+              Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a> og koden til
               hvert bord. Bruk nye koder for hver samtale.
             </p>
             <div id="conversationCodes"></div>
@@ -253,7 +260,7 @@
               </li>
               <li>
                 Når GitHub Pages er ferdig med publiseringen, sjekk filene her.
-                Del <a href="./test-elev.html?lokal">elevsiden</a> og
+                Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a> og
                 gruppekoden, eller kopier bordets elevlenke.
               </li>
             </ol>

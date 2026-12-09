@@ -95,7 +95,7 @@ export function createManualTransport({
     if (closed) return;
     if (link.open) onDrop(link.id);
     if (reason) {
-      onStatus(reason);
+      onStatus(reason, "peer");
       panel?.lost(
         reason,
         host,
@@ -264,6 +264,7 @@ export function createManualTransport({
       if (!closed)
         onOffline(
           "Nettleseren støtter ikke direktekobling. Åpne siden i en oppdatert nettleser.",
+          "unsupported",
         );
     });
   return transport;

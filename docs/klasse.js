@@ -176,7 +176,7 @@ function mode(student) {
 $("teacherTab").onclick = () => mode(false);
 $("studentTab").onclick = () => {
   if (serverMode) mode(true);
-  else location.href = "./test-elev.html?lokal";
+  else location.href = localPupilURL();
 };
 mode(invited);
 if (invited) {
@@ -239,13 +239,36 @@ $("back").onclick = () => {
   resetDashboard();
   list().catch((e) => message(e.message));
 };
-const localPupilURL = new URL("./test-elev.html?lokal", location.href).href;
+function localPupilURL(code) {
+  const url = new URL("./test-elev.html?lokal", location.href);
+  const method = $("conversationMethod").value;
+  if (method === "direct") url.searchParams.set("modus", "direkte");
+  if (method === "local") url.searchParams.set("modus", "separat");
+  if (code) url.hash = "gruppe=" + code;
+  return url.href;
+}
 $("conversationSetup").hidden = serverMode || invited;
 $("quickAssigned").hidden = serverMode;
 if (serverMode || location.hash === "#elevfordeling" || location.hash === "#forbered")
   $("preparedSetup").open = true;
-if (!serverMode && !invited)
+if (!serverMode && !invited) {
+  const method = $("conversationMethod");
+  const pref = "fortellerom-elevtilkobling";
+  function updatePupilLinks() {
+    for (const link of document.querySelectorAll("a[data-pupil-link]"))
+      link.href = localPupilURL(link.dataset.pupilLink);
+  }
+  try {
+    const saved = localStorage.getItem(pref);
+    if (saved === "direct" || saved === "local") method.value = saved;
+  } catch {}
+  updatePupilLinks();
+  method.onchange = () => {
+    updatePupilLinks();
+    try { localStorage.setItem(pref, method.value); } catch {}
+  };
   setupConversationCodes(localPupilURL, () => planner.groups());
+}
 let selectedPublication, lastBoardDownload;
 const showPublication =
   !invited &&
@@ -286,12 +309,12 @@ $("shareExistingBoards").onclick = () =>
   });
 $("copyLocalLink").onclick = async () => {
   try {
-    await navigator.clipboard.writeText(localPupilURL);
+    await navigator.clipboard.writeText(localPupilURL());
     message(
       "Elevlenken er kopiert. Del den sammen med gruppekoden eller bordfilen.",
     );
   } catch {
-    message(localPupilURL);
+    message(localPupilURL());
   }
 };
 async function deliverLocal(draft, withCodes) {

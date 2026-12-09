@@ -244,6 +244,16 @@ progress {
 .group-lobby li.ready {
   background: #d7efdc;
 }
+#networkHelp[open] {
+  border-top: 1px solid var(--line);
+  padding-top: .6rem;
+}
+#networkHelp p, #networkHelp .actions {
+  margin-top: .5rem;
+}
+#connectionReport {
+  white-space: pre-line;
+}
 .group-lobby .group-countdown {
   position: fixed;
   inset: 0.75rem 0 auto;

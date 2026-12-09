@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
 import { createGroupRoom } from "../docs/kafe-grupperom.js";
 
@@ -215,4 +216,125 @@ test("a started table refuses new pupils and never starts a second recorder on a
   await g.tick(6000);
   assert.equal(a.starts.length, 1);
   assert.equal(newcomer.starts.length, 0);
+});
+
+function automaticRoom(t) {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const previousPeer = globalThis.Peer,
+    previousRtc = globalThis.RTCPeerConnection;
+  const nodes = [];
+  let first;
+  const firstNode = new Promise((resolve) => {
+    first = resolve;
+  });
+  globalThis.RTCPeerConnection = class {};
+  globalThis.Peer = class extends EventEmitter {
+    constructor(id) {
+      super();
+      this.id = id;
+      nodes.push(this);
+      first(this);
+    }
+    connect(to) {
+      this.channel = Object.assign(new EventEmitter(), {
+        peer: to,
+        open: false,
+        send() {},
+        close() {
+          this.open = false;
+        },
+      });
+      return this.channel;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
+    reconnect() {
+      this.disconnected = false;
+      this.reconnecting = true;
+    }
+  };
+  let state;
+  const room = createGroupRoom({
+    id: "A",
+    name: "A",
+    group: "samtale/test",
+    onState(s) {
+      state = s;
+    },
+  });
+  t.after(() => {
+    room.close();
+    if (previousPeer === undefined) delete globalThis.Peer;
+    else globalThis.Peer = previousPeer;
+    if (previousRtc === undefined) delete globalThis.RTCPeerConnection;
+    else globalThis.RTCPeerConnection = previousRtc;
+  });
+  return { nodes, firstNode, state: () => state };
+}
+
+test("a temporary signaling outage keeps the live WebRTC group and its votes intact", async (t) => {
+  const net = automaticRoom(t);
+  const node = await net.firstNode;
+  node.emit("open");
+  const channel = node.connect("other-laptop");
+  channel.open = true;
+  node.emit("connection", channel);
+  channel.emit("open");
+  channel.emit("data", { kind: "hello", id: "B", name: "B" });
+  channel.emit("data", { kind: "ready", revision: 1, value: true });
+  assert.equal(net.state().members[1].ready, true);
+  node.emit("error", { type: "network" });
+  node.disconnected = true;
+  node.emit("disconnected");
+  assert.equal(net.state().connectionIssue, "signaling");
+  assert.equal(net.state().connected, true);
+  assert.equal(net.state().members.length, 2);
+  assert.ok(!node.destroyed);
+  t.mock.timers.tick(3100);
+  assert.equal(node.reconnecting, true);
+  node.emit("open");
+  assert.equal(net.state().connectionIssue, null);
+  assert.equal(net.state().members[1].ready, true);
+  assert.equal(net.nodes.length, 1);
+});
+
+test("handles slow signaling separately from a stalled peer connection and an unanswered roster", async (t) => {
+  const net = automaticRoom(t);
+  const hostAttempt = await net.firstNode;
+  hostAttempt.emit("error", { type: "unavailable-id" });
+  const guest = net.nodes[1];
+  assert.match(guest.id, /^fortellerom-elev-/);
+  t.mock.timers.tick(11000);
+  guest.emit("open");
+  t.mock.timers.tick(20000);
+  assert.ok(!guest.destroyed);
+  assert.equal(net.state().connectionIssue, null);
+  guest.channel.open = true;
+  guest.channel.emit("open");
+  t.mock.timers.tick(12001);
+  assert.equal(net.state().connectionIssue, "peer");
+  assert.match(net.state().status, /gruppelisten/);
+  assert.ok(guest.destroyed);
+});
+
+test("an unreachable signaling service is distinct from an unreachable peer", async (t) => {
+  const net = automaticRoom(t);
+  const first = await net.firstNode;
+  first.emit("error", { type: "socket-error" });
+  assert.equal(net.state().connectionIssue, "signaling");
+  assert.equal(net.state().connected, false);
+  t.mock.timers.tick(3100);
+  net.nodes[1].emit("error", { type: "unavailable-id" });
+  const guest = net.nodes[2];
+  guest.emit("open");
+  t.mock.timers.tick(25001);
+  assert.equal(net.state().connectionIssue, "peer");
+  assert.match(net.state().status, /mellom elevmaskinene/);
+  t.mock.timers.tick(17000);
+  const returningGuest = net.nodes[3];
+  assert.match(returningGuest.id, /^fortellerom-elev-/);
+  returningGuest.emit("error", { type: "peer-unavailable" });
+  t.mock.timers.tick(18000);
+  assert.equal(net.nodes[4].id, first.id);
 });

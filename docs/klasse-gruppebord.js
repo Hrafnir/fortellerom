@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 
 export function openGroupDesk({
   group,
+  code,
   name,
   count,
   method,
@@ -17,13 +18,20 @@ export function openGroupDesk({
   onSelect,
   onPeers,
   onStart,
+  onSeparate,
   canStart,
   prepare,
 }) {
   $("workspace").before($("groupDeskTemplate").content.cloneNode(true));
+  if (code) {
+    $("lobbyCode").textContent = "Gruppekode " + code;
+    $("lobbyCode").hidden = false;
+  }
   const id = crypto.randomUUID();
   let room,
     state,
+    waitTimer,
+    offeredHelp = false,
     generation = 0,
     startEvent;
   const board = createGroupBoard({
@@ -54,10 +62,40 @@ export function openGroupDesk({
     $("practiceStart").disabled =
       !state?.connected || state.phase === "started" || !canStart();
   }
+  function offerHelp() {
+    clearTimeout(waitTimer);
+    waitTimer = undefined;
+    offeredHelp = true;
+    $("networkHelp").open = true;
+  }
+  function updateHelp(next) {
+    if (
+      next.phase !== "waiting" ||
+      (next.connected && next.members.length === next.count)
+    ) {
+      clearTimeout(waitTimer);
+      waitTimer = undefined;
+      if (offeredHelp && !$("networkHelp").contains(document.activeElement))
+        $("networkHelp").open = false;
+      offeredHelp = false;
+    } else if (!offeredHelp) {
+      if (next.connectionIssue) offerHelp();
+      else if (method === "auto" && waitTimer === undefined)
+        waitTimer = setTimeout(offerHelp, 15000);
+    }
+  }
   function render(next) {
     state = next;
     const { members, count, phase, connected } = next;
     $("groupConnection").textContent = next.status;
+    $("groupPresence").textContent =
+      members.length > 1
+        ? members.length + " av " + count + " elever har kontakt med hverandre."
+        : count === 1
+          ? "Du er alene ved dette bordet. Antall elever er satt til 1."
+          : "Bare du vises ved bordet (1 av " +
+            count +
+            "). Venter på kontakt med medelevene.";
     $("groupMembers").replaceChildren(
       ...members.map((pupil) =>
         el(
@@ -83,10 +121,14 @@ export function openGroupDesk({
             " har trykket start."
           : "";
     $("networkHelp").hidden = phase === "started";
+    updateHelp(next);
     updateStart();
   }
   function connect() {
     const current = ++generation;
+    clearTimeout(waitTimer);
+    waitTimer = undefined;
+    offeredHelp = false;
     for (const member of state?.members || [])
       if (member.id !== id) board.peerLeft(member.id);
     room?.close();
@@ -95,9 +137,13 @@ export function openGroupDesk({
     $("directConnection").replaceChildren();
     $("groupCountdown").hidden = true;
     $("networkHelp").open = false;
+    $("connectionReport").hidden = true;
     $("switchHelp").textContent = direct
       ? "Hvis gruppen vil bruke PeerJS til å finne hverandre, velger alle automatisk tilkobling."
-      : "Hvis romtjenesten er blokkert, kan alle ved bordet velge direkte tilkobling og utveksle en invitasjon på skolenettet.";
+      : (code
+          ? "Sjekk at alle ser samme gruppekode."
+          : "Sjekk at alle har åpnet samme bordfil.") +
+        " Med direkte tilkobling inviterer én elev de andre på lokalnettet.";
     $("switchConnection").textContent = direct
       ? "Koble automatisk"
       : "Koble direkte på samme nett";
@@ -153,6 +199,29 @@ export function openGroupDesk({
     method = method === "direct" ? "auto" : "direct";
     connect();
   };
+  $("separateRecording").onclick = () => {
+    if (!startEvent && state?.phase !== "started")
+      onSeparate(state?.count || count);
+  };
+  $("copyConnection").onclick = async () => {
+    if (!state) return;
+    const report = [
+      "Kafédialog · " + new Date().toISOString(),
+      method === "auto"
+        ? "Automatisk via PeerJS (0.peerjs.com)"
+        : "Direkte på samme nett",
+      $("groupPresence").textContent,
+      state.status,
+    ].join("\n");
+    const output = $("connectionReport");
+    try {
+      await navigator.clipboard.writeText(report);
+      output.textContent = "Statusen er kopiert.";
+    } catch {
+      output.textContent = report;
+    }
+    output.hidden = false;
+  };
   connect();
   return {
     updateStart,
@@ -179,6 +248,7 @@ export function openGroupDesk({
     },
     close() {
       generation++;
+      clearTimeout(waitTimer);
       room.close();
       board.close();
     },

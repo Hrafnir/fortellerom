@@ -42,6 +42,8 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 Automatisk tilkobling bruker PeerJS til å finne bordet. Navn, bilder og tegninger sendes over en kryptert WebRTC-forbindelse mellom deltakerne. Kamera og lyd tas opp lokalt. Hvis skolen blokkerer romtjenesten, kan alle velge **Direkte på samme nett**. Én elev velger **Jeg inviterer**, gir en invitasjonsfil til hver medelev og åpner svarfilene de får tilbake. Maskinene må kunne kontakte hverandre på lokalnettet. **Ta opp hver for oss** gir separat opptak hvis skolen også sperrer lokale forbindelser.
 
+Hvis elevene ser sitt eget bord, sjekk navnene under **Gruppen din**. Når tre maskiner har funnet hverandre, står det **3 av 3 elever har kontakt med hverandre**. Ved feil eller lang ventetid viser elevsiden andre måter å fortsette på. **Kopier status til læreren** gir en kort melding uten elevnavn eller gruppekode. Elevene kan bytte til separat opptak fra bordet og beholde kamera og valgte bilder. På lærersiden kan du velge **Tilkobling i elevlenkene** og dele lenken på nytt med de samme kodene.
+
 Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag samtalekoder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
 
 ### Flere måter å forberede en økt på

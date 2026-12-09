@@ -77,13 +77,17 @@
       <template id="groupDeskTemplate">
         <section class="panel card group-lobby" id="groupLobby" aria-labelledby="lobbyTitle">
           <div class="section-title">
-            <h2 id="lobbyTitle">Gruppen din</h2>
+            <div>
+              <h2 id="lobbyTitle">Gruppen din</h2>
+              <small id="lobbyCode" hidden></small>
+            </div>
             <label>Antall elever ved bordet
               <select id="groupSize">
                 <option value="1">1 elev</option><option value="2">2 elever</option><option value="3">3 elever</option>
               </select>
             </label>
           </div>
+          <strong id="groupPresence" role="status"></strong>
           <p id="groupConnection" role="status"></p>
           <ul id="groupMembers" aria-label="Elever ved bordet"></ul>
           <strong id="groupReadiness" role="status"></strong>
@@ -92,7 +96,13 @@
           <details id="networkHelp">
             <summary>Problemer med å koble til?</summary>
             <p id="switchHelp"></p>
-            <button type="button" id="switchConnection"></button>
+            <p>Velg samme løsning på alle maskinene ved bordet. Ved separat opptak bruker hver elev sin egen tavle og setter synkmerke på avtalt signal.</p>
+            <div class="actions">
+              <button type="button" id="switchConnection"></button>
+              <button type="button" id="separateRecording">Ta opp hver for oss</button>
+              <button type="button" id="copyConnection" class="subtle">Kopier status til læreren</button>
+            </div>
+            <p id="connectionReport" role="status" hidden></p>
           </details>
         </section>
       </template>
