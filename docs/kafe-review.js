@@ -1,6 +1,6 @@
 import { clock } from "./project.js";
 import { el } from "./view.js";
-import { encodeSession, saveMeta, storeImported } from "./kafe-store.js";
+import { encodeCheckedSession, saveMeta, storeImported } from "./kafe-store.js";
 import { initialShot, shotAt } from "./kafe-cut.js";
 import { makeStage } from "./kafe-stage.js";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
@@ -493,15 +493,19 @@ export function openReview(s, { persist, status, onExit }) {
         return b;
       }),
     );
-  $("saveArchive").onclick = () => {
+  $("saveArchive").onclick = async () => {
+    const button = $("saveArchive");
+    button.disabled = true;
     try {
       downloadBlob(
-        encodeSession(s),
+        await encodeCheckedSession(s),
         s.title.replace(/[\\/:*?"<>|]/g, "-") + ".kafe",
       );
       status("Øktfilen er klar med kameraer, tavler, filmklipp og notater.");
     } catch (e) {
       status(e.message);
+    } finally {
+      button.disabled = false;
     }
   };
   $("exitReview").onclick = async () => {

@@ -32,12 +32,15 @@
       <p id="message" role="status" aria-live="polite"></p>
       <section id="teacher">
         <div class="section-title">
-          <p>Ti kafébord med plass til tre elever ved hvert bord.</p>
+          <p>
+            Lag én bordfil per gruppe. Hver elev tar opp på sin egen maskin og
+            leverer en elevfil til deg.
+          </p>
           <div class="actions">
             <a class="mode-link" href="./test-elev.html?lokal"
               >Ta opp med bordfil</a
             ><a class="mode-link" href="./test-elev.html">Prøv som elev</a>
-            <a class="action" id="login">Logg inn som lærer</a
+            <a class="action" id="login" hidden>Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
           </div>
         </div>
@@ -140,16 +143,24 @@
           </section>
           <div id="groupPlans" class="group-grid"></div>
           <div class="actions">
-            <button id="create" class="primary">Opprett klasseøkt</button
-            ><button id="makeBoards">
+            <button id="makeBoards" class="primary">
               Last ned bordfiler for lokale opptak
             </button>
+            <button id="create" hidden>Opprett klasseøkt</button>
           </div>
           <p>
-            Ved lokal innsamling deler du én bordfil med hver gruppe. Elevene
-            leverer elevfilene til deg etter samtalen.
+            Pakk ut ZIP-filen. Del samme .kafebord-fil med alle ved bordet
+            sammen med
+            <a href="./test-elev.html?lokal">elevlenken for lokalt opptak</a>.
           </p>
+          <div class="actions">
+            <button id="copyLocalLink" type="button">
+              Kopier elevlenke for lokalt opptak
+            </button>
+            <a href="./kafe.html#samle">Samle innleverte elevfiler</a>
+          </div>
         </form>
+        <a id="serverLink" href="?server">Åpne tidligere serverøkter</a>
         <section id="dashboard" hidden>
           <div class="section-title">
             <div>

@@ -1,4 +1,11 @@
-import { collectTracks } from "./kafe-samle.js";
+import {
+  collectFiles,
+  collectTracks,
+  collectionKey,
+  roundLabel,
+  sourceMetadata,
+  addPreviousTracks,
+} from "./kafe-samle.js";
 import { copyLibrary } from "./kafe-elevfil.js";
 import { el } from "./view.js";
 import { clock } from "./project.js";
@@ -34,7 +41,13 @@ async function library() {
           text = el("div"),
           buttons = el("div", "actions");
         text.append(
-          el("strong", "", s.title),
+          el(
+            "strong",
+            "",
+            [s.title, roundLabel(s), s.manualSync && "Justert synk"]
+              .filter(Boolean)
+              .join(" · "),
+          ),
           el(
             "p",
             "",
@@ -42,6 +55,9 @@ async function library() {
               " · " +
               s.people.length +
               " elevspor" +
+              (s.collectionKey
+                ? " (" + s.people.map((p) => p.name).join(", ") + ")"
+                : "") +
               (s.active ? " · avbrutt økt" : " · " + clock(s.duration)),
           ),
         );
@@ -140,14 +156,221 @@ window.addEventListener("beforeunload", (e) => {
 });
 $("openArchive").onclick = () => $("archive").click();
 $("collect").onclick = () => $("individualFiles").click();
+let releasePreviews = () => {};
+// Used only when the browser refuses durable local storage.
+const temporaryTables = new Map();
+
+function manualSync(table, wrap, open) {
+  if (table.sessions.length < 2) return;
+  const details = el("details"),
+    fields = [],
+    urls = [];
+  details.append(
+    el("summary", "", "Juster synkmerker"),
+    el(
+      "p",
+      "",
+      "Finn samme lyd eller bevegelse i hvert opptak. Stans videoen der og velg «Sett merke her».",
+    ),
+  );
+  for (const s of table.sessions) {
+    const p = s.people[0],
+      row = el("div", "library-row"),
+      video = el("video"),
+      label = el("label", "", p.name + " · sekunder inn i opptaket"),
+      input = el("input"),
+      set = el("button", "subtle", "Sett merke her");
+    video.controls = true;
+    video.preload = "none";
+    video.width = 180;
+    video.setAttribute("aria-label", "Opptak fra " + p.name);
+    input.type = "number";
+    input.step = "any";
+    input.min = "0";
+    input.max = String(Math.max(0, p.end - p.offset));
+    input.required = true;
+    if (Number.isFinite(p.syncAt))
+      input.value = (p.syncAt - p.offset).toFixed(3);
+    set.onclick = () => {
+      video.pause();
+      input.value = Math.min(video.currentTime, Number(input.max)).toFixed(3);
+      input.focus();
+    };
+    label.append(input);
+    row.append(video, label, set);
+    details.append(row);
+    fields.push({ s, p, input, video });
+  }
+  details.ontoggle = () => {
+    if (!details.open) {
+      for (const { video } of fields) video.pause();
+      return;
+    }
+    if (urls.length) return;
+    for (const { p, video } of fields) {
+      video.src = URL.createObjectURL(p.blob);
+      urls.push(video.src);
+    }
+  };
+  const prior = releasePreviews;
+  releasePreviews = () => {
+    prior();
+    for (const u of urls) URL.revokeObjectURL(u);
+  };
+  const apply = el("button", "", "Åpne med disse synkmerkene");
+  apply.onclick = async () => {
+    for (const { input } of fields) if (!input.reportValidity()) return;
+    const sessions = fields.map(({ s, p, input, video }) => {
+      video.pause();
+      return {
+        ...s,
+        people: [{ ...p, syncAt: p.offset + input.valueAsNumber }],
+      };
+    });
+    details.open = false;
+    await open({ sessions, ...collectTracks(sessions), manual: true });
+  };
+  details.append(apply);
+  wrap.append(details);
+}
+
+async function collectBatch(files) {
+  const { tables, warnings } = await collectFiles(files, decodeSession);
+  const report = $("collectionReport");
+  releasePreviews();
+  releasePreviews = () => {};
+  report.replaceChildren(el("h3", "", "Samlede elevfiler"));
+  report.hidden = false;
+  for (const text of warnings) report.append(el("p", "", text));
+  const existing = new Map();
+  let saved = [];
+  try {
+    saved = await listSessions();
+    for (const s of saved)
+      if (s.collectionKey) existing.set(s.collectionKey, s.id);
+  } catch {}
+  saved.push(...temporaryTables.values());
+  async function save(table) {
+    const s = table.project,
+      key = collectionKey(table.sessions);
+    if (existing.has(key)) return existing.get(key);
+    s.collectionKey = key;
+    s.sourceTracks = sourceMetadata(table.sessions);
+    s.manualSync = !!table.manual;
+    try {
+      await storeImported(s);
+      existing.set(key, s.id);
+      temporaryTables.delete(key);
+      return s.id;
+    } catch {
+      temporaryTables.set(key, s);
+      return null;
+    }
+  }
+  async function open(table) {
+    try {
+      const id = await save(table);
+      review(id ? await restore(id) : table.project, !!id);
+      status(
+        [
+          table.project.people.length +
+            " elevspor. " +
+            (table.marked
+              ? "Synkronisert etter felles synkmerke."
+              : table.project.people.length > 1
+                ? "Kontroller plasseringen på tidslinjen."
+                : ""),
+          ...table.warnings,
+          table.manual &&
+            "Den opprinnelige versjonen med eventuelle notater og filmklipp ligger fortsatt i øktlisten.",
+          ...warnings,
+          !id &&
+            "Lagring i nettleseren mislyktes. Last ned øktfilen før du lukker fanen.",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+    } catch (e) {
+      status(e.message);
+    }
+  }
+  const handled = [];
+  for (const incoming of tables) {
+    let table;
+    try {
+      table = await addPreviousTracks(incoming, saved, (id) => {
+        for (const item of temporaryTables.values())
+          if (item.id === id) return item;
+        return restore(id);
+      });
+    } catch {
+      report.append(
+        el(
+          "p",
+          "",
+          incoming.project.title +
+            " – Kunne ikke lese tidligere spor fra dette bordet. Velg alle elevfilene fra runden på nytt.",
+        ),
+      );
+      continue;
+    }
+    if (
+      !existing.has(collectionKey(table.sessions)) &&
+      saved.some((s) => s.group === table.project.group && s.collectionKey)
+    ) {
+      table.warnings.push(
+        "En ny versjon samler elevsporene. Tidligere notater og filmklipp ligger i den forrige versjonen i øktlisten.",
+      );
+    }
+    handled.push(table);
+    const wrap = el("section", "collection-table"),
+      p = table.project;
+    wrap.append(
+      el("h4", "", [p.title, roundLabel(p)].filter(Boolean).join(" · ")),
+      el("p", "", p.people.map((v) => v.name).join(", ")),
+    );
+    for (const msg of table.warnings) wrap.append(el("p", "", msg));
+    const btn = el("button", "", "Åpne bordet");
+    btn.onclick = () => open(table);
+    wrap.append(btn);
+    manualSync(table, wrap, open);
+    report.append(wrap);
+    if (!(await save(table)))
+      wrap.append(
+        el(
+          "p",
+          "",
+          "Åpne bordet og last ned øktfilen før du lukker fanen. Nettleseren kunne ikke lagre prosjektet.",
+        ),
+      );
+  }
+  const add = el("button", "subtle", "Legg til flere elevfiler");
+  add.onclick = () => $("collect").click();
+  report.append(add);
+  if (handled.length === 1 && tables.length === 1) await open(handled[0]);
+  else {
+    await library();
+    status(
+      handled.length
+        ? handled.length + " bordprosjekter er klare."
+        : "Ingen lesbare elevfiler. Se filoversikten.",
+    );
+    report.scrollIntoView({ block: "nearest" });
+  }
+}
+
 async function importFiles(e, multi) {
   const files = [...e.target.files];
   e.target.value = "";
   if (!files.length) return;
   try {
-    const decoded = await Promise.all(files.map(decodeSession));
-    const collected = multi ? collectTracks(decoded) : null;
-    const s = collected?.project || decoded[0];
+    if (multi) {
+      $("collect").disabled = true;
+      status("Kontrollerer elevfilene …");
+      await collectBatch(files);
+      return;
+    }
+    const s = await decodeSession(files[0]);
     let persisted = true;
     try {
       await storeImported(s);
@@ -155,15 +378,10 @@ async function importFiles(e, multi) {
       persisted = false;
     }
     review(s, persisted);
-    if (collected && persisted)
-      status(
-        s.people.length +
-          " elevspor er samlet etter " +
-          (collected.marked ? "felles synkmerke." : "starttidspunkt.") +
-          " Velg en elev for å se og høre sporet.",
-      );
   } catch (err) {
     status(err.message);
+  } finally {
+    if (multi) $("collect").disabled = false;
   }
 }
 $("archive").onchange = (e) => importFiles(e, false);

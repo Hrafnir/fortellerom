@@ -1,6 +1,6 @@
 import {
   newSession,
-  encodeSession,
+  encodeCheckedSession,
   saveLocalPart,
   saveMeta,
   storeImported,
@@ -14,6 +14,7 @@ import { el } from "./view.js";
 export function startCopy({
   title,
   group,
+  expectedCount,
   name,
   created,
   offset = 0,
@@ -38,6 +39,7 @@ export function startCopy({
     pupilCopy: true,
     task,
     group,
+    ...(expectedCount !== undefined && { expectedCount }),
     created,
     active: true,
     duration: offset,
@@ -46,6 +48,7 @@ export function startCopy({
   });
   const chunks = [];
   let writing = Promise.resolve(),
+    persisted = 0,
     failed = false;
   function boundary(end) {
     person.end = Math.max(
@@ -78,10 +81,23 @@ export function startCopy({
         ],
       };
       writing = writing
-        .then(() => {
-          if (!failed) return saveLocalPart(snapshot, n, blob);
+        .then(async () => {
+          // An aborted transaction can be repaired on the next chunk without
+          // leaving a hole in the media kept on disk.
+          const part =
+            persisted === n
+              ? blob
+              : new Blob(chunks.slice(persisted, n + 1), { type: person.mime });
+          await saveLocalPart(snapshot, persisted, part);
+          persisted = n + 1;
+          if (failed)
+            library.warn(
+              "Alle opptaksdelene så langt er nå lagret på maskinen.",
+            );
+          failed = false;
         })
         .catch(() => {
+          if (failed) return;
           failed = true;
           library.warn(
             "Nettleseren fikk ikke lagret hele opptaket. Hold fanen åpen og last ned elevfilen etterpå.",
@@ -109,7 +125,7 @@ export function startCopy({
       }
       if (autoDownload || !saved) {
         try {
-          downloadCopy(session);
+          await downloadCopy(session);
           downloadStarted = true;
         } catch {}
       }
@@ -119,7 +135,7 @@ export function startCopy({
   };
 }
 
-export function downloadCopy(s) {
+export async function downloadCopy(s) {
   const name = [
     s.title,
     s.people[0].name,
@@ -131,7 +147,7 @@ export function downloadCopy(s) {
   ]
     .join(" - ")
     .replace(/[\\/:*?"<>|]/g, "-");
-  downloadBlob(encodeSession(s), name + ".kafe");
+  downloadBlob(await encodeCheckedSession(s), name + ".kafe");
 }
 
 export function copyLibrary(parent) {
@@ -149,8 +165,9 @@ export function copyLibrary(parent) {
     try {
       items = (await listSessions()).filter((s) => s.pupilCopy);
     } catch {}
-    for (const s of memory.values())
-      if (!items.some((i) => i.id === s.id)) items.unshift(s);
+    const byId = new Map(items.map((s) => [s.id, s]));
+    for (const s of memory.values()) byId.set(s.id, s);
+    items = [...byId.values()].sort((a, b) => b.created - a.created);
     list.replaceChildren();
     for (const s of items) {
       const row = el("div", "library-row"),
@@ -163,14 +180,19 @@ export function copyLibrary(parent) {
           "p",
           "",
           new Date(s.created).toLocaleString("nb-NO") +
-            (s.active ? " · avbrutt opptak" : ""),
+            (s.active || s.people[0].interrupted ? " · avbrutt opptak" : ""),
         ),
       );
       save.onclick = async () => {
+        save.disabled = true;
         try {
-          downloadCopy(memory.get(s.id) || (await restore(s.id)));
+          await downloadCopy(memory.get(s.id) || (await restore(s.id)));
+          notice.textContent =
+            "Nedlastingen er startet. Gi .kafe-filen til læreren.";
         } catch (e) {
           warn(e.message);
+        } finally {
+          save.disabled = false;
         }
       };
       remove.onclick = async () => {

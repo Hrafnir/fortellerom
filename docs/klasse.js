@@ -1,5 +1,5 @@
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
-import { downloadBoards } from "./kafe-bord.js";
+import { createBoardArchive, downloadBoardArchive } from "./kafe-bord.js";
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js";
@@ -8,17 +8,21 @@ import { el } from "./view.js";
 import { prepareImage } from "./kafe-room.js";
 const $ = (id) => document.getElementById(id),
   message = (t) => ($("message").textContent = t);
-let token = sessionStorage.getItem("klasse-teacher") || "",
+const hash = new URLSearchParams(location.hash.slice(1));
+const invited = hash.has("gruppe") || hash.has("elev");
+const serverMode =
+  !invited &&
+  (hash.has("teacher") || new URLSearchParams(location.search).has("server"));
+let token = (serverMode && sessionStorage.getItem("klasse-teacher")) || "",
   active = null,
   common = true,
   timer,
   busy = false,
   loading = false;
-const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.has("teacher")) {
   token = hash.get("teacher");
   sessionStorage.setItem("klasse-teacher", token);
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + "?server");
 }
 if (token && Number(token.split(".")[0]) <= Date.now()) {
   token = "";
@@ -160,17 +164,28 @@ function mode(student) {
   $("studentTab").setAttribute("aria-pressed", String(student));
 }
 $("teacherTab").onclick = () => mode(false);
-$("studentTab").onclick = () => mode(true);
-mode(hash.has("gruppe") || hash.has("elev"));
-const invited = hash.has("gruppe") || hash.has("elev");
+$("studentTab").onclick = () => {
+  if (serverMode) mode(true);
+  else location.href = "./test-elev.html?lokal";
+};
+mode(invited);
 if (invited) {
   $("teacherTab").parentElement.hidden = true;
   document.querySelector(".topbar nav").hidden = true;
 }
-pupilView({ code: hash.get("gruppe") || "" });
-studentMode(message);
+if (invited || serverMode) {
+  pupilView({ code: hash.get("gruppe") || "" });
+  studentMode(message);
+}
 $("login").href = API + "/laerer";
-$("login").hidden = !!token;
+$("login").hidden = !serverMode || !!token;
+$("create").hidden = !serverMode;
+$("serverLink").hidden = serverMode;
+if (serverMode) {
+  $("makeBoards").before($("create"));
+  $("create").classList.add("primary");
+  $("makeBoards").classList.remove("primary");
+}
 $("logout").hidden = !token;
 $("logout").onclick = () => {
   sessionStorage.removeItem("klasse-teacher");
@@ -212,9 +227,19 @@ $("back").onclick = () => {
   resetDashboard();
   list().catch((e) => message(e.message));
 };
+const localPupilURL = new URL("./test-elev.html?lokal", location.href).href;
+$("copyLocalLink").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(localPupilURL);
+    message("Elevlenken er kopiert. Del den sammen med bordfilen.");
+  } catch {
+    message(localPupilURL);
+  }
+};
+let lastBoardDownload;
 $("plan").onsubmit = (e) => {
   e.preventDefault();
-  const local = e.submitter?.id === "makeBoards";
+  const local = !serverMode || e.submitter?.id === "makeBoards";
   operate(async () => {
     if (!local && !token) {
       message("Logg inn som lærer før du oppretter en økt.");
@@ -237,6 +262,23 @@ $("plan").onsubmit = (e) => {
         images: [],
       })),
     };
+    const localKey = local && JSON.stringify(plan);
+    const repeat =
+      local &&
+      lastBoardDownload?.key === localKey &&
+      selections.length === lastBoardDownload.selections.length &&
+      selections.every((files, i) => {
+        const previous = lastBoardDownload.selections[i];
+        return (
+          files.length === previous.length &&
+          files.every((file, j) => file === previous[j])
+        );
+      });
+    if (repeat) {
+      downloadBoardArchive(plan.title, lastBoardDownload.archive);
+      message("De samme bordfilene er lastet ned på nytt.");
+      return;
+    }
     const images = new Map();
     for (const [index, files] of selections.entries()) {
       const items = [];
@@ -262,7 +304,9 @@ $("plan").onsubmit = (e) => {
       }
     }
     if (local) {
-      await downloadBoards(plan, images);
+      const archive = await createBoardArchive(plan, images);
+      lastBoardDownload = { key: localKey, selections, archive };
+      downloadBoardArchive(plan.title, archive);
       message(
         "Bordfilene er klare. Pakk ut ZIP-filen og gi hver gruppe sin bordfil. Elevene åpner den under «Ta opp med bordfil».",
       );

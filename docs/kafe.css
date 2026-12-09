@@ -56,6 +56,31 @@
 .card button {
   justify-self: start;
 }
+#rollCall {
+  max-width: 38rem;
+  margin-inline: auto;
+}
+#rollCall h2,
+#rollCall p {
+  margin: 0;
+}
+#roundChoice,
+#attendance,
+#roundEntry {
+  display: grid;
+  gap: 0.85rem;
+}
+#roundCode,
+#roundCount {
+  max-width: 15rem;
+}
+#generatedCode {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
 .section-title,
 .actions,
 .transport,
@@ -494,4 +519,21 @@ select {
 #boardFilters .roster-row strong {
   overflow-wrap: anywhere;
   min-width: 0;
+}
+#home:has(> #samle:target) > :not(#samle) {
+  display: none;
+}
+.collection-table {
+  border-top: 1px solid var(--line);
+  padding-block: 1rem;
+}
+.collection-table h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.collection-table details {
+  margin-top: 0.75rem;
+}
+.collection-table video {
+  max-width: 100%;
 }

@@ -3,10 +3,12 @@ import test from "node:test";
 import {
   newSession,
   encodeSession,
+  encodeCheckedSession,
   decodeSession,
 } from "../docs/kafe-store.js";
 import { packBoard, readBoard } from "../docs/kafe-bord.js";
 import { collectTracks } from "../docs/kafe-samle.js";
+import { createStartCode, readStartCode } from "../docs/kafe-startkode.js";
 
 const photo = {
   id: "fjord",
@@ -40,6 +42,53 @@ function pupil(name, created, offset, mark) {
   s.notes = [{ person: name, t: offset + 8, text: "Eksempel" }];
   return s;
 }
+test("local round codes bind the boarding file, round and number present", () => {
+  for (const count of [1, 2, 3]) {
+    const round = createStartCode("test-bord-1", count);
+    assert.deepEqual(
+      readStartCode("test-bord-1", round.code.toLowerCase().replace("-", " ")),
+      round,
+    );
+    assert.equal(round.count, count);
+    assert.equal(readStartCode("test-bord-1", round.code.slice(1)), null);
+    const typo =
+      round.code.slice(0, -1) + (round.code.endsWith("A") ? "B" : "A");
+    assert.equal(readStartCode("test-bord-1", typo), null);
+  }
+  assert.throws(() => createStartCode("bord", 0));
+  const a = readStartCode("a", createStartCode("a", 2).code);
+  assert.notEqual(readStartCode("b", a.code)?.group, a.group);
+  assert.ok(createStartCode("a".repeat(100), 3).group.length <= 100);
+});
+test("checked pupil files detect changed media and sync metadata and still support legacy files", async () => {
+  const s = pupil("Eva", 1000, 0, 6);
+  s.expectedCount = 2;
+  s.people[0].blob = new Blob([new Uint8Array(4 * 1024 * 1024 + 1)], {
+    type: "video/webm",
+  });
+  const file = await encodeCheckedSession(s);
+  const decoded = await decodeSession(file);
+  assert.equal(decoded.expectedCount, 2);
+  assert.equal(decoded.people[0].syncAt, 6);
+  const lastChanged = new Blob([file.slice(0, -1), new Uint8Array([1])]);
+  await assert.rejects(decodeSession(lastChanged), /kontrollsum/);
+  const length = new DataView(await file.slice(8, 12).arrayBuffer()).getUint32(
+    0,
+    true,
+  );
+  const header = (await file.slice(12, 12 + length).text()).replace(
+    '"syncAt":6',
+    '"syncAt":7',
+  );
+  await assert.rejects(
+    decodeSession(
+      new Blob([file.slice(0, 12), header, file.slice(12 + length)]),
+    ),
+    /kontrollsum/,
+  );
+  delete s.expectedCount;
+  assert.equal((await decodeSession(encodeSession(s))).people[0].syncAt, 6);
+});
 test("independent clocks align video, board events and annotations on a shared mark", async () => {
   const a = pupil("Even", 1e6, 0, 6),
     b = pupil("Eva", 7e6, 2, 2),

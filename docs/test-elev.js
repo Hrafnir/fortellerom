@@ -10,8 +10,8 @@ import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
 import { imageAt } from "./kafe-store.js";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
-import { shareLocalBoard } from "./kafe-lokaltavle.js";
 import { readBoard } from "./kafe-bord.js";
+import { createStartCode, readStartCode } from "./kafe-startkode.js";
 
 import { openFraming } from "./kafe-utsnitt.js";
 const $ = (id) => document.getElementById(id);
@@ -31,6 +31,7 @@ let images = [],
   session,
   stoppedAt;
 function setImages(items) {
+  for (const item of images) URL.revokeObjectURL(item.url);
   images = items;
   pictures = new Map();
   for (const item of items) {
@@ -40,54 +41,17 @@ function setImages(items) {
   choose(items[0]?.id || null);
 }
 const fileInput = document.createElement("input");
-let boardFile, boardData, sharing;
-const shareToggle = document.createElement("input"),
-  shareState = document.createElement("p");
-function closeSharing() {
-  sharing?.close();
-  sharing = null;
-}
-function updateSharing() {
-  closeSharing();
-  if (!shareToggle.checked || recorder?.state !== "recording") {
-    shareState.textContent = shareToggle.checked
-      ? "Tavlen kobles til når du starter opptaket."
-      : "Med nettilgang kan elever med samme bordfil dele tavlebidrag mens de tar opp.";
-    return;
-  }
-  try {
-    sharing = shareLocalBoard({
-      group: plan.group,
-      key: person.id,
-      name,
-      images,
-      time: elapsed,
-      update: (peers) => board.setPeers(peers),
-      status: (text) => {
-        shareState.textContent = text;
-      },
-    });
-  } catch (e) {
-    shareState.textContent = e.message;
-  }
-}
+let boardFile,
+  boardData,
+  round,
+  attendance = 0;
 if (local) {
-  shareToggle.type = "checkbox";
-  const shareLabel = document.createElement("label");
-  shareLabel.className = "check";
-  shareLabel.append(shareToggle, "Del tavlebidrag med gruppen");
-  shareState.className = "board-help";
-  shareState.setAttribute("role", "status");
-  shareState.textContent =
-    "Med nettilgang kan elever med samme bordfil dele tavlebidrag mens de tar opp.";
-  $("picture").before(shareLabel, shareState);
-  shareToggle.onchange = updateSharing;
   document.title = "Lokalt elevopptak · Fortellerom";
   document.querySelector("h1").textContent = "Ta opp med bordfil";
   $("student").setAttribute("aria-label", "Lokalt elevopptak");
   $("join").querySelector("h2").textContent = "Åpne bordet ditt";
   $("joinHelp").textContent =
-    "Velg bordfilen fra læreren og skriv navnet ditt. Opptaket lagres på denne maskinen.";
+    "Velg bordfilen fra læreren og skriv navnet ditt. Kamera, lyd og tavle lagres på maskinen din.";
   const label = document.createElement("label");
   label.textContent = "Bordfil fra læreren";
   Object.assign(fileInput, {
@@ -116,10 +80,16 @@ if (local) {
   label.append(fileInput, choices);
   $("name").parentElement.before(label);
   $("name").value = "";
+  const roundInfo = document.createElement("p");
+  roundInfo.innerHTML =
+    'Startkode <strong id="generatedCode"></strong> · <span id="roundSize"></span>';
+  $("myName").after(roundInfo);
   $("practiceStart").textContent = "Start mitt opptak";
   $("replayTitle").textContent = "Opptaket ditt";
   $("again").textContent = "Til nytt opptak";
   $("downloadPractice").textContent = "Last ned elevfil til læreren";
+  $("downloadPractice").className = "primary";
+  $("again").className = "";
 }
 const replay = $("recorded"),
   context = $("replayBoard").getContext("2d");
@@ -141,7 +111,6 @@ function practiceBoard() {
     time: elapsed,
     onMark: (mark) => {
       person.drawings.push(mark);
-      sharing?.mark(mark);
     },
     status: help,
   });
@@ -187,12 +156,88 @@ $("join").onsubmit = async (e) => {
   } finally {
     btn.disabled = false;
   }
+  if (local) {
+    $("join").hidden = true;
+    $("rollCall").hidden = false;
+    $("roundTitle").focus();
+    $("roundPlan").textContent = plan.title + " · " + name;
+    $("roundCount").value = String(plan.names?.length || 3);
+    return;
+  }
+  enterDesk();
+};
+
+function enterDesk() {
   openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task);
+  if (local) {
+    $("rollCall").hidden = true;
+    $("generatedCode").textContent = round.code;
+    $("roundSize").textContent =
+      round.count + (round.count === 1 ? " elev" : " elever") + " ved bordet";
+  }
   $("pupilState").textContent = "Ved bordet";
   help(
     "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
   );
   $("camera").focus();
+}
+
+function resetAttendance() {
+  attendance = 0;
+  $("attendanceCount").textContent =
+    "0 av " + $("roundCount").value + " har bekreftet.";
+}
+$("createRound").onclick = () => {
+  $("roundChoice").hidden = true;
+  $("attendance").hidden = false;
+  resetAttendance();
+  $("roundCount").focus();
+};
+$("roundCount").onchange = resetAttendance;
+$("confirmAttendance").onclick = (event) => {
+  if (event.detail > 1 || $("attendance").hidden) return;
+  const count = Number($("roundCount").value);
+  attendance++;
+  $("attendanceCount").textContent =
+    attendance + " av " + count + " har bekreftet.";
+  if (attendance === count) {
+    round = createStartCode(plan.group, count);
+    enterDesk();
+    help(
+      "Les startkoden for de andre ved bordet. Klargjør deretter kamera og mikrofon.",
+    );
+  }
+};
+$("enterRound").onclick = () => {
+  $("roundChoice").hidden = true;
+  $("roundEntry").hidden = false;
+  $("roundCode").focus();
+};
+$("roundEntry").onsubmit = (event) => {
+  event.preventDefault();
+  round = readStartCode(plan.group, $("roundCode").value);
+  if (!round) {
+    $("roundError").textContent =
+      "Sjekk startkoden og at dere har åpnet samme bordfil.";
+    $("roundError").hidden = false;
+    $("roundCode").select();
+    return;
+  }
+  enterDesk();
+};
+$("roundBack").onclick = () => {
+  if (!$("roundChoice").hidden) {
+    $("rollCall").hidden = true;
+    $("join").hidden = false;
+    $("name").focus();
+    return;
+  }
+  $("roundChoice").hidden = false;
+  $("attendance").hidden =
+    $("roundEntry").hidden =
+    $("roundError").hidden =
+      true;
+  $("roundTitle").focus();
 };
 
 function releaseCamera() {
@@ -230,7 +275,11 @@ $("camera").onclick = async () => {
     button.hidden = true;
     $("practiceStart").hidden = false;
     $("pupilState").textContent = "Klar";
-    help("Velg utsnittet du vil ha med, og start når du er klar.");
+    help(
+      local
+        ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
+        : "Velg utsnittet du vil ha med, og start når du er klar.",
+    );
     $("practiceStart").focus();
   } catch (e) {
     cameraSetup(cameraHelp(e));
@@ -241,7 +290,6 @@ $("camera").onclick = async () => {
 function stop() {
   if (recorder?.state !== "recording") return;
   board.stop();
-  closeSharing();
   stoppedAt = elapsed();
   $("syncMark").hidden = true;
   $("endMine").hidden = true;
@@ -256,12 +304,13 @@ $("endMine").textContent = local
 $("syncMark").onclick = () => {
   if (recorder?.state !== "recording") return;
   person.syncAt = elapsed();
+  recorder.requestData();
   $("syncMark").hidden = true;
-  $("markState").textContent = "Synkmerket er satt.";
+  $("markState").textContent = "Synkmerket er satt. Dere kan begynne samtalen.";
 };
 $("endMine").onclick = stop;
 $("practiceStart").onclick = () => {
-  if (!stream || recorder) return;
+  if (!stream || recorder || (local && !round)) return;
   try {
     const frame = framing.commit();
     recorder = new MediaRecorder(
@@ -271,6 +320,7 @@ $("practiceStart").onclick = () => {
     started = performance.now();
     copy = startCopy({
       ...plan,
+      ...(local && { group: round.group, expectedCount: round.count }),
       autoDownload: local,
       created: Date.now(),
       name,
@@ -289,7 +339,6 @@ $("practiceStart").onclick = () => {
       stop();
     };
     recorder.start(1000);
-    if (local && shareToggle.checked) updateSharing();
     $("markState").textContent = "";
     $("syncMark").hidden = !local;
     $("practiceStart").hidden = true;
@@ -299,10 +348,10 @@ $("practiceStart").onclick = () => {
     $("pupilState").textContent = "● Tar opp";
     help(
       local
-        ? "Når alle tar opp, teller én i gruppen til tre. Trykk «Sett synkmerke» samtidig på tre, og begynn samtalen."
+        ? "Se at det står «Tar opp» på alle skjermene. Én teller høyt til tre. Alle trykker «Sett synkmerke» på tre."
         : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
     );
-    $("endMine").focus();
+    (local ? $("syncMark") : $("endMine")).focus();
   } catch (e) {
     recorder = null;
     cameraSetup("Opptaket kunne ikke starte. " + cameraHelp(e));
@@ -326,7 +375,6 @@ function animateReplay() {
 }
 async function finish() {
   board.stop();
-  closeSharing();
   releaseCamera();
   session = await copy.finish(stoppedAt ?? elapsed(), person.interrupted);
   if (!session) {
@@ -363,16 +411,19 @@ async function finish() {
   $("student").hidden = true;
   $("replay").hidden = false;
   $("replayTitle").focus();
+  if (local)
+    $("replayMessage").textContent =
+      "Gi .kafe-filen fra Nedlastinger til læreren. Du kan laste den ned igjen her.";
   if (person.interrupted)
     $("replayMessage").textContent =
-      "Opptaket ble avbrutt. Du kan spille av delen som ble tatt opp.";
+      "Opptaket ble avbrutt. Du kan spille av og laste ned delen som ble tatt opp.";
 }
 $("again").onclick = () => location.reload();
 $("downloadPractice").onclick = async () => {
   const b = $("downloadPractice");
   b.disabled = true;
   try {
-    downloadCopy(session);
+    await downloadCopy(session);
     $("replayMessage").textContent = local
       ? "Gi elevfilen til læreren. Alle ved bordet leverer hver sin fil."
       : "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
@@ -387,11 +438,20 @@ window.addEventListener("beforeunload", (e) => {
     recorder &&
     !session &&
     (recorder.state === "recording" || stoppedAt !== undefined)
-  )
+  ) {
     e.preventDefault();
+    e.returnValue = "";
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && recorder?.state === "recording")
+    recorder.requestData();
 });
 window.addEventListener("pagehide", () => {
-  if (recorder?.state === "recording") stop();
+  if (recorder?.state === "recording") {
+    person.interrupted = true;
+    stop();
+  }
   releaseCamera();
   cancelAnimationFrame(replayFrame);
   if (movieUrl) URL.revokeObjectURL(movieUrl);

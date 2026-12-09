@@ -32,7 +32,7 @@ export function newSession(title) {
 function metadata(session) {
   return { ...session, people: session.people.map(({ blob, ...p }) => p) };
 }
-export function encodeSession(session) {
+function sessionParts(session) {
   const blobs = [];
   function asset(blob) {
     if (!blob?.size) throw Error("Et opptak eller bilde mangler.");
@@ -42,6 +42,7 @@ export function encodeSession(session) {
   const header = {
     version: 1,
     group: session.group,
+    expectedCount: session.expectedCount,
     task: session.task,
     title: session.title,
     created: session.created,
@@ -60,6 +61,9 @@ export function encodeSession(session) {
     messages: session.messages || [],
     edit: session.edit,
   };
+  return { header, blobs };
+}
+function packSession(header, blobs) {
   const bytes = new TextEncoder().encode(JSON.stringify(header)),
     size = new DataView(new ArrayBuffer(4));
   if (bytes.length > 16 * 1024 * 1024)
@@ -68,6 +72,33 @@ export function encodeSession(session) {
   return new Blob([signature, size.buffer, bytes, ...blobs], {
     type: "application/octet-stream",
   });
+}
+export function encodeSession(session) {
+  const { header, blobs } = sessionParts(session);
+  return packSession(header, blobs);
+}
+// Hash in fixed-size blocks so a whole class recording never needs to fit in RAM.
+// The header (without the checksum) covers the board, track IDs and sync points.
+async function fileDigest(header, assets) {
+  const payload = new Blob([JSON.stringify(header), assets]);
+  const hashes = [];
+  const step = 4 * 1024 * 1024;
+  for (let start = 0; start < payload.size; start += step) {
+    const block = await payload.slice(start, start + step).arrayBuffer();
+    hashes.push(await crypto.subtle.digest("SHA-256", block));
+  }
+  const root = await crypto.subtle.digest(
+    "SHA-256",
+    await new Blob(hashes).arrayBuffer(),
+  );
+  return Array.from(new Uint8Array(root), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+}
+export async function encodeCheckedSession(session) {
+  const { header, blobs } = sessionParts(session);
+  header.sha256Blocks = await fileDigest(header, new Blob(blobs));
+  return packSession(header, blobs);
 }
 export async function decodeSession(file) {
   if (file.size < 12) bad();
@@ -86,6 +117,7 @@ export async function decodeSession(file) {
     !h ||
     h.version !== 1 ||
     (h.group !== undefined && !label(h.group, 100)) ||
+    (h.expectedCount !== undefined && ![1, 2, 3].includes(h.expectedCount)) ||
     (h.task !== undefined && !label(h.task, 3000)) ||
     (h.boardMode !== undefined &&
       !["shared", "individual"].includes(h.boardMode)) ||
@@ -98,6 +130,18 @@ export async function decodeSession(file) {
     !Array.isArray(h.notes)
   )
     bad();
+  if (Object.hasOwn(h, "sha256Blocks")) {
+    const { sha256Blocks, ...header } = h;
+    if (
+      typeof sha256Blocks !== "string" ||
+      !/^[a-f0-9]{64}$/.test(sha256Blocks)
+    )
+      bad();
+    if (sha256Blocks !== (await fileDigest(header, file.slice(pos))))
+      throw Error(
+        "Filens kontrollsum stemmer ikke. Hent en ny kopi fra maskinen der opptaket ble lagret.",
+      );
+  }
   function slice(a, re) {
     if (
       !a ||
@@ -238,6 +282,7 @@ export async function decodeSession(file) {
   return {
     ...newSession(h.title),
     group: h.group,
+    expectedCount: h.expectedCount,
     task: h.task,
     created: h.created,
     duration: h.duration,

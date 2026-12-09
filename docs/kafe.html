@@ -13,7 +13,10 @@
       <div class="brand">
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
       </div>
-      <nav aria-label="Velg modus"><a href="./">Presentasjonsstudio</a></nav>
+      <nav aria-label="Velg modus">
+        <a href="./klasse.html">Klasserommet</a>
+        <a href="./">Presentasjonsstudio</a>
+      </nav>
     </header>
     <main class="cafe">
       <h1>Kafédialog</h1>
@@ -24,8 +27,8 @@
             <div>
               <h2>Klasseøkt med ti grupper</h2>
               <p>
-                Fordel oppgaver på ti kafébord og samle elevsporene i ChatGPT
-                Sites.
+                Lag bordfiler for lokale opptak. Etter samtalen kan du samle
+                hele klassens elevfiler her.
               </p>
             </div>
             <a class="mode-link" href="./klasse.html">Åpne klasserommet</a>
@@ -86,7 +89,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <div class="panel card library">
+        <div class="panel card library" id="samle">
           <div class="section-title">
             <h2>Gjennomgå en økt</h2>
             <div class="actions">
@@ -95,9 +98,10 @@
             </div>
           </div>
           <p>
-            Velg alle elevfilene fra ett bord samtidig for å legge sporene på
-            samme tidslinje.
+            Velg elevenes .kafe-filer fra ett eller flere bord samtidig.
+            Hver bordrunde får sitt eget prosjekt.
           </p>
+          <div id="collectionReport" hidden></div>
           <div id="savedList"></div>
         </div>
       </section>

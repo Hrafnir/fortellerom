@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; form-action 'none'; base-uri 'none'"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
     />
     <title>Prøv som elev · Fortellerom</title>
     <link rel="icon" href="./assets/logo.svg" />
@@ -24,6 +24,64 @@
     <main class="cafe class-main practice">
       <div class="section-title"><h1>Prøv som elev</h1></div>
       <section id="student" aria-label="Prøveøkt"></section>
+      <section
+        class="panel card"
+        id="rollCall"
+        aria-labelledby="roundTitle"
+        hidden
+      >
+        <h2 id="roundTitle" tabindex="-1">Start sammen ved bordet</h2>
+        <p id="roundPlan"></p>
+        <div id="roundChoice">
+          <p>
+            Bruk én maskin til opprop. Resten av bordet skriver inn startkoden
+            fra den maskinen.
+          </p>
+          <div class="actions">
+            <button type="button" id="createRound" class="primary">
+              Lag startkode
+            </button>
+            <button type="button" id="enterRound">Jeg har startkode</button>
+          </div>
+        </div>
+        <div id="attendance" hidden>
+          <label
+            >Antall til stede ved bordet
+            <select id="roundCount">
+              <option>1</option>
+              <option>2</option>
+              <option selected>3</option>
+            </select>
+          </label>
+          <p>
+            Send denne maskinen rundt. Hver elev som er her, trykker «Jeg er
+            klar» én gang.
+          </p>
+          <p id="attendanceCount" role="status"></p>
+          <button type="button" id="confirmAttendance" class="primary">
+            Jeg er klar
+          </button>
+        </div>
+        <form id="roundEntry" hidden>
+          <label
+            >Startkode fra bordet
+            <input
+              id="roundCode"
+              type="text"
+              placeholder="XXX-XXXX"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              required
+            />
+          </label>
+          <p id="roundError" role="alert" hidden></p>
+          <button type="submit" id="joinRound" class="primary">
+            Åpne bordet
+          </button>
+        </form>
+        <button type="button" id="roundBack" class="subtle">Tilbake</button>
+      </section>
       <section
         class="panel card"
         id="replay"
@@ -57,7 +115,6 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
-    <script src="./vendor/peerjs-1.5.5.min.js"></script>
     <script type="module" src="./test-elev.js"></script>
   </body>
 </html>

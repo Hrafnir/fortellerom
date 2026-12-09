@@ -77,7 +77,7 @@ export async function readBoard(file) {
   if (pos !== file.size) invalid();
   return board;
 }
-export async function downloadBoards(
+export async function createBoardArchive(
   { title, resolution, format, groups },
   blobs,
 ) {
@@ -96,8 +96,11 @@ export async function downloadBoards(
     );
     return { name: boardName + ".kafebord", input: data };
   });
+  return downloadZip(files).blob();
+}
+export function downloadBoardArchive(title, archive) {
   downloadBlob(
-    await downloadZip(files).blob(),
+    archive,
     title.replace(/[\\/:*?"<>|]/g, "-") + " - bordfiler.zip",
   );
 }

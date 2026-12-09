@@ -34,13 +34,9 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. Fordelingen brukes både i lokale bordfiler og i klasseøkter med gruppekoder. Hvert bord i en klasseøkt får en egen kode og elevlenke.
+Klasserommet på GitHub Pages åpner rett i lokalt oppsett. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. Fordelingen brukes både i lokale bordfiler og i klasseøkter med gruppekoder. Del bordfilene og elevlenken fra lærersiden.
 
-Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. I klasseøkten bekrefter eleven med **Jeg er klar**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
-
-Klargjorte elevmaskiner starter på en felles tidslinje. Hver maskin sender sitt eget spor til et privat R2-lager på ChatGPT Sites, uavhengig av lærerens maskin. Elevfanen har en midlertidig utboks for deler som venter på kvittering. Hold fanen åpen til den viser **Levert**. Ved nettbrudd prøver den på nytt. Hvis en elev ikke kommer tilbake, kan læreren avslutte en ufullstendig levering og hente de sammenhengende delene som nådde serveren.
-
-Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og én spillbar `.kafe`-fil per bord med opptak. Nedlastingen kontrollerer SHA-256 for hver videodel. Pakk ut ZIP-filen og åpne gruppefilene i Kafédialog for å bytte elev og ta tidsfestede notater. Når læreren har kontrollert den lokale ZIP-filen, kvitterer læreren i panelet. Tjenesten sletter elevspor, navn, oppgaver, bilder og gruppekoder fra øktens aktive lager. Leverandørens driftslogger og eventuelle sikkerhetskopier følger leverandørens rutiner.
+Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved lokalt opptak starter eleven med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
 Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
@@ -48,20 +44,29 @@ Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filve
 
 ### Samle elevfiler uten skylagring
 
-1. Åpne klasserommet og fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle tre ved hvert bord. Denne arbeidsmåten krever ingen lærerinnlogging.
-2. Elevene åpner **Ta opp med bordfil**, velger filen og skriver navnet sitt. Etter kamerajusteringen trykker hver elev **Start mitt opptak**. Når alle tar opp, teller én elev til tre og alle trykker **Sett synkmerke** på tre.
-3. Ved avslutning starter nedlastingen av en personlig `.kafe`-fil med kamera, mikrofon, oppgavebilder, tavle og tidsmerker. Nettleseren lagrer også opptaksdeler underveis. Under **Elevfiler på denne maskinen** kan eleven hente filen igjen i samme nettleserprofil eller slette den lokale kopien. Elevene gir hver sin fil til læreren.
-4. Velg **Samle elevfiler** i lærerens grensesnitt og marker alle filene fra samme bord. Sporene plasseres etter felles synkmerke når alle har satt det. Ellers brukes starttidspunktene. Ved lokale opptak avhenger denne siste metoden av klokkene på maskinene. **Last ned øktfil** lagrer hele prosjektet med alle spor og lærernotater.
+1. Fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle ved bordet. **Kopier elevlenke for lokalt opptak** gir en felles lenke for hele klassen.
+2. Hver elev åpner lenken, velger bordfil og skriver navnet sitt. På **én maskin per bord** velger gruppen **Lag startkode** og antall elever som faktisk er til stede. Hver av disse trykker **Jeg er klar** på den samme maskinen. De andre maskinene bruker **Jeg har startkode** og skriver inn koden. Et nytt opprop gir en ny runde.
+3. Elevene klargjør kamera og mikrofon og trykker **Start mitt opptak** på hver sin maskin. Når alle tar opp, teller én elev høyt til tre og alle trykker **Sett synkmerke** på tre. Nedtellingen gir også en felles lyd å finne igjen i etterkant.
+4. Hver elev avslutter og leverer den nedlastede `.kafe`-filen til læreren. Under **Elevfiler på denne maskinen** kan eleven hente en ny kopi fra samme nettleserprofil. Etter et avbrudd kan de delene som rakk å bli lagret, hentes på nytt.
+5. Velg **Samle elevfiler** og marker filene fra hele klassen. Appen bruker bord- og runde-ID til å skille samtalene og kontrollerer SHA-256 på nye filer. Den varsler om manglende spor, gjentatte kopier og skadde filer. Hvis en elev leverer senere, kan du legge til elevfilen i samme nettleserprofil. Da får bordet en ny prosjektversjon, og tidligere klipp og notater blir liggende i forrige versjon. Et felles synkmerke plasserer sporene på tidslinjen. Hvis et merke mangler, vises hvilke spor som bruker maskinens klokke. Under **Juster synkmerker** kan du finne samme lyd i hvert opptak. Velg **Last ned øktfil** for å beholde det samlede bordprosjektet med lærernotater.
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
 [Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
 
+### Tidligere klasseøkter på ChatGPT Sites
+
+Åpne **Åpne tidligere serverøkter** på lærersiden og logg inn med Fortellerom-eierens ChatGPT-konto for å administrere en serverøkt.
+
+I en serverøkt starter klargjorte elevmaskiner på en felles tidslinje. Hver maskin sender sitt eget spor til et privat R2-lager på ChatGPT Sites, uavhengig av lærerens maskin. Elevfanen har en midlertidig utboks for deler som venter på kvittering. Hold fanen åpen til den viser **Levert**. Ved nettbrudd prøver den på nytt. Hvis en elev ikke kommer tilbake, kan læreren avslutte en ufullstendig levering og hente de sammenhengende delene som nådde serveren.
+
+Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og én spillbar `.kafe`-fil per bord med opptak. Nedlastingen kontrollerer SHA-256 for hver videodel. Pakk ut ZIP-filen og åpne gruppefilene i Kafédialog for å bytte elev og ta tidsfestede notater. Når læreren har kontrollert den lokale ZIP-filen, kvitterer læreren i panelet. Tjenesten sletter elevspor, navn, oppgaver, bilder og gruppekoder fra øktens aktive lager. Leverandørens driftslogger og eventuelle sikkerhetskopier følger leverandørens rutiner.
+
 ### Tavle, beskjeder og filmklipp
 
 Under opptaket kan eleven velge et oppgavebilde eller **Blank tavle**, tegne, skrive og peke. Velg **Laserpeker** og trykk på tavlen. Punktet forsvinner etter 1,8 sekunder og kan spilles av på samme tidspunkt i filmen.
 
-Elever ved samme bord ser hverandres bidrag på bildet de har åpent. Under **Vis tavlebidrag fra** kan eleven fjerne haken ved et navn for å skjule den elevens bidrag på sin egen skjerm. I en økt med bordfil velger elevene **Del tavlebidrag med gruppen** for å dele via nett. Selve opptaket kan fortsatt gjennomføres lokalt.
+I en tilkoblet samtale ser elever ved samme bord hverandres bidrag på bildet de har åpent. Under **Vis tavlebidrag fra** kan eleven fjerne haken ved et navn for å skjule den elevens bidrag på sin egen skjerm. Ved lokalt opptak følger elevens egne tavlebidrag med i elevfilen. Læreren kan vise bidragene sammen etter innsamling.
 
 Skrift, streker, laserpunkter, bildeskift og angrehandlinger følger hver elevs tidslinje. I klassepanelet kan læreren sende en beskjed til ett bord eller alle ti. I enkeltrommet går beskjeden til hele rommet.
 
