@@ -1,4 +1,5 @@
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
+import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -126,7 +127,12 @@ function mode(student) {
 $("teacherTab").onclick = () => mode(false);
 $("studentTab").onclick = () => mode(true);
 mode(hash.has("gruppe") || hash.has("elev"));
-if (hash.has("gruppe")) $("code").value = hash.get("gruppe");
+const invited = hash.has("gruppe") || hash.has("elev");
+if (invited) {
+  $("teacherTab").parentElement.hidden = true;
+  document.querySelector(".topbar nav").hidden = true;
+}
+pupilView({ code: hash.get("gruppe") || "" });
 studentMode(message);
 $("login").href = API + "/laerer";
 $("login").hidden = !!token;

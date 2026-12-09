@@ -1,0 +1,110 @@
+import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
+
+const $ = (id) => document.getElementById(id);
+
+export function pupilView({ practice = false, code = "" } = {}) {
+  $("student").innerHTML = `
+    <form id="join" class="panel card">
+      <h2>Finn kafébordet ditt</h2>
+      <p id="joinHelp"></p>
+      <label id="codeLabel">Gruppekode<input id="code" required maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX"></label>
+      <label>Ditt navn<input id="name" required maxlength="60" autocomplete="given-name"></label>
+      <button class="primary">Bli med</button>
+      <details id="recordInfo"><summary>Læreren får opptaket av deg og tavlen din</summary>
+        <p>Læreren får navnet ditt, bilde, lyd og det du viser på tavlen. Opptaket lagres privat til læreren har lastet det ned og bekreftet sletting.</p>
+      </details>
+    </form>
+    <section id="desk" hidden>
+      <div class="teacher-banner" id="teacherBanner" role="alert" hidden><strong>Beskjed fra læreren</strong><p></p></div>
+      <div class="section-title"><h2 id="groupName"></h2><strong id="pupilState" role="status"></strong></div>
+      <div id="workspace" class="student-layout pupil-workspace">
+        <div class="panel card equipment">
+          <h2 id="myName"></h2>
+          <p id="uploadState" role="status"></p>
+          <button type="button" class="primary" id="camera">Klargjør kamera og mikrofon</button>
+          <button type="button" class="primary" id="practiceStart" hidden>Start prøveopptak</button>
+          <video id="preview" playsinline autoplay muted hidden aria-label="Forhåndsvisning fra kameraet ditt"></video>
+          <button type="button" id="endMine" hidden>Avslutt mitt opptak</button>
+          <button type="button" id="retry" hidden>Prøv levering igjen</button>
+        </div>
+        <div class="panel card task-card">
+          <h2>Oppgaven</h2><p id="prompt"></p>
+          <div class="gallery" id="choices" aria-label="Velg tavlebakgrunn"></div>
+          <div id="picture" class="picture-stage"></div>
+          <div id="boardTools" class="board-tools" hidden></div>
+        </div>
+      </div>
+    </section>`;
+  const linked = /^[A-Z2-9]{10}$/.test(
+    code.replace(/[-\s]/g, "").toUpperCase(),
+  );
+  $("code").value = code;
+  $("codeLabel").hidden = practice || linked;
+  $("code").required = !practice;
+  $("recordInfo").hidden = practice;
+  $("joinHelp").textContent = practice
+    ? "Bruk testnavnet eller skriv ditt eget. Opptaket blir på maskinen din. Du kan spille det av etterpå."
+    : linked
+      ? "Bordet er valgt. Skriv navnet ditt for å bli med."
+      : "Skriv gruppekoden fra læreren og navnet ditt.";
+  if (practice) $("name").value = "Testelev";
+}
+
+export function openDesk(group, name, task) {
+  $("join").hidden = true;
+  $("desk").hidden = false;
+  $("groupName").textContent = group;
+  $("myName").textContent = name;
+  $("prompt").textContent = task;
+}
+
+export function pictureChoices(images, choose) {
+  const choices = [{ id: "", title: "Blank tavle" }, ...images];
+  $("choices").replaceChildren(
+    ...choices.map((item) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.image = item.id;
+      b.textContent = item.title;
+      if (item.url) {
+        const img = new Image();
+        img.src = item.url;
+        img.alt = "";
+        b.prepend(img);
+      }
+      b.onclick = () => choose(item.id || null);
+      return b;
+    }),
+  );
+}
+
+export function selectPicture(board, image, id) {
+  board.setImage(id, image?.url);
+  for (const b of $("choices").children)
+    b.setAttribute("aria-pressed", String((b.dataset.image || null) === id));
+}
+
+export async function openCamera(resolution, format) {
+  if (!window.MediaRecorder || !navigator.mediaDevices?.getUserMedia)
+    throw Error(
+      "Nettleseren kan ikke ta opp her. Åpne lenken i et vanlig nettleservindu på maskinen.",
+    );
+  recordingOptions(resolution, format);
+  return navigator.mediaDevices.getUserMedia(cameraConstraints(resolution));
+}
+
+export function cameraHelp(error) {
+  switch (error.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Kamera eller mikrofon er blokkert. Åpne nettstedstillatelsene ved adresselinjen, tillat begge og prøv igjen.";
+    case "NotFoundError":
+      return "Nettleseren finner ikke kamera eller mikrofon. Koble til utstyret og prøv igjen.";
+    case "NotReadableError":
+      return "Kameraet eller mikrofonen kan være i bruk. Lukk andre programmer som bruker utstyret, og prøv igjen.";
+    case "OverconstrainedError":
+      return "Kameraet støtter ikke denne opptaksstørrelsen. Prøv et annet kamera eller be læreren velge en annen størrelse.";
+    default:
+      return error.message || "Kunne ikke åpne kamera og mikrofon. Prøv igjen.";
+  }
+}

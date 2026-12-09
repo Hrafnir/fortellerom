@@ -113,6 +113,12 @@ progress {
 #join {
   max-width: 520px;
 }
+.class-main:has(#student:not([hidden]) #join:not([hidden])) {
+  max-width: 630px;
+}
+.class-main:has(#student:not([hidden]) #join:not([hidden])) #join {
+  max-width: none;
+}
 .class-main details {
   margin: 0;
 }
@@ -137,6 +143,79 @@ progress {
 }
 .class-main button[aria-pressed="true"] {
   border-color: var(--accent);
+}
+.student-layout.pupil-workspace {
+  grid-template-columns: minmax(230px, 1fr) minmax(0, 2.3fr);
+}
+.equipment {
+  border-top: 3px solid var(--accent);
+}
+.equipment p,
+.task-card p,
+#join p,
+#replay p {
+  margin: 0;
+}
+.equipment h2,
+.task-card h2,
+#join h2,
+#replay h2 {
+  margin: 0;
+}
+#join details {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+#join details p {
+  margin-top: 0.5rem;
+}
+#name,
+#code {
+  width: 100%;
+}
+#pupilState:not(:empty) {
+  color: var(--ink);
+  background: #e1eee1;
+  border-radius: 100px;
+  padding: 0.35em 0.85em;
+  font-size: 0.9rem;
+}
+#practiceStart,
+#camera {
+  min-height: 44px;
+}
+#preview {
+  max-height: 240px;
+  object-fit: contain;
+}
+#replay {
+  margin-top: 16px;
+}
+#recorded {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: #233c33;
+  border-radius: 8px;
+}
+#replayMessage:empty {
+  display: none;
+}
+#replayTitle:focus {
+  outline: none;
+}
+#desk .gallery button {
+  min-height: 44px;
+}
+@media (max-width: 760px) {
+  .student-layout.pupil-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .equipment {
+    gap: 10px;
+  }
+  #preview {
+    width: min(170px, 50%);
+  }
 }
 @media (max-width: 650px) {
   .metrics {

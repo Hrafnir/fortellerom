@@ -33,6 +33,7 @@
         <div class="section-title">
           <p>Ti kafébord med plass til tre elever ved hvert bord.</p>
           <div class="actions">
+            <a class="mode-link" href="./test-elev.html">Prøv som elev</a>
             <a class="action" id="login">Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
           </div>
@@ -176,60 +177,7 @@
           <div id="groupStatus" class="group-grid"></div>
         </section>
       </section>
-      <section id="student" hidden>
-        <form id="join" class="panel card">
-          <h2>Finn kafébordet ditt</h2>
-          <p>
-            Læreren får navnet ditt, video fra kameraet, lyd fra mikrofonen og
-            bildevalgene dine. Opptaket starter når du har klargjort utstyret og
-            læreren starter økten. Sporene lagres privat på ChatGPT Sites til
-            læreren kvitterer for nedlastingen.
-          </p>
-          <label
-            >Gruppekode<input
-              id="code"
-              required
-              maxlength="14"
-              autocapitalize="characters"
-              autocomplete="off"
-              placeholder="XXXXX-XXXXX" /></label
-          ><label
-            >Ditt navn<input
-              id="name"
-              required
-              maxlength="60"
-              autocomplete="given-name" /></label
-          ><button class="primary">Bli med</button>
-        </form>
-        <section id="desk" hidden>
-          <div class="teacher-banner" id="teacherBanner" role="alert" hidden>
-            <strong>Beskjed fra læreren</strong>
-            <p></p>
-          </div>
-          <div class="section-title">
-            <h2 id="groupName"></h2>
-            <strong id="pupilState"></strong>
-          </div>
-          <div class="student-layout">
-            <div class="panel card">
-              <h2>Oppgaven</h2>
-              <p id="prompt"></p>
-              <div id="picture" class="picture-stage">Uten oppgavebilde</div>
-              <div id="boardTools" class="board-tools"></div>
-              <div class="gallery" id="choices"></div>
-            </div>
-            <div class="panel card">
-              <h2 id="myName"></h2>
-              <video id="preview" playsinline autoplay muted></video
-              ><button class="primary" id="camera">
-                Klargjør kamera og mikrofon</button
-              ><button id="endMine" hidden>Avslutt mitt opptak</button
-              ><button id="retry" hidden>Prøv levering igjen</button>
-              <p id="uploadState" role="status"></p>
-            </div>
-          </div>
-        </section>
-      </section>
+      <section id="student" hidden></section>
     </main>
     <script type="module" src="./klasse.js"></script>
   </body>

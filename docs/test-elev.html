@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Prøv som elev · Fortellerom</title>
+    <link rel="icon" href="./assets/logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./kafe.css" />
+    <link rel="stylesheet" href="./klasse.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+      </div>
+      <nav><a href="./klasse.html">Til klasserommet</a></nav>
+    </header>
+    <main class="cafe class-main practice">
+      <div class="section-title"><h1>Prøv som elev</h1></div>
+      <section id="student" aria-label="Prøveøkt"></section>
+      <section
+        class="panel card"
+        id="replay"
+        hidden
+        aria-labelledby="replayTitle"
+      >
+        <h2 id="replayTitle" tabindex="-1">Prøveopptaket ditt</h2>
+        <p>Spill av for å sjekke bildet, lyden og det du viste på tavlen.</p>
+        <div class="student-layout pupil-workspace">
+          <video
+            id="recorded"
+            playsinline
+            controls
+            preload="metadata"
+            aria-label="Spill av prøveopptaket med lyd"
+          ></video>
+          <div class="picture-stage">
+            <canvas
+              id="replayBoard"
+              width="960"
+              height="540"
+              aria-label="Tavlen under prøveopptaket"
+            ></canvas>
+          </div>
+        </div>
+        <div class="actions">
+          <button id="again" class="primary">Prøv på nytt</button>
+          <button id="downloadPractice">Last ned øktfil (.kafe)</button>
+        </div>
+        <p id="replayMessage" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="./test-elev.js"></script>
+  </body>
+</html>

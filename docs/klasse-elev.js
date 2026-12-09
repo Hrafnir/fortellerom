@@ -1,6 +1,13 @@
-import { request, prettyCode, PART_SIZE, sizeText } from "./klasse-api.js";
-import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
+import { request, PART_SIZE, sizeText } from "./klasse-api.js";
+import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard } from "./kafe-board.js";
+import {
+  openDesk,
+  pictureChoices,
+  selectPicture,
+  openCamera,
+  cameraHelp,
+} from "./klasse-elevvisning.js";
 const $ = (s) => document.getElementById(s);
 const db = new Promise((ok, fail) => {
   const r = indexedDB.open("fortellerom-klasse-utboks", 1);
@@ -61,12 +68,11 @@ export function studentMode(message) {
     stream?.getTracks().forEach((t) => t.stop());
     stream = null;
     $("preview").srcObject = null;
+    $("preview").hidden = true;
   }
   function choose(id) {
     selected = id;
-    board.setImage(id, images.get(id)?.url);
-    for (const b of $("choices").children)
-      b.setAttribute("aria-pressed", String((b.dataset.image || null) === id));
+    selectPicture(board, images.get(id), id);
     if (rec?.state === "recording")
       meta.history.push({
         t: meta.offset + (performance.now() - recordStart) / 1000,
@@ -131,7 +137,8 @@ export function studentMode(message) {
         await remember();
         blobs.delete(i);
         await localDB(cacheKey(i), "delete").catch(() => {});
-        help("Sendt til serveren · " + sizeText(meta.bytes));
+        if (ended || rec?.state === "inactive")
+          help("Leverer opptaket. Hold fanen åpen · " + sizeText(meta.bytes));
       }
       if ((meta.drawings?.length || 0) > (meta.drawingsSent || 0)) {
         const length = meta.drawings.length;
@@ -177,9 +184,11 @@ export function studentMode(message) {
     clearTimeout(startTimer);
     if (rec?.state === "recording") {
       board.stop();
+      $("boardTools").hidden = true;
       stoppedSeconds = (performance.now() - recordStart) / 1000;
       rec.stop();
       $("pupilState").textContent = "Leverer …";
+      help("Hold fanen åpen til du ser Levert.");
     } else stopCamera();
     $("endMine").hidden = true;
   }
@@ -227,12 +236,16 @@ export function studentMode(message) {
       };
       rec.start(10000);
       board.start();
+      $("boardTools").hidden = false;
       $("endMine").hidden = false;
       $("pupilState").textContent = "● Tar opp";
-      help("Opptaket sendes til lærerens server underveis.");
+      help(
+        "Nå kan du snakke. Bruk tavlen hvis du vil. Opptaket leveres automatisk.",
+      );
       remember();
     } catch (e) {
       rec = null;
+      stopCamera();
       help("Kunne ikke starte videoopptaket. Sjekk kameraet og prøv igjen.");
       $("camera").hidden = false;
     }
@@ -282,15 +295,23 @@ export function studentMode(message) {
     e.preventDefault();
     const code = $("code").value.toUpperCase().replace(/[-\s]/g, ""),
       name = $("name").value.trim();
-    if (!/^[A-Z2-9]{10}$/.test(code) || !name) {
-      message("Sjekk gruppekoden og navnet.");
+    if (!name) {
+      message("Skriv navnet ditt for å bli med.");
+      $("name").focus();
+      return;
+    }
+    if (!/^[A-Z2-9]{10}$/.test(code)) {
+      $("codeLabel").hidden = false;
+      message("Gruppekoden skal ha ti tegn. Sjekk koden fra læreren.");
+      $("code").focus();
       return;
     }
     const sessionKey = "klasse-elev/" + code + "/" + name;
     token = sessionStorage.getItem(sessionKey) || crypto.randomUUID();
     sessionStorage.setItem(sessionKey, token);
-    const button = e.submitter;
+    const button = $("join").querySelector("button");
     button.disabled = true;
+    button.textContent = "Blir med …";
     try {
       info = await request("/group/" + code + "/join", {
         method: "POST",
@@ -299,32 +320,20 @@ export function studentMode(message) {
       });
       path = "/group/" + code + "/" + info.seat;
       key = sessionKey + "/" + token;
-      $("join").hidden = true;
-      $("desk").hidden = false;
-      $("groupName").textContent = "Bord " + info.number + " · " + info.title;
-      $("prompt").textContent = info.task;
-      $("myName").textContent = name;
-      message("Gruppe " + prettyCode(code));
-      const choices = [{ id: "", title: "Blank tavle" }, ...info.images];
-      $("choices").replaceChildren();
-      for (const item of choices) {
-        const b = document.createElement("button");
-        b.dataset.image = item.id;
-        b.textContent = item.title;
-        if (item.id) {
-          const res = await api("image/" + item.id, { raw: true });
-          const url = URL.createObjectURL(await res.blob());
-          images.set(item.id, { ...item, url });
-          const img = new Image();
-          img.src = url;
-          img.alt = "";
-          b.prepend(img);
-        }
-        b.onclick = () => choose(item.id || null);
-        $("choices").append(b);
+      for (const image of images.values()) URL.revokeObjectURL(image.url);
+      images.clear();
+      for (const item of info.images) {
+        const res = await api("image/" + item.id, { raw: true });
+        images.set(item.id, {
+          ...item,
+          url: URL.createObjectURL(await res.blob()),
+        });
       }
+      pictureChoices([...images.values()], choose);
+      message("");
       choose(info.images[0]?.id || null);
       meta = await localDB(key, "get").catch(() => null);
+      openDesk("Bord " + info.number + " · " + info.title, name, info.task);
       if (info.done) {
         submitted = true;
         $("camera").hidden = true;
@@ -336,16 +345,25 @@ export function studentMode(message) {
         ended = true;
         meta.interrupted = !meta.finished;
         $("camera").hidden = true;
+        $("pupilState").textContent = "Leverer …";
         help("Gjenopptar levering av det lokale opptaket.");
         pump();
       } else {
         meta = null;
         $("pupilState").textContent = "Ved bordet";
-        help("Klargjør kameraet. Læreren starter samtalen for klassen.");
+        help(
+          "Velg Tillat når nettleseren spør om kamera og mikrofon. Læreren starter opptaket når dere er klare.",
+        );
+        $("camera").focus();
       }
       timer = setInterval(poll, 2500);
       poll();
     } catch (err) {
+      if (err.status === 404 || err.status === 410) {
+        $("codeLabel").hidden = false;
+        $("joinHelp").textContent =
+          "Be læreren om lenken eller gruppekoden til et åpent bord.";
+      }
       message(err.message);
       if (!timer && !submitted) {
         $("join").hidden = false;
@@ -353,20 +371,18 @@ export function studentMode(message) {
       }
     } finally {
       button.disabled = false;
+      button.textContent = "Bli med";
     }
   };
   $("camera").onclick = async () => {
     const b = $("camera");
     b.disabled = true;
     try {
-      if (!window.MediaRecorder)
-        throw Error("Nettleseren støtter ikke opptak.");
-      recordingOptions(info.resolution || 720, info.format || "auto");
-      stream = await navigator.mediaDevices.getUserMedia(
-        cameraConstraints(info.resolution || 720),
-      );
+      help("Velg Tillat i nettleseren for å fortsette.");
+      stream = await openCamera(info.resolution || 720, info.format || "auto");
       if (!info.ready) await api("ready", { method: "POST" });
       $("preview").srcObject = stream;
+      $("preview").hidden = false;
       b.hidden = true;
       $("pupilState").textContent = "Klar";
       for (const t of stream.getTracks())
@@ -376,11 +392,11 @@ export function studentMode(message) {
             stop();
           }
         };
-      help("Kameraet er klart. Vent på felles start.");
+      help("Du er klar. Vent her. Læreren starter opptaket.");
       await poll();
     } catch (err) {
       stopCamera();
-      help("Kunne ikke klargjøre opptaket. " + err.message);
+      help(cameraHelp(err));
     } finally {
       b.disabled = false;
     }

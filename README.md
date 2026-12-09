@@ -30,7 +30,9 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Åpne klasserommet](https://hrafnir.github.io/fortellerom/klasse.html)
+[Åpne klasserommet](https://hrafnir.github.io/fortellerom/klasse.html) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html)
+
+På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Opptaket blir i fanen. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
 Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn en klasseliste for å fordele navn tre og tre. Hvert bord får en egen kode og elevlenke. Elevene bruker navn og gruppekode.
 
