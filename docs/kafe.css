@@ -64,6 +64,14 @@
 #rollCall p {
   margin: 0;
 }
+#roundAssignment {
+  border-inline-start: 3px solid var(--accent);
+  padding-inline-start: 0.85rem;
+  overflow-wrap: anywhere;
+}
+#roundTask {
+  white-space: pre-wrap;
+}
 #roundChoice,
 #attendance,
 #roundEntry {

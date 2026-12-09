@@ -1,5 +1,14 @@
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
-import { createBoardArchive, downloadBoardArchive } from "./kafe-bord.js";
+import {
+  localBoards,
+  createBoardArchive,
+  downloadBoardArchive,
+} from "./kafe-bord.js";
+import {
+  makeGroupPublication,
+  publicationFromFiles,
+  groupCodePanel,
+} from "./klasse-gruppekoder.js";
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js";
@@ -181,8 +190,10 @@ $("login").href = API + "/laerer";
 $("login").hidden = !serverMode || !!token;
 $("create").hidden = !serverMode;
 $("serverLink").hidden = serverMode;
+$("makeGroupCodes").hidden = serverMode;
+$("existingBoardSetup").hidden = serverMode;
 if (serverMode) {
-  $("makeBoards").before($("create"));
+  $("makeGroupCodes").before($("create"));
   $("create").classList.add("primary");
   $("makeBoards").classList.remove("primary");
 }
@@ -228,17 +239,76 @@ $("back").onclick = () => {
   list().catch((e) => message(e.message));
 };
 const localPupilURL = new URL("./test-elev.html?lokal", location.href).href;
+let selectedPublication, lastBoardDownload;
+const showPublication =
+  !invited &&
+  !serverMode &&
+  groupCodePanel(localPupilURL, (id) => {
+    if (selectedPublication?.record.id === id) selectedPublication = null;
+    if (lastBoardDownload?.publication?.record.id === id)
+      lastBoardDownload.publication = null;
+  });
+$("existingBoards").onchange = () => {
+  selectedPublication = null;
+  $("existingBoardState").textContent = "";
+};
+$("shareExistingBoards").onclick = () =>
+  operate(async () => {
+    const input = $("existingBoards");
+    const state = (text) => ($("existingBoardState").textContent = text);
+    if (!input.files.length) {
+      state("Velg én eller flere .kafebord-filer.");
+      input.focus();
+      return;
+    }
+    input.disabled = $("shareExistingBoards").disabled = true;
+    try {
+      selectedPublication ||= await publicationFromFiles(
+        [...input.files],
+        state,
+      );
+      await showPublication(selectedPublication);
+      state(
+        "Gruppekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
+      );
+    } catch (error) {
+      state(error.message);
+    } finally {
+      input.disabled = $("shareExistingBoards").disabled = false;
+    }
+  });
 $("copyLocalLink").onclick = async () => {
   try {
     await navigator.clipboard.writeText(localPupilURL);
-    message("Elevlenken er kopiert. Del den sammen med bordfilen.");
+    message(
+      "Elevlenken er kopiert. Del den sammen med gruppekoden eller bordfilen.",
+    );
   } catch {
     message(localPupilURL);
   }
 };
-let lastBoardDownload;
+async function deliverLocal(draft, withCodes) {
+  if (withCodes) {
+    draft.publication ||= await makeGroupPublication(
+      draft.title,
+      draft.boards,
+      message,
+    );
+    await showPublication(draft.publication);
+    message(
+      "Gruppekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
+    );
+  } else {
+    draft.archive ||= await createBoardArchive(draft.boards);
+    downloadBoardArchive(draft.title, draft.archive);
+    message(
+      "Pakk ut ZIP-filen og gi hver gruppe sin bordfil. Elevene kan velge bordfil på elevsiden.",
+    );
+  }
+}
 $("plan").onsubmit = (e) => {
   e.preventDefault();
+  const withCodes = !serverMode && e.submitter?.id !== "makeBoards";
   const local = !serverMode || e.submitter?.id === "makeBoards";
   operate(async () => {
     if (!local && !token) {
@@ -275,8 +345,7 @@ $("plan").onsubmit = (e) => {
         );
       });
     if (repeat) {
-      downloadBoardArchive(plan.title, lastBoardDownload.archive);
-      message("De samme bordfilene er lastet ned på nytt.");
+      await deliverLocal(lastBoardDownload, withCodes);
       return;
     }
     const images = new Map();
@@ -304,12 +373,13 @@ $("plan").onsubmit = (e) => {
       }
     }
     if (local) {
-      const archive = await createBoardArchive(plan, images);
-      lastBoardDownload = { key: localKey, selections, archive };
-      downloadBoardArchive(plan.title, archive);
-      message(
-        "Bordfilene er klare. Pakk ut ZIP-filen og gi hver gruppe sin bordfil. Elevene åpner den under «Ta opp med bordfil».",
-      );
+      lastBoardDownload = {
+        key: localKey,
+        selections,
+        title: plan.title,
+        boards: localBoards(plan, images),
+      };
+      await deliverLocal(lastBoardDownload, withCodes);
       return;
     }
     message("Oppretter ti bord …");

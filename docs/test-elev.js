@@ -12,11 +12,14 @@ import { imageAt } from "./kafe-store.js";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
 import { readBoard } from "./kafe-bord.js";
 import { createStartCode, readStartCode } from "./kafe-startkode.js";
+import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
 
 import { openFraming } from "./kafe-utsnitt.js";
 const $ = (id) => document.getElementById(id);
 pupilView({ practice: true });
-const local = new URLSearchParams(location.search).has("lokal");
+const invitation = new URLSearchParams(location.hash.slice(1)).get("gruppe");
+const local =
+  new URLSearchParams(location.search).has("lokal") || invitation !== null;
 const copies = copyLibrary($("pupilCopies"));
 let plan = {
   title: "Prøveøkt",
@@ -40,31 +43,60 @@ function setImages(items) {
   pictureChoices(images, choose);
   choose(items[0]?.id || null);
 }
-const fileInput = document.createElement("input");
 let boardFile,
   boardData,
+  downloaded,
+  fetching,
   round,
   attendance = 0;
 if (local) {
   document.title = "Lokalt elevopptak · Fortellerom";
-  document.querySelector("h1").textContent = "Ta opp med bordfil";
+  document.querySelector("h1").textContent = "Kafédialog";
   $("student").setAttribute("aria-label", "Lokalt elevopptak");
   $("join").querySelector("h2").textContent = "Åpne bordet ditt";
-  $("joinHelp").textContent =
-    "Velg bordfilen fra læreren og skriv navnet ditt. Kamera, lyd og tavle lagres på maskinen din.";
-  const label = document.createElement("label");
-  label.textContent = "Bordfil fra læreren";
-  Object.assign(fileInput, {
-    type: "file",
-    accept: ".kafebord",
+  $("joinHelp").setAttribute("role", "status");
+  $("name").parentElement.before($("localBoardPicker").content.cloneNode(true));
+  const code = $("code"),
+    picker = $("filePicker"),
+    fileInput = $("boardFile");
+  Object.assign(code, {
+    placeholder: "XXX-XXX-XXX-XXX",
+    maxLength: 32,
     required: true,
+    spellcheck: false,
+    value: invitation || "",
   });
-  const choices = document.createElement("datalist");
-  choices.id = "seatNames";
-  $("name").setAttribute("list", choices.id);
+  $("codeLabel").hidden = false;
+  const choices = $("seatNames");
+  let filePrompt = "";
+  const instructions =
+    "Skriv gruppekoden fra læreren for å hente oppgaven og bildene. Opptaket lagres på din maskin.";
+  const invited = invitation && normalizeGroupCode(invitation);
+  if (invited) code.value = invited.match(/.{3}/g).join("-");
+  $("joinHelp").textContent =
+    invitation === null
+      ? instructions
+      : invited
+        ? "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
+        : "Gruppekoden i lenken er ufullstendig. Skriv inn de 12 tegnene fra læreren.";
+  if (invited) $("name").focus();
+  picker.ontoggle = () => {
+    fetching?.abort();
+    code.disabled = picker.open;
+    $("codeLabel").hidden = picker.open;
+    fileInput.required = picker.open;
+    if (!picker.open) $("name").removeAttribute("list");
+    else $("name").setAttribute("list", choices.id);
+    $("joinHelp").textContent = picker.open
+      ? filePrompt ||
+        "Velg bordfilen du har fått av læreren. Opptaket lagres på din maskin."
+      : instructions;
+  };
   fileInput.onchange = async () => {
     const file = fileInput.files[0];
+    if (file) picker.open = true;
     boardFile = file;
+    filePrompt = "";
     choices.replaceChildren();
     boardData = file && readBoard(file);
     if (!file) return;
@@ -72,13 +104,15 @@ if (local) {
       const b = await boardData;
       if (file !== boardFile) return;
       choices.replaceChildren(...(b.names || []).map((n) => new Option(n)));
-      $("joinHelp").textContent = b.title + " · " + b.task;
+      filePrompt = b.title + " · " + b.task;
+      if (picker.open) $("joinHelp").textContent = filePrompt;
     } catch (e) {
-      if (file === boardFile) $("joinHelp").textContent = e.message;
+      if (file === boardFile) {
+        filePrompt = e.message;
+        if (picker.open) $("joinHelp").textContent = filePrompt;
+      }
     }
   };
-  label.append(fileInput, choices);
-  $("name").parentElement.before(label);
   $("name").value = "";
   const roundInfo = document.createElement("p");
   roundInfo.innerHTML =
@@ -135,12 +169,42 @@ $("join").onsubmit = async (e) => {
     return;
   }
   const btn = $("join").querySelector("button");
+  if (btn.disabled) return;
   btn.disabled = true;
   try {
     if (local) {
-      plan = await (boardFile === fileInput.files[0] && boardData
-        ? boardData
-        : readBoard(fileInput.files[0]));
+      if ($("filePicker").open) {
+        const file = $("boardFile").files[0];
+        if (!file) throw Error("Velg bordfilen fra læreren.");
+        plan = await (boardFile === file && boardData
+          ? boardData
+          : readBoard(file));
+      } else {
+        const code = normalizeGroupCode($("code").value);
+        if (!code) {
+          $("code").focus();
+          throw Error("Gruppekoden skal ha 12 tegn. Sjekk koden fra læreren.");
+        }
+        if (downloaded?.code !== code) {
+          const controller = new AbortController();
+          fetching = controller;
+          $("code").readOnly = $("name").readOnly = true;
+          $("joinHelp").textContent = "Henter oppgaven og bildene …";
+          btn.textContent = "Henter oppgaven …";
+          const board = await fetchGroupBoard(code, {
+            signal: controller.signal,
+            onProgress(part, total) {
+              if (!controller.signal.aborted && total > 1)
+                $("joinHelp").textContent =
+                  "Henter oppgaven · del " + part + " av " + total;
+            },
+          });
+          if (controller.signal.aborted) return;
+          downloaded = { code, board };
+        }
+        plan = downloaded.board;
+        $("joinHelp").textContent = plan.title + " · " + plan.task;
+      }
       setImages(plan.images);
     } else {
       const response = await fetch("./assets/geiranger.jpg");
@@ -151,16 +215,25 @@ $("join").onsubmit = async (e) => {
       ]);
     }
   } catch (e) {
-    $("joinHelp").textContent = e.message;
+    if (!fetching?.signal.aborted) $("joinHelp").textContent = e.message;
     return;
   } finally {
+    fetching = null;
+    $("code").readOnly = $("name").readOnly = false;
     btn.disabled = false;
+    btn.textContent = "Bli med";
   }
   if (local) {
     $("join").hidden = true;
     $("rollCall").hidden = false;
     $("roundTitle").focus();
     $("roundPlan").textContent = plan.title + " · " + name;
+    $("roundTask").textContent = plan.task;
+    $("roundImageCount").hidden = !plan.images.length;
+    $("roundImageCount").textContent =
+      plan.images.length === 1
+        ? "1 oppgavebilde"
+        : plan.images.length + " oppgavebilder";
     $("roundCount").value = String(plan.names?.length || 3);
     return;
   }
@@ -218,7 +291,7 @@ $("roundEntry").onsubmit = (event) => {
   round = readStartCode(plan.group, $("roundCode").value);
   if (!round) {
     $("roundError").textContent =
-      "Sjekk startkoden og at dere har åpnet samme bordfil.";
+      "Sjekk startkoden og at alle har åpnet oppgaven for samme bord.";
     $("roundError").hidden = false;
     $("roundCode").select();
     return;

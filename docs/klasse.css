@@ -354,3 +354,43 @@ progress {
     min-width: 0;
   }
 }
+.group-publication h2,
+.group-publication ol {
+  margin-block: 0;
+}
+.group-publication li + li {
+  margin-top: 0.4rem;
+}
+.publication-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(11rem, auto) auto;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  padding-block: 0.65rem;
+  border-top: 1px solid var(--line);
+}
+.publication-row small {
+  display: block;
+  color: var(--muted);
+}
+.group-share-code {
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  user-select: all;
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .publication-row {
+    grid-template-columns: 1fr auto;
+  }
+  .publication-row .actions {
+    grid-column: 1 / -1;
+  }
+}
+#existingBoardSetup summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+#existingBoardSetup[open] label {
+  margin: 0.75rem 0;
+}

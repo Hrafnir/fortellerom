@@ -24,6 +24,16 @@
     <main class="cafe class-main practice">
       <div class="section-title"><h1>Prøv som elev</h1></div>
       <section id="student" aria-label="Prøveøkt"></section>
+      <template id="localBoardPicker">
+        <details id="filePicker">
+          <summary>Bruk bordfil fra læreren</summary>
+          <label
+            >Bordfil fra læreren
+            <input type="file" accept=".kafebord" id="boardFile" />
+          </label>
+        </details>
+        <datalist id="seatNames"></datalist>
+      </template>
       <section
         class="panel card"
         id="rollCall"
@@ -32,10 +42,16 @@
       >
         <h2 id="roundTitle" tabindex="-1">Start sammen ved bordet</h2>
         <p id="roundPlan"></p>
+        <div id="roundAssignment">
+          <strong>Oppgaven</strong>
+          <p id="roundTask"></p>
+          <small id="roundImageCount" hidden></small>
+        </div>
         <div id="roundChoice">
           <p>
-            Bruk én maskin til opprop. Resten av bordet skriver inn startkoden
-            fra den maskinen.
+            Oppgaven er åpnet. Velg én maskin til oppropet. Den lager en
+            startkode for denne samtalen. De andre ved bordet velger «Jeg har
+            startkode».
           </p>
           <div class="actions">
             <button type="button" id="createRound" class="primary">

@@ -77,25 +77,25 @@ export async function readBoard(file) {
   if (pos !== file.size) invalid();
   return board;
 }
-export async function createBoardArchive(
-  { title, resolution, format, groups },
-  blobs,
-) {
-  const files = groups.map((g, i) => {
-    const boardName = "Bord " + (i + 1);
-    const data = packBoard(
-      {
-        group: crypto.randomUUID(),
-        title: (title + " · " + boardName).slice(0, 120),
-        task: g.task,
-        names: g.names.map((n) => n.slice(0, 60)),
-        resolution,
-        format,
-      },
-      g.images.map((i) => ({ ...i, blob: blobs.get(i.id) })),
-    );
-    return { name: boardName + ".kafebord", input: data };
-  });
+export function localBoards({ title, resolution, format, groups }, blobs) {
+  return groups.map((g, index) => ({
+    plan: {
+      group: crypto.randomUUID(),
+      title: (title + " · Bord " + (index + 1)).slice(0, 120),
+      task: g.task,
+      names: g.names.map((n) => n.slice(0, 60)),
+      resolution,
+      format,
+    },
+    images: g.images.map((i) => ({ ...i, blob: blobs.get(i.id) })),
+  }));
+}
+export async function createBoardArchive(boards, blobs) {
+  if (blobs) boards = localBoards(boards, blobs);
+  const files = boards.map(({ plan, images }, index) => ({
+    name: "Bord " + (index + 1) + ".kafebord",
+    input: packBoard(plan, images),
+  }));
   return downloadZip(files).blob();
 }
 export function downloadBoardArchive(title, archive) {

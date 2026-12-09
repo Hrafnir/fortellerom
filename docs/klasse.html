@@ -33,12 +33,11 @@
       <section id="teacher">
         <div class="section-title">
           <p>
-            Lag én bordfil per gruppe. Hver elev tar opp på sin egen maskin og
-            leverer en elevfil til deg.
+            Del oppgaven med en gruppekode. Hver elev tar opp på sin egen maskin
+            og leverer en elevfil til deg.
           </p>
           <div class="actions">
-            <a class="mode-link" href="./test-elev.html?lokal"
-              >Ta opp med bordfil</a
+            <a class="mode-link" href="./test-elev.html?lokal">Åpne elevsiden</a
             ><a class="mode-link" href="./test-elev.html">Prøv som elev</a>
             <a class="action" id="login" hidden>Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
@@ -51,6 +50,22 @@
           </div>
           <div id="saved"></div>
         </div>
+        <details id="existingBoardSetup">
+          <summary>Lag gruppekoder fra ferdige bordfiler</summary>
+          <label
+            >Bordfiler fra en tidligere nedlasting
+            <input
+              id="existingBoards"
+              type="file"
+              accept=".kafebord"
+              multiple
+            />
+          </label>
+          <button id="shareExistingBoards" type="button">
+            Lag koder for valgte bordfiler
+          </button>
+          <p id="existingBoardState" role="status"></p>
+        </details>
         <form id="plan" class="panel card">
           <h2>Forbered klasseøkten</h2>
           <div class="setup">
@@ -143,15 +158,16 @@
           </section>
           <div id="groupPlans" class="group-grid"></div>
           <div class="actions">
-            <button id="makeBoards" class="primary">
+            <button id="makeGroupCodes" class="primary">Lag gruppekoder</button>
+            <button id="makeBoards">
               Last ned bordfiler for lokale opptak
             </button>
             <button id="create" hidden>Opprett klasseøkt</button>
           </div>
           <p>
-            Pakk ut ZIP-filen. Del samme .kafebord-fil med alle ved bordet
-            sammen med
-            <a href="./test-elev.html?lokal">elevlenken for lokalt opptak</a>.
+            Med gruppekoder publiserer du krypterte oppgavefiler på GitHub. Det
+            krever skrivetilgang til prosjektet. Du kan også gi hvert bord sin
+            .kafebord-fil direkte.
           </p>
           <div class="actions">
             <button id="copyLocalLink" type="button">
@@ -160,6 +176,47 @@
             <a href="./kafe.html#samle">Samle innleverte elevfiler</a>
           </div>
         </form>
+        <section
+          class="panel card group-publication"
+          id="groupCodePanel"
+          hidden
+        >
+          <h2 id="groupCodeTitle" tabindex="-1">Gruppekoder</h2>
+          <label id="groupCodePicker" hidden
+            >Tidligere kodesett på denne maskinen
+            <select id="groupCodeHistory"></select>
+          </label>
+          <ol>
+            <li>Pakk ut ZIP-filen med oppgavefiler til GitHub.</li>
+            <li>
+              <a id="githubUpload" target="_blank" rel="noopener noreferrer"
+                >Åpne opplastingen på GitHub</a
+              >, dra inn alle .bin-filene i <code>docs/gruppefiler</code> og
+              velg <strong>Commit changes</strong>.
+            </li>
+            <li>
+              Når GitHub Pages er ferdig med publiseringen, sjekk filene her.
+              Del <a href="./test-elev.html?lokal">elevsiden</a> og gruppekoden,
+              eller kopier bordets elevlenke.
+            </li>
+          </ol>
+          <div class="actions">
+            <button id="checkGroupFiles" type="button">
+              Sjekk publisering
+            </button>
+            <button id="downloadGroupUpload" type="button">
+              Last ned oppgavefiler til GitHub
+            </button>
+            <button id="downloadGroupCodes" type="button">
+              Last ned privat kodeoversikt
+            </button>
+          </div>
+          <p id="groupCodeState" role="status"></p>
+          <div id="groupCodeList"></div>
+          <button id="forgetGroupCodes" class="subtle" type="button">
+            Fjern kodesettet fra denne maskinen
+          </button>
+        </section>
         <a id="serverLink" href="?server">Åpne tidligere serverøkter</a>
         <section id="dashboard" hidden>
           <div class="section-title">

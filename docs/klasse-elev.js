@@ -1,4 +1,5 @@
 import { startCopy, copyLibrary } from "./kafe-elevfil.js";
+import { normalizeGroupCode } from "./kafe-gruppepakke.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard } from "./kafe-board.js";
@@ -36,6 +37,20 @@ async function localDB(key, op, value) {
   });
 }
 export function studentMode(message) {
+  function localInvite(input) {
+    const code = normalizeGroupCode(input);
+    if (!code) return null;
+    const url = new URL("./test-elev.html?lokal", location.href);
+    url.hash = "gruppe=" + code;
+    return url.href;
+  }
+  const invitation = localInvite(
+    new URLSearchParams(location.hash.slice(1)).get("gruppe"),
+  );
+  if (invitation) {
+    location.replace(invitation);
+    return;
+  }
   const copies = copyLibrary($("student"));
   let copy,
     group,
@@ -405,6 +420,11 @@ export function studentMode(message) {
     e.preventDefault();
     const code = $("code").value.toUpperCase().replace(/[-\s]/g, ""),
       name = $("name").value.trim();
+    const local = localInvite(code);
+    if (local) {
+      location.assign(local);
+      return;
+    }
     if (!name) {
       message("Skriv navnet ditt for å bli med.");
       $("name").focus();

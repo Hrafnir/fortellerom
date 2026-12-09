@@ -34,13 +34,23 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Klasserommet på GitHub Pages åpner rett i lokalt oppsett. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. Fordelingen brukes både i lokale bordfiler og i klasseøkter med gruppekoder. Del bordfilene og elevlenken fra lærersiden.
+Klasserommet på GitHub Pages åpner rett i lokalt oppsett. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som skal ha hvert bords gruppekode. Du kan også dele lokale bordfiler.
 
 Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved lokalt opptak starter eleven med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
 Læreren velger 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
 Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filvelgeren flere ganger. Hvert nytt valg legges til listen. Du kan fjerne enkeltbilder før du oppretter klasseøkten eller laster ned bordfilene. Fellesoppgaven og hvert bord har hver sin bildeliste. Antallet bilder har ingen fast grense i appen. Store samlinger trenger mer plass på maskinene og mer tid til overføring.
+
+### Del oppgaven med gruppekode på GitHub Pages
+
+1. Lag oppgaven på lærersiden og velg **Lag gruppekoder**. Læreren får én kode og elevlenke per bord samt en ZIP med krypterte oppgavefiler. Den delbare pakken inneholder oppgavetekst, bilder og opptaksinnstillinger. Klasselisten blir på lærerens maskin.
+2. Pakk ut ZIP-filen og legg `.bin`-filene i `docs/gruppefiler/` på publiseringsgrenen. Lærersiden lenker til riktig mappe på GitHub. Dette steget krever skrivetilgang til repoet. Behold kodeoversikten lokalt. GitHub publiserer filene når endringen er lagret. [Slik lastes filer opp på GitHub](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
+3. Velg **Sjekk publisering** på lærersiden. Når filene er tilgjengelige, del **elevlenken og koden** med bordet. Alle som får koden kan hente det bordets oppgave. Eleven taster koden eller bruker bordets direkte lenke. Eleven ser oppgaven og antall bilder når de er hentet. Deretter gjør elevene opprop og deler en startkode for selve opptaksrunden. Opptaket leveres som en lokal `.kafe`-fil.
+
+Har du allerede bordfilene fra en tidligere forberedelse, kan du velge **Lag gruppekoder fra ferdige bordfiler** og åpne de utpakkede `.kafebord`-filene. Deretter følger du publiseringen fra trinn 2.
+
+Prøv med den offentlige demokoden **DEM-234-FJR-567**. Den åpner et prøvebord med en oppgave om fjorden. [Åpne elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal)
 
 ### Samle elevfiler uten skylagring
 

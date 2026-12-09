@@ -7,7 +7,7 @@ export function pupilView({ practice = false, code = "" } = {}) {
     <form id="join" class="panel card">
       <h2>Finn kafébordet ditt</h2>
       <p id="joinHelp"></p>
-      <label id="codeLabel">Gruppekode<input id="code" required maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX"></label>
+      <label id="codeLabel">Gruppekode<input id="code" required maxlength="24" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX"></label>
       <label>Ditt navn<input id="name" required maxlength="60" autocomplete="given-name"></label>
       <button class="primary">Bli med</button>
       <details id="recordInfo"><summary>Læreren får opptaket av deg og tavlen din</summary>
@@ -53,7 +53,8 @@ export function pupilView({ practice = false, code = "" } = {}) {
   else {
     const a = document.createElement("a");
     a.href = "./test-elev.html?lokal";
-    a.textContent = "Har du fått en bordfil? Åpne lokalt opptak";
+    a.textContent =
+      "Har du en gruppekode på 12 tegn eller en bordfil? Åpne lokalt opptak";
     $("join").append(a);
   }
 }
