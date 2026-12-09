@@ -44,6 +44,84 @@
   gap: 9px;
   align-content: start;
 }
+.seating-setup {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.seating-setup h2,
+.seating-setup p {
+  margin: 0;
+}
+.seating-setup textarea {
+  max-width: 680px;
+  font-size: 1rem;
+}
+.seating-setup .actions {
+  margin-top: 4px;
+}
+#rosterHelp,
+#seatMessage {
+  font-size: 0.9rem;
+}
+#seatMessage:empty,
+#moveHint:empty {
+  display: none;
+}
+#seatMessage:not(:empty) {
+  color: var(--ink);
+  font-weight: 600;
+}
+#groupPlans {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr));
+}
+.seat-list {
+  display: grid;
+  gap: 6px;
+}
+.seat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 4px;
+  align-items: center;
+}
+.seat-row:has(.seat-name:placeholder-shown) {
+  grid-template-columns: 1fr;
+}
+.seat-row button {
+  padding: 6px 8px;
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+.seat-row.drop-seat {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 8px;
+  background: #e9f1e9;
+}
+.seat-move[draggable="true"] {
+  cursor: grab;
+}
+.seat-move:active {
+  cursor: grabbing;
+}
+.seat-row.is-locked .seat-lock {
+  background: var(--accent);
+  color: white;
+}
+.seat-row.is-locked .seat-name {
+  background: #e9f1e9;
+}
+#moveTitle {
+  margin: 0;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
+}
+#moveHint {
+  color: var(--muted);
+  margin: 10px 0 0;
+}
 .group-plan legend {
   padding: 0 5px;
   font-weight: 700;
@@ -220,6 +298,11 @@ progress {
   }
 }
 @media (max-width: 650px) {
+  .topbar,
+  .topbar nav {
+    flex-wrap: wrap;
+  }
+
   .metrics {
     grid-template-columns: 1fr 1fr;
   }

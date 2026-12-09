@@ -2,6 +2,7 @@ import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
 import { downloadBoards } from "./kafe-bord.js";
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
+import { seatPlanner } from "./klasse-plassering.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
 import { prepareImage } from "./kafe-room.js";
@@ -52,11 +53,9 @@ const field = (title, control) => {
 };
 const fields = Array.from({ length: 10 }, (_, i) => {
   const box = el("fieldset", "group-plan"),
-    names = el("textarea"),
+    seats = el("div", "seat-list"),
     task = el("textarea"),
     pics = el("input");
-  names.rows = 2;
-  names.placeholder = "Ett navn per linje";
   task.rows = 3;
   task.maxLength = 3000;
   pics.type = "file";
@@ -64,15 +63,11 @@ const fields = Array.from({ length: 10 }, (_, i) => {
   pics.accept = "image/jpeg,image/png,image/webp,image/avif";
   const taskField = field("Oppgave", task),
     picField = field("Oppgavebilder", pics);
-  box.append(
-    el("legend", "", "Bord " + (i + 1)),
-    field("Elever (valgfritt)", names),
-    taskField,
-    picField,
-  );
+  box.append(el("legend", "", "Bord " + (i + 1)), seats, taskField, picField);
   $("groupPlans").append(box);
-  return { box, names, task, pics, taskField, picField };
+  return { seats, task, pics, taskField, picField };
 });
+const planner = seatPlanner(fields.map((g) => g.seats));
 function layout(isCommon) {
   common = isCommon;
   $("commonFields").hidden = !common;
@@ -88,22 +83,6 @@ function layout(isCommon) {
 $("common").onclick = () => layout(true);
 $("different").onclick = () => layout(false);
 layout(true);
-const split = (text) =>
-  text
-    .split(/\r?\n/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-$("distribute").onclick = () => {
-  const names = split($("names").value);
-  if (names.length > 30) {
-    message("Klasselisten har mer enn 30 navn.");
-    return;
-  }
-  fields.forEach(
-    (g, i) => (g.names.value = names.slice(i * 3, i * 3 + 3).join("\n")),
-  );
-  message(names.length + " navn fordelt på bordene.");
-};
 $("minutes").oninput = () => {
   $("estimate").textContent =
     "Beregnet opptaksplass for 30 elever · " +
@@ -187,6 +166,7 @@ $("plan").onsubmit = (e) => {
       $("login").focus();
       return;
     }
+    const assigned = planner.groups();
     const images = new Map();
     async function transform(files) {
       if (files.length > 12)
@@ -202,9 +182,8 @@ $("plan").onsubmit = (e) => {
     }
     const shared = common ? await transform($("commonPics").files) : [],
       groups = [];
-    for (const g of fields) {
-      const names = split(g.names.value);
-      if (names.length > 3) throw Error("Hvert bord har tre elevplasser.");
+    for (const [index, g] of fields.entries()) {
+      const names = assigned[index];
       groups.push({
         task: (common ? $("commonTask") : g.task).value.trim(),
         names,

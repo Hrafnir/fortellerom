@@ -107,15 +107,34 @@
                 accept="image/jpeg,image/png,image/webp,image/avif"
             /></label>
           </div>
-          <details>
-            <summary>Fordel en klasseliste på bordene</summary>
-            <label
-              >Ett navn per linje<textarea
-                id="names"
-                rows="4"
-              ></textarea></label
-            ><button type="button" id="distribute">Fordel tre og tre</button>
-          </details>
+          <section
+            class="seating-setup"
+            id="elevfordeling"
+            aria-labelledby="seatingTitle"
+          >
+            <h2 id="seatingTitle">Fordel elever på bordene</h2>
+            <label for="names">Klasseliste</label>
+            <textarea
+              id="names"
+              rows="4"
+              aria-describedby="rosterHelp"
+              placeholder="Lim inn navn fra Excel, én elev per rad"
+            ></textarea>
+            <p id="rosterHelp">
+              Du kan også skrive navn direkte ved bordene. Bruk Lås for å
+              beholde en plass ved neste trekning. Klikk på Flytt eller dra
+              Flytt-knappen til en annen plass.
+            </p>
+            <div class="actions">
+              <button type="button" id="distribute" class="primary">
+                Fordel tilfeldig
+              </button>
+              <button type="button" id="inOrder">
+                Fordel i listens rekkefølge
+              </button>
+            </div>
+            <p id="seatMessage" role="status"></p>
+          </section>
           <div id="groupPlans" class="group-grid"></div>
           <div class="actions">
             <button id="create" class="primary">Opprett klasseøkt</button
@@ -188,6 +207,20 @@
         </section>
       </section>
       <section id="student" hidden></section>
+      <dialog id="moveSeat" aria-labelledby="moveTitle">
+        <form method="dialog" id="moveForm">
+          <h2 id="moveTitle">Flytt elev</h2>
+          <label>Til bord<select id="moveBoard" required></select></label>
+          <label>Til plass<select id="moveTarget" required></select></label>
+          <p id="moveHint" aria-live="polite"></p>
+          <div class="dialog-actions">
+            <button id="moveCancel" type="button">Avbryt</button>
+            <button id="moveConfirm" class="primary" disabled>
+              Flytt elev
+            </button>
+          </div>
+        </form>
+      </dialog>
     </main>
     <script type="module" src="./klasse.js"></script>
   </body>

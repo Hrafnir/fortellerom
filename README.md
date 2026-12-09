@@ -34,7 +34,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn en klasseliste for å fordele navn tre og tre. Hvert bord får en egen kode og elevlenke. Elevene bruker navn og gruppekode.
+Logg inn som lærer med Fortellerom-eierens ChatGPT-konto. Velg felles oppgave eller skriv én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. Fordelingen brukes både i lokale bordfiler og i klasseøkter med gruppekoder. Hvert bord i en klasseøkt får en egen kode og elevlenke.
 
 Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. I klasseøkten bekrefter eleven med **Jeg er klar**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
