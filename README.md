@@ -34,8 +34,8 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ### Enkel samtale med elevenes egne bilder
 
-1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og én kode per bord. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
-2. Elevene skriver kode og navn, velger **Automatisk med gruppekoden** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til tre.
+1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **gruppekode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
+2. Elevene skriver først klassekoden, deretter gruppekoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De velger **Automatisk med kodene** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til tre.
 3. Én elev kan velge en PNG før innmelding eller bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde på den elevens skjerm, også når andre velger det igjen. Under galleriet kan eleven vise bildet igjen.
 4. Hver elev klargjør kamera og mikrofon og trykker **Felles start** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
 5. Hver elev avslutter sitt eget opptak og leverer den nedlastede `.kafe`-filen. Åpne **Samle elevfiler** og velg filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
@@ -50,7 +50,7 @@ Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel el
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Under **Fordel elever eller forbered oppgaver og bilder** kan læreren velge felles oppgave eller skrive én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som skal ha hvert bords gruppekode. Du kan også dele lokale bordfiler.
+Under **Fordel elever eller forbered oppgaver og bilder** kan læreren velge felles oppgave eller skrive én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som sitter ved hvert bord. Du kan også dele lokale bordfiler.
 
 Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved felles opptak bekrefter eleven med **Felles start**, ved separat opptak med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
@@ -58,20 +58,20 @@ Den enkle samtalen bruker 360p med automatisk filmformat. For forhåndslagde opp
 
 Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filvelgeren flere ganger. Hvert nytt valg legges til listen. Du kan fjerne enkeltbilder før du oppretter klasseøkten eller laster ned bordfilene. Fellesoppgaven og hvert bord har hver sin bildeliste. Antallet bilder har ingen fast grense i appen. Store samlinger trenger mer plass på maskinene og mer tid til overføring.
 
-### Del oppgaven med gruppekode på GitHub Pages
+### Del oppgaven med en oppgavekode på GitHub Pages
 
-1. Lag oppgaven på lærersiden og velg **Lag gruppekoder**. Læreren får én kode og elevlenke per bord samt en ZIP med krypterte oppgavefiler. Den delbare pakken inneholder oppgavetekst, bilder og opptaksinnstillinger. Klasselisten blir på lærerens maskin.
+1. Lag oppgaven på lærersiden og velg **Lag oppgavekoder**. Læreren får én kode og elevlenke per bord samt en ZIP med krypterte oppgavefiler. Den delbare pakken inneholder oppgavetekst, bilder og opptaksinnstillinger. Klasselisten blir på lærerens maskin.
 2. Pakk ut ZIP-filen og legg `.bin`-filene i `docs/gruppefiler/` på publiseringsgrenen. Lærersiden lenker til riktig mappe på GitHub. Dette steget krever skrivetilgang til repoet. Behold kodeoversikten lokalt. GitHub publiserer filene når endringen er lagret. [Slik lastes filer opp på GitHub](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
 3. Velg **Sjekk publisering** på lærersiden. Når filene er tilgjengelige, del **elevlenken og koden** med bordet. Alle som får koden kan hente det bordets oppgave. Ved felles start åpner koden bordet med oppgave og bilder. Hver elev leverer en lokal `.kafe`-fil.
 
-Har du allerede bordfilene fra en tidligere forberedelse, kan du velge **Lag gruppekoder fra ferdige bordfiler** og åpne de utpakkede `.kafebord`-filene. Deretter følger du publiseringen fra trinn 2.
+Har du allerede bordfilene fra en tidligere forberedelse, kan du velge **Lag oppgavekoder fra ferdige bordfiler** og åpne de utpakkede `.kafebord`-filene. Deretter følger du publiseringen fra trinn 2.
 
-Prøv med den offentlige demokoden **DEM-234-FJR-567**. Den åpner et prøvebord med en oppgave om fjorden. [Åpne elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal)
+Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med den offentlige demokoden **DEM-234-FJR-567**. Den åpner et prøvebord med en oppgave om fjorden. [Åpne elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal)
 
 ### Samle elevfiler uten skylagring
 
 1. Fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle ved bordet. **Kopier elevlenke for lokalt opptak** gir en felles lenke for hele klassen.
-2. Hver elev åpner lenken, velger bordfil og skriver navnet sitt. Tilkoblede elever bruker **Felles start** som beskrevet over. Hvis gruppen velger **Ta opp hver for oss**, velger én maskin **Lag startkode** og angir antall elever. Alle som deltar trykker **Jeg er klar** på den maskinen. De andre maskinene bruker **Jeg har startkode**.
+2. Hver elev åpner lenken, velger **Har du fått en oppgavekode eller en bordfil?** og **Bruk en bordfil (.kafebord)**, velger filen og skriver navnet sitt. Tilkoblede elever bruker **Felles start** som beskrevet over. Hvis gruppen velger **Ta opp hver for oss**, velger én maskin **Lag startkode** og angir antall elever. Alle som deltar trykker **Jeg er klar** på den maskinen. De andre maskinene bruker **Jeg har startkode**.
 3. Ved separat opptak klargjør elevene kamera og mikrofon og trykker **Start mitt opptak** på hver sin maskin. Når alle tar opp, teller én elev høyt til tre og alle trykker **Sett synkmerke** på tre.
 4. Hver elev avslutter og leverer den nedlastede `.kafe`-filen til læreren. Under **Elevfiler på denne maskinen** kan eleven hente en ny kopi fra samme nettleserprofil. Etter et avbrudd kan de delene som rakk å bli lagret, hentes på nytt.
 5. Velg **Samle elevfiler** og marker filene fra hele klassen. Appen bruker bord- og runde-ID til å skille samtalene og kontrollerer SHA-256 på nye filer. Den varsler om manglende spor, gjentatte kopier og skadde filer. Hvis en elev leverer senere, kan du legge til elevfilen i samme nettleserprofil. Da får bordet en ny prosjektversjon, og tidligere klipp og notater blir liggende i forrige versjon. Et felles synkmerke plasserer sporene på tidslinjen. Hvis et merke mangler, vises hvilke spor som bruker maskinens klokke. Under **Juster synkmerker** kan du finne samme lyd i hvert opptak. Velg **Last ned øktfil** for å beholde det samlede bordprosjektet med lærernotater.

@@ -353,6 +353,40 @@ progress {
 #code {
   width: 100%;
 }
+#codePair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 3vw, 20px);
+}
+#codePair label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  font-size: clamp(0.84rem, 3.7vw, 1rem);
+}
+#codePair b {
+  display: inline-grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  background: #e2efea;
+  color: var(--accent);
+  border-radius: 50%;
+}
+#codePair input {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+  font: 700 clamp(1.25rem, 5vw, 1.6rem) ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  padding: 0.48em 0.2em;
+}
+#taskPicker > summary {
+  margin-bottom: 0;
+}
+#taskPicker[open] > * + * {
+  margin-top: 12px;
+}
 #pupilState:not(:empty) {
   color: var(--ink);
   background: #e1eee1;
@@ -488,10 +522,28 @@ progress {
   margin-block: 0.4rem;
 }
 #conversationResult h3 {
-  margin: 1rem 0 0;
+  margin: 0 0 0.75rem;
+}
+#conversationClass {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #e5efe0;
+  color: var(--ink);
+}
+#classCodeDisplay {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  letter-spacing: 0.12em;
+}
+#conversationClass span {
+  color: var(--muted);
 }
 #conversationState {
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 #conversationState:empty {
   display: none;
@@ -503,16 +555,30 @@ progress {
 #conversationCodes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 0 1.5rem;
+  gap: 0.65rem;
   margin-block: 0.8rem;
 }
 .conversation-row {
   display: grid;
   align-items: center;
-  grid-template-columns: 1fr auto auto;
-  gap: 0.65rem;
-  border-top: 1px solid var(--line);
-  padding-block: 0.7rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.85rem;
+}
+.conversation-row a {
+  justify-self: start;
+  font-size: 0.9rem;
+}
+.conversation-digits {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  text-align: center;
+}
+.conversation-digits code {
+  font-size: 1.6rem;
+  letter-spacing: 0.08em;
 }
 .conversation-row small {
   display: block;

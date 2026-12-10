@@ -1,5 +1,7 @@
 import {
+  createClassCode,
   createConversationCode,
+  isCodePart,
   readConversationCode,
 } from "./kafe-samtalekode.js";
 import { el } from "./view.js";
@@ -38,6 +40,7 @@ export function setupConversationCodes(pupilURL, assignedTables) {
     result.hidden = !set;
     if (!set) return;
     $("conversationTitle").textContent = "Samtalekoder · " + setLabel(set);
+    $("classCodeDisplay").textContent = set.classCode;
     $("conversationSets").replaceChildren(
       ...[...sets.values()]
         .sort((a, b) => b.created - a.created)
@@ -51,7 +54,11 @@ export function setupConversationCodes(pupilURL, assignedTables) {
         heading.append(el("strong", "", "Bord " + t.number));
         if (t.names?.length)
           heading.append(el("small", "", t.names.join(", ")));
-        const code = el("code", "group-share-code", t.code);
+        const code = el("div", "conversation-digits");
+        code.append(
+          el("small", "", "Gruppekode"),
+          el("code", "group-share-code", t.code.slice(-4)),
+        );
         const open = el("a", "", "Åpne bord " + t.number);
         open.dataset.pupilLink = t.code;
         open.href = pupilURL(t.code);
@@ -71,11 +78,18 @@ export function setupConversationCodes(pupilURL, assignedTables) {
         if (
           set?.id === key.slice(prefix.length) &&
           Number.isFinite(set.created) &&
+          isCodePart(set.classCode) &&
           Array.isArray(set.tables) &&
           set.tables.length &&
-          set.tables.every(
-            (t) => readConversationCode(t.code)?.number === t.number,
-          )
+          set.tables.every((t) => {
+            const parsed = readConversationCode(t.code);
+            return (
+              parsed &&
+              parsed.code === t.code &&
+              parsed.number === t.number &&
+              t.code.startsWith(set.classCode + "-")
+            );
+          })
         )
           sets.set(set.id, set);
       } catch {
@@ -89,20 +103,20 @@ export function setupConversationCodes(pupilURL, assignedTables) {
     [...sets.values()].sort((a, b) => b.created - a.created)[0];
   show(latest());
   function generate(tables) {
-    const used = new Set(
-      [...sets.values()].flatMap((set) => set.tables.map((t) => t.code)),
-    );
+    const usedClasses = new Set([...sets.values()].map((set) => set.classCode));
+    let classCode;
+    do {
+      classCode = createClassCode();
+    } while (usedClasses.has(classCode));
     const set = {
       id: crypto.randomUUID(),
       created: Date.now(),
-      tables: tables.map(({ number, names }) => {
-        let code;
-        do {
-          code = createConversationCode(number, names?.length || 0);
-        } while (used.has(code));
-        used.add(code);
-        return { number, names, code };
-      }),
+      classCode,
+      tables: tables.map(({ number, names }) => ({
+        number,
+        names,
+        code: createConversationCode(number, names?.length || 0, classCode),
+      })),
     };
     sets.set(set.id, set);
     show(set);
@@ -147,11 +161,15 @@ export function setupConversationCodes(pupilURL, assignedTables) {
     status("");
   };
   $("copyConversationCodes").onclick = () => {
-    const lines = active.tables.map((t) => "Bord " + t.number + " · " + t.code);
-    copy(
-      [pupilURL(), "", ...lines].join("\n"),
-      "Elevlenken og samtalekodene er kopiert.",
-    );
+    const lines = [
+      pupilURL(),
+      "",
+      "Klassekode " + active.classCode,
+      "",
+      "Gruppekoder",
+      ...active.tables.map((t) => "Bord " + t.number + " · " + t.code.slice(-4)),
+    ];
+    copy(lines.join("\n"), "Elevlenken og samtalekodene er kopiert.");
   };
   $("forgetConversation").onclick = () => {
     if (

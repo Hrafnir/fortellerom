@@ -299,7 +299,7 @@ $("shareExistingBoards").onclick = () =>
       );
       await showPublication(selectedPublication);
       state(
-        "Gruppekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
+        "Oppgavekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
       );
     } catch (error) {
       state(error.message);
@@ -311,7 +311,7 @@ $("copyLocalLink").onclick = async () => {
   try {
     await navigator.clipboard.writeText(localPupilURL());
     message(
-      "Elevlenken er kopiert. Del den sammen med gruppekoden eller bordfilen.",
+      "Elevlenken er kopiert. Del også kodene eller bordfilen med elevene.",
     );
   } catch {
     message(localPupilURL());
@@ -326,7 +326,7 @@ async function deliverLocal(draft, withCodes) {
     );
     await showPublication(draft.publication);
     message(
-      "Gruppekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
+      "Oppgavekodene er klare. Publiser oppgavefilene på GitHub før elevene bruker dem.",
     );
   } else {
     draft.archive ||= await createBoardArchive(draft.boards);

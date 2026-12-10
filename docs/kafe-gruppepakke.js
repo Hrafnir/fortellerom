@@ -10,7 +10,7 @@ const envelopeSize = 4 + 12 + 16; // signature, random GCM IV and GCM tag
 const publishedFolder = new URL("./gruppefiler/", import.meta.url);
 const invalidCode = () =>
   Error(
-    "Gruppekoden skal ha 12 bokstaver eller tall. Sjekk koden fra læreren.",
+    "Oppgavekoden skal ha 12 bokstaver eller tall. Sjekk koden fra læreren.",
   );
 const damaged = () =>
   Error(

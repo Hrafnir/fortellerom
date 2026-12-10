@@ -1,6 +1,7 @@
 import { createGroupRoom } from "./kafe-grupperom.js";
 import { createManualTransport } from "./kafe-direkte.js";
 import { createGroupBoard } from "./kafe-gruppetavle.js";
+import { conversationLabel } from "./kafe-samtalekode.js";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,9 @@ export function openGroupDesk({
 }) {
   $("workspace").before($("groupDeskTemplate").content.cloneNode(true));
   if (code) {
-    $("lobbyCode").textContent = "Gruppekode " + code;
+    $("lobbyCode").textContent = group.startsWith("samtale/")
+      ? conversationLabel(code)
+      : "Oppgavekode " + code;
     $("lobbyCode").hidden = false;
   }
   const id = crypto.randomUUID();
@@ -141,7 +144,7 @@ export function openGroupDesk({
     $("switchHelp").textContent = direct
       ? "Hvis gruppen vil bruke PeerJS til å finne hverandre, velger alle automatisk tilkobling."
       : (code
-          ? "Sjekk at alle ser samme gruppekode."
+          ? "Sjekk at alle ved bordet ser de samme kodene."
           : "Sjekk at alle har åpnet samme bordfil.") +
         " Med direkte tilkobling inviterer én elev de andre på lokalnettet.";
     $("switchConnection").textContent = direct

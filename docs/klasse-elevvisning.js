@@ -54,7 +54,7 @@ export function pupilView({ practice = false, code = "" } = {}) {
     const a = document.createElement("a");
     a.href = "./test-elev.html?lokal";
     a.textContent =
-      "Har du en samtalekode, en oppgavekode på 12 tegn eller en bordfil? Åpne elevsiden";
+      "Har du klassekode og gruppekode, en oppgavekode eller en bordfil? Åpne elevsiden";
     $("join").append(a);
   }
 }

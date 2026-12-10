@@ -113,7 +113,7 @@ export function groupCodePanel(pupilURL, onForget) {
     current = record;
     $("groupCodePanel").hidden = false;
     $("checkGroupFiles").disabled = false;
-    $("groupCodeTitle").textContent = "Gruppekoder · " + record.title;
+    $("groupCodeTitle").textContent = "Oppgavekoder · " + record.title;
     const history = $("groupCodeHistory");
     history.replaceChildren(
       ...[...sets.values()]
@@ -194,7 +194,7 @@ export function groupCodePanel(pupilURL, onForget) {
         current = checking = null;
         $("groupCodeList").replaceChildren();
         $("groupCodeHistory").replaceChildren();
-        $("groupCodeTitle").textContent = "Gruppekoder";
+        $("groupCodeTitle").textContent = "Oppgavekoder";
         $("groupCodePanel").hidden = true;
         $("makeGroupCodes").focus();
         $("message").textContent =

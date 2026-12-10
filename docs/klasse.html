@@ -59,14 +59,14 @@
         <section class="panel card" id="conversationSetup">
           <h2>Start en kafédialog</h2>
           <p>
-            Gi hvert bord én kode. Elevene deler bilder, tegner på samme tavle
-            og starter opptaket sammen. Hver elev leverer sin egen fil.
+            Hele klassen får samme klassekode. Hvert bord får sin egen
+            gruppekode. Begge kodene har fire tegn.
           </p>
           <form id="conversationForm" class="actions">
             <label>Antall bord<select id="conversationCount"></select></label>
             <label>Tilkobling i elevlenkene
               <select id="conversationMethod">
-                <option value="auto">Automatisk med gruppekoden</option>
+                <option value="auto">Automatisk med kodene</option>
                 <option value="direct">Direkte på samme nett</option>
                 <option value="local">Ta opp hver for oss</option>
               </select>
@@ -77,9 +77,15 @@
           </form>
           <div id="conversationResult" hidden>
             <h3 id="conversationTitle" tabindex="-1">Samtalekoder</h3>
+            <div id="conversationClass">
+              <strong>Klassekode</strong>
+              <code id="classCodeDisplay" class="group-share-code"></code>
+              <span>Felles for alle bord</span>
+            </div>
             <p>
-              Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a> og koden til
-              hvert bord. Bruk nye koder for hver samtale.
+              Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a>.
+              Elevene skriver først klassekoden, så gruppekoden til bordet sitt.
+              Lag nye koder for hver samtale.
             </p>
             <div id="conversationCodes"></div>
             <div class="actions">
@@ -110,7 +116,7 @@
         <details id="preparedSetup">
           <summary>Fordel elever eller forbered oppgaver og bilder</summary>
           <details id="existingBoardSetup">
-            <summary>Lag gruppekoder fra ferdige bordfiler</summary>
+            <summary>Lag oppgavekoder fra ferdige bordfiler</summary>
             <label
               >Bordfiler fra en tidligere nedlasting
               <input
@@ -221,7 +227,7 @@
             </button>
             <div class="actions">
               <button id="makeGroupCodes" class="primary">
-                Lag gruppekoder
+                Lag oppgavekoder
               </button>
               <button id="makeBoards">
                 Last ned bordfiler for lokale opptak
@@ -229,7 +235,7 @@
               <button id="create" hidden>Opprett klasseøkt</button>
             </div>
             <p>
-              Med gruppekoder publiserer du krypterte oppgavefiler på GitHub.
+              Med oppgavekoder på 12 tegn publiserer du krypterte oppgavefiler på GitHub.
               Det krever skrivetilgang til prosjektet. Du kan også gi hvert bord
               sin .kafebord-fil direkte.
             </p>
@@ -245,7 +251,7 @@
             id="groupCodePanel"
             hidden
           >
-            <h2 id="groupCodeTitle" tabindex="-1">Gruppekoder</h2>
+            <h2 id="groupCodeTitle" tabindex="-1">Oppgavekoder</h2>
             <label id="groupCodePicker" hidden
               >Tidligere kodesett på denne maskinen
               <select id="groupCodeHistory"></select>
@@ -261,7 +267,7 @@
               <li>
                 Når GitHub Pages er ferdig med publiseringen, sjekk filene her.
                 Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a> og
-                gruppekoden, eller kopier bordets elevlenke.
+                oppgavekoden, eller kopier bordets elevlenke.
               </li>
             </ol>
             <div class="actions">

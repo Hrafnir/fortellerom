@@ -14,6 +14,7 @@ import { readBoard } from "./kafe-bord.js";
 import { createStartCode, readStartCode } from "./kafe-startkode.js";
 import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
 import { readConversationCode } from "./kafe-samtalekode.js";
+import { setupCodePair, readCodePair } from "./klasse-kodefelt.js";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
 import { openGroupDesk } from "./klasse-gruppebord.js";
 
@@ -138,48 +139,59 @@ if (local) {
     }[$("joinMethod").value];
   };
   const code = $("code"),
+    task = $("taskPicker"),
     picker = $("filePicker"),
     fileInput = $("boardFile");
+  $("codeLabel").firstChild.textContent = "Oppgavekode (12 tegn)";
+  picker.before($("codeLabel"));
   Object.assign(code, {
-    placeholder: "XXXX-XXXX",
+    placeholder: "XXX-XXX-XXX-XXX",
     maxLength: 32,
     required: true,
     spellcheck: false,
-    value: invitation || "",
   });
-  $("codeLabel").hidden = false;
   const choices = $("seatNames");
   let filePrompt = "";
   const instructions =
-    "Skriv koden fra læreren og navnet ditt. Har du bilder til samtalen, kan du velge dem her.";
+    "Skriv først klassekoden, så gruppekoden til bordet ditt. Begge har fire tegn.";
   const quickInvite = readConversationCode(invitation);
   const packageInvite = normalizeGroupCode(invitation);
   const invited = quickInvite || packageInvite;
-  if (quickInvite) code.value = quickInvite.code;
-  else if (packageInvite) code.value = packageInvite.match(/.{3}/g).join("-");
-  $("joinHelp").textContent =
-    invitation === null
-      ? instructions
-      : invited
-        ? quickInvite
-          ? "Koden er fylt ut for bord " +
-            quickInvite.number +
-            ". Skriv navnet ditt og trykk «Bli med»."
-          : "Gruppekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
-        : "Sjekk koden i lenken, eller skriv inn koden fra læreren.";
+  setupCodePair(quickInvite, instructions);
+  if (packageInvite) {
+    code.value = packageInvite.match(/.{3}/g).join("-");
+    task.open = true;
+  }
+  updateEntryMode();
+  if (quickInvite)
+    $("joinHelp").textContent =
+      "Begge kodene er fylt ut for bord " +
+      quickInvite.number +
+      ". Skriv navnet ditt og trykk «Bli med».";
+  else if (invitation !== null && !packageInvite)
+    $("joinHelp").textContent =
+      "Lenken er ugyldig. Be læreren om klassekode og gruppekode.";
   if (invited) requestAnimationFrame(() => $("name").focus());
   function updateEntryMode() {
     fetching?.abort();
-    const usingFile = picker.open && fileInput.files.length > 0;
-    code.disabled = usingFile;
-    $("codeLabel").hidden = usingFile;
+    const usingFile = task.open && picker.open && fileInput.files.length > 0;
+    $("codePair").hidden = task.open;
+    $("classCode").disabled = $("groupCode").disabled = task.open;
+    $("codeLabel").hidden = code.disabled = !task.open || usingFile;
     if (!usingFile) $("name").removeAttribute("list");
     else $("name").setAttribute("list", choices.id);
-    $("joinHelp").textContent = picker.open
-      ? filePrompt ||
-        "En bordfil (.kafebord) inneholder oppgaven og erstatter gruppekoden. For PNG og andre bilder, bruk «Legg til bilder»."
-      : instructions;
+    const help = $("joinHelp");
+    if (!task.open) help.textContent = instructions;
+    else if (picker.open)
+      help.textContent =
+        filePrompt ||
+        "Velg bordfilen fra læreren. For PNG og andre bilder, bruk «Legg til bilder».";
+    else
+      help.textContent = code.value
+        ? "Oppgavekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
+        : "Skriv oppgavekoden fra læreren eller velg en bordfil. Lukk dette feltet for å bruke klassekode og gruppekode.";
   }
+  task.ontoggle = updateEntryMode;
   picker.ontoggle = updateEntryMode;
   fileInput.onchange = async () => {
     const file = fileInput.files[0];
@@ -193,6 +205,7 @@ if (local) {
     ) {
       fileInput.value = "";
       picker.open = false;
+      task.open = !!code.value;
       updateEntryMode();
       await addPupilFiles([file]);
       return;
@@ -207,11 +220,11 @@ if (local) {
       if (file !== boardFile) return;
       choices.replaceChildren(...(b.names || []).map((n) => new Option(n)));
       filePrompt = b.title + " · " + b.task;
-      if (picker.open) $("joinHelp").textContent = filePrompt;
+      if (task.open && picker.open) $("joinHelp").textContent = filePrompt;
     } catch (e) {
       if (file === boardFile) {
         filePrompt = e.message;
-        if (picker.open) $("joinHelp").textContent = filePrompt;
+        if (task.open && picker.open) $("joinHelp").textContent = filePrompt;
       }
     }
   };
@@ -311,8 +324,10 @@ $("join").onsubmit = async (e) => {
   if (local) $("boardFile").disabled = true;
   try {
     if (local) {
-      const fromFile = $("filePicker").open && $("boardFile").files.length > 0;
-      conversation = fromFile ? null : readConversationCode($("code").value);
+      const task = $("taskPicker").open;
+      const fromFile =
+        task && $("filePicker").open && $("boardFile").files.length > 0;
+      conversation = task ? null : readCodePair();
       if (conversation) {
         round = conversation;
         plan = {
@@ -333,7 +348,7 @@ $("join").onsubmit = async (e) => {
         if (!code) {
           $("code").focus();
           throw Error(
-            "Sjekk koden fra læreren. En samtalekode har 8 tegn, og en kode til en publisert oppgave har 12 tegn.",
+            "Sjekk oppgavekoden fra læreren. Den skal ha 12 tegn.",
           );
         }
         if (downloaded?.code !== code) {

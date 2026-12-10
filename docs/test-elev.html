@@ -55,19 +55,34 @@
       </div>
       <section id="student" aria-label="Prøveøkt"></section>
       <template id="localBoardPicker">
-        <details id="filePicker">
-          <summary>Har du fått en bordfil (.kafebord) fra læreren?</summary>
-          <label
-            >Bordfil fra læreren
-            <input type="file" accept=".kafebord" id="boardFile" />
+        <div id="codePair">
+          <label>
+            <span><b aria-hidden="true">1</b> Klassekode</span>
+            <input id="classCode" required maxlength="4" autocapitalize="characters"
+              autocomplete="off" spellcheck="false" placeholder="––––" />
           </label>
+          <label>
+            <span><b aria-hidden="true">2</b> Gruppekode</span>
+            <input id="groupCode" required maxlength="4" autocapitalize="characters"
+              autocomplete="off" spellcheck="false" placeholder="––––" />
+          </label>
+        </div>
+        <details id="taskPicker">
+          <summary>Har du fått en oppgavekode eller en bordfil?</summary>
+          <details id="filePicker">
+            <summary>Bruk en bordfil (.kafebord)</summary>
+            <label
+              >Bordfil fra læreren
+              <input type="file" accept=".kafebord" id="boardFile" />
+            </label>
+          </details>
         </details>
         <datalist id="seatNames"></datalist>
       </template>
       <template id="groupConnectionPicker">
         <label>Hvordan vil dere koble sammen bordet?
           <select id="joinMethod">
-            <option value="auto">Automatisk med gruppekoden</option>
+            <option value="auto">Automatisk med kodene</option>
             <option value="direct">Direkte på samme nett</option>
             <option value="local">Ta opp hver for oss</option>
           </select>

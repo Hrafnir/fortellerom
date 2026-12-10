@@ -1,5 +1,5 @@
 import { newSession } from "./kafe-store.js";
-import { readConversationCode } from "./kafe-samtalekode.js";
+import { conversationLabel, readConversationCode } from "./kafe-samtalekode.js";
 
 const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const pupilFile = (s) =>
@@ -8,7 +8,7 @@ const pupilFile = (s) =>
 export function roundLabel(s) {
   if (s.group?.startsWith("samtale/")) {
     const round = readConversationCode(s.group.split("/")[1]);
-    if (round) return "Samtalekode " + round.code;
+    if (round) return conversationLabel(round.code);
   }
   const match = /\/([A-Z2-9]{3})([A-Z2-9]{4})$/.exec(s.group || "");
   return match && s.expectedCount ? "Runde " + match[1] + "-" + match[2] : "";

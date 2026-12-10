@@ -1,8 +1,36 @@
 const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-const possibleRounds = 2 ** 29;
+const variants = 10 * 4; // Table and optional headcount.
+const choices = Math.floor(32 ** 3 / variants);
 
-// Seven base-32 digits carry a fresh round ID, the table number and the
-// optional headcount. A CRC-5 detects a mistyped character without a lookup.
+function randomIndex(size) {
+  const limit = 2 ** 32 - (2 ** 32 % size);
+  const word = new Uint32Array(1);
+  do crypto.getRandomValues(word);
+  while (word[0] >= limit);
+  return word[0] % size;
+}
+function encode(value, length) {
+  let digits = "";
+  for (let i = 0; i < length; i++) {
+    digits = alphabet[value % 32] + digits;
+    value = Math.floor(value / 32);
+  }
+  return digits;
+}
+function decode(digits) {
+  return [...digits].reduce((n, c) => n * 32 + alphabet.indexOf(c), 0);
+}
+export function createClassCode() {
+  return encode(randomIndex(32 ** 4), 4);
+}
+export function isCodePart(value) {
+  return (
+    typeof value === "string" &&
+    value.length === 4 &&
+    [...value].every((c) => alphabet.includes(c))
+  );
+}
+// The final group character checks both halves for a typo without a lookup.
 function check(digits) {
   let crc = 31;
   for (const char of digits) {
@@ -10,9 +38,14 @@ function check(digits) {
     for (let bit = 0; bit < 5; bit++)
       crc = ((crc << 1) ^ (crc & 16 ? 5 : 0)) & 31;
   }
-  return alphabet[crc];
+  // Version the checksum so a former single code cannot open a different table.
+  return alphabet[crc ^ 1];
 }
-export function createConversationCode(number, count = 0) {
+export function createConversationCode(
+  number,
+  count = 0,
+  classCode = createClassCode(),
+) {
   if (
     !Number.isInteger(number) ||
     number < 1 ||
@@ -20,14 +53,12 @@ export function createConversationCode(number, count = 0) {
     ![0, 1, 2, 3].includes(count)
   )
     throw Error("Velg et bord fra 1 til 10 med opptil tre elever.");
-  const round = crypto.getRandomValues(new Uint32Array(1))[0] >>> 3;
-  let value = (round * 10 + number - 1) * 4 + count;
-  let digits = "";
-  for (let i = 0; i < 7; i++) {
-    digits = alphabet[value % 32] + digits;
-    value = Math.floor(value / 32);
-  }
-  return digits.slice(0, 4) + "-" + digits.slice(4) + check(digits);
+  if (!isCodePart(classCode)) throw Error("Ugyldig klassekode.");
+  // Every table has its own residues modulo 40, so two tables in the
+  // same class can never receive the same group code.
+  const seat = (number - 1) * 4 + count;
+  const group = encode(randomIndex(choices) * variants + seat, 3);
+  return classCode + "-" + group + check(classCode + group);
 }
 export function readConversationCode(input) {
   if (typeof input !== "string") return null;
@@ -36,12 +67,17 @@ export function readConversationCode(input) {
     return null;
   const digits = compact.slice(0, 7);
   if (check(digits) !== compact[7]) return null;
-  const value = [...digits].reduce((n, c) => n * 32 + alphabet.indexOf(c), 0);
-  if (value >= possibleRounds * 40) return null;
+  const value = decode(digits.slice(4));
+  if (value >= choices * variants) return null;
   return {
     code: compact.slice(0, 4) + "-" + compact.slice(4),
     group: "samtale/" + compact,
     number: 1 + (Math.floor(value / 4) % 10),
     count: value % 4 || undefined,
   };
+}
+
+export function conversationLabel(code) {
+  const [classCode, groupCode] = code.split("-");
+  return "Klasse " + classCode + " · Gruppe " + groupCode;
 }

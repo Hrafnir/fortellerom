@@ -1,10 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  createClassCode,
   createConversationCode,
   readConversationCode,
 } from "../docs/kafe-samtalekode.js";
 import { roundLabel } from "../docs/kafe-samle.js";
+
+test("a class shares one prefix and every table has a distinct four-character group code", () => {
+  for (const classCode of ["2222", "ZZZZ", createClassCode()]) {
+    assert.match(classCode, /^[2-9A-HJ-NP-Z]{4}$/);
+    const groups = new Set();
+    for (let number = 1; number <= 10; number++) {
+      for (const count of [0, 1, 2, 3]) {
+        const pair = createConversationCode(number, count, classCode);
+        const [prefix, group] = pair.split("-");
+        assert.equal(prefix, classCode);
+        assert.match(group, /^[2-9A-HJ-NP-Z]{4}$/);
+        groups.add(group);
+        const decoded = readConversationCode(prefix + group);
+        assert.equal(decoded.number, number);
+        assert.equal(decoded.count, count || undefined);
+        assert.equal(decoded.group, "samtale/" + prefix + group);
+        assert.equal(
+          roundLabel({ group: decoded.group + "/session" }),
+          "Klasse " + prefix + " · Gruppe " + group,
+        );
+      }
+    }
+    assert.equal(groups.size, 40);
+  }
+  for (const bad of ["", "ABC", "ABCDE", "0O1I", "AB C", null])
+    assert.throws(() => createConversationCode(1, 2, bad));
+});
 
 test("conversation codes carry the table and optional attendance across devices", () => {
   for (let number = 1; number <= 10; number++) {
@@ -19,7 +47,10 @@ test("conversation codes carry the table and optional attendance across devices"
         code,
         group: "samtale/" + code.replace("-", ""),
       });
-      assert.equal(roundLabel(decoded), "Samtalekode " + code);
+      assert.equal(
+        roundLabel(decoded),
+        "Klasse " + code.replace("-", " · Gruppe "),
+      );
     }
   }
 });
@@ -36,7 +67,14 @@ test("conversation codes catch a single character error and keep legacy formats 
         );
     }
   }
-  for (const old of [null, "", "DEM-234-FJR-567", "ABC-DEFG", "1111-1111"])
+  for (const old of [
+    null,
+    "",
+    "DEM-234-FJR-567",
+    "ABC-DEFG",
+    "1111-1111",
+    "8MRR-L5UR",
+  ])
     assert.equal(readConversationCode(old), null);
   for (const number of [0, 11, 2.5])
     assert.throws(() => createConversationCode(number));
