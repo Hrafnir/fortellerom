@@ -5,7 +5,7 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
 import { el } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=sky2";
+import { setupDelivery } from "./klasse-levering.js?v=sky3";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";
@@ -24,7 +24,14 @@ function setLabel(set) {
     (set.cloud ? "Privat innlevering" : "Lokalt")
   );
 }
-export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
+function taskLabel(table) {
+  const count = table.imageCount || 0;
+  const parts = [];
+  if (table.hasTask) parts.push("Oppgavetekst");
+  if (count) parts.push(count === 1 ? "1 bilde" : count + " bilder");
+  return parts.length ? parts.join(" og ") + " delt" : "Ingen oppgave delt";
+}
+export function setupConversationCodes(pupilURL, assignedTables, updateLinks, getTasks) {
   const sets = new Map();
   let active, pending;
   const count = $("conversationCount"),
@@ -32,6 +39,58 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
   for (let i = 1; i <= 10; i++) count.add(new Option(i, i));
   count.value = "10";
   const status = (text) => ($("conversationState").textContent = text);
+  const taskStatus = (text) => ($("taskStatus").textContent = text);
+  const materials = (set) => getTasks(set.tables).filter((t) => t.task || t.files.length);
+  function updateTaskControls() {
+    $("taskSharing").hidden = !delivery.enabled();
+    $("openTaskSetup").hidden = $("publishTask").hidden = !active?.cloud;
+    $("taskHint").textContent = active?.cloud
+      ? "Send til den åpne klassen med knappen under. Lager du nye Supabase-koder, følger valgte oppgaver og bilder med."
+      : "Valgte oppgaver og bilder deles automatisk når du lager Supabase-koder.";
+    taskStatus("");
+    if (!active?.cloud) return;
+    $("publishTask").textContent = "Send oppgave og bilder til " + active.classCode;
+    $("openTaskSetup").textContent = "Del oppgave og bilder med " + active.classCode;
+  }
+  $("openTaskSetup").onclick = () => {
+    $("preparedSetup").open = true;
+    $("common").scrollIntoView({ block: "center" });
+    $("common").focus({ preventScroll: true });
+  };
+  function changed() {
+    if (!active?.cloud) return;
+    taskStatus(materials(active).length
+      ? "Valgt på denne maskinen. Trykk på send-knappen for å dele endringene."
+      : "");
+  }
+  $("plan").addEventListener("input", (event) => {
+    if (event.target.closest(".picture-picker") || event.target.id === "commonTask" ||
+        event.target.matches("#groupPlans textarea")) changed();
+  });
+  for (const id of ["common", "different"]) $(id).addEventListener("click", changed);
+  $("publishTask").onclick = async () => {
+    const set = active;
+    if (!set?.cloud) return;
+    const tasks = materials(set);
+    if (!tasks.length) {
+      taskStatus("Skriv en oppgave eller velg bilder til minst ett av bordene i " + set.classCode + ".");
+      return;
+    }
+    const replacing = tasks.filter((t) =>
+      set.tables.some((d) => d.number === t.number && d.taskRevision));
+    if (replacing.length && !confirm(
+      "Erstatte oppgavetekst og bilder ved bord " + replacing.map((t) => t.number).join(", ") +
+      " i " + set.classCode + "? Bare innholdet du nå har valgt blir synlig for elevene.",
+    )) return;
+    try {
+      const n = await delivery.publish(set, tasks, taskStatus);
+      for (const t of set.tables) $("tableTask" + t.number).textContent = taskLabel(t);
+      taskStatus("Delt med " + n + " av " + set.tables.length + " bord i " + set.classCode +
+        ". Elevene får oppgaven automatisk.");
+    } catch (e) {
+      taskStatus("Kunne ikke bekrefte delingen. " + e.message);
+    }
+  };
   const quality = $("conversationResolution");
   quality.onchange = () => {
     $("resolution").value = quality.value;
@@ -106,6 +165,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
   function show(set) {
     if (set && set.cloud !== delivery.enabled()) set = null;
     active = set;
+    updateTaskControls();
     result.hidden = !set;
     $("makeConversationCodes").textContent = delivery.enabled()
       ? set
@@ -159,7 +219,9 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
         if (set.cloud) {
           const state = el("small", "table-delivery", "Henter status …");
           state.id = "tableDelivery" + t.number;
-          row.append(state);
+          const task = el("small", "table-task", taskLabel(t));
+          task.id = "tableTask" + t.number;
+          row.append(state, task);
         }
         return row;
       }),
@@ -239,7 +301,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
       show(null);
       status("Åpner privat innlevering …");
       try {
-        await delivery.register(set);
+        await delivery.register(set, materials(set), status);
       } catch (e) {
         pending = set;
         $("registrationProblem").hidden = false;
@@ -253,6 +315,8 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks) {
     }
     sets.set(set.id, set);
     show(set);
+    const shared = set.tables.filter((t) => t.taskRevision).length;
+    if (shared) taskStatus("Delt med " + shared + " av " + set.tables.length + " bord i " + set.classCode + ".");
     $("conversationTitle").focus();
     try {
       if (set.cloud) {

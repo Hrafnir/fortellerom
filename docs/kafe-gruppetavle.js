@@ -9,6 +9,9 @@ const label = (s, max) =>
   typeof s === "string" && !!s.trim() && s.length <= max;
 const position = (n) => Number.isSafeInteger(n) && n >= 0 && n < 2 ** 48;
 const validId = (s) => label(s, 80);
+// Supabase delivers and verifies these pictures directly for every seat.
+// Only slide choices and marks should cross the group's realtime channel.
+const teacherImage = (key) => /^oppgave-[a-f0-9]{64}$/.test(key);
 
 export function createGroupBoard({
   id,
@@ -122,7 +125,7 @@ export function createGroupBoard({
           active: false,
         };
       a.shares.set(id, share);
-      broadcast(offer(a, id, share));
+      if (!teacherImage(key)) broadcast(offer(a, id, share));
     }
     for (const [key, { item, source }] of next) {
       const a = record(key);
@@ -145,7 +148,7 @@ export function createGroupBoard({
         active: true,
       };
       a.shares.set(id, share);
-      broadcast(offer(a, id, share));
+      if (!teacherImage(key)) broadcast(offer(a, id, share));
     }
     localFiles = next;
     libraryChanged();
@@ -285,6 +288,7 @@ export function createGroupBoard({
     const { key, author, title, source, rev, active, size } = msg;
     if (
       !validId(key) ||
+      teacherImage(key) ||
       !validId(author) ||
       !label(title, 160) ||
       !label(source, 60) ||
@@ -337,6 +341,7 @@ export function createGroupBoard({
     }
     send(peerId, { type: "hello", name });
     for (const a of assets.values()) {
+      if (teacherImage(a.key)) continue;
       for (const [author, share] of a.shares) {
         if (author !== peerId && (a.item || !share.active))
           send(peerId, offer(a, author, share));
@@ -355,6 +360,10 @@ export function createGroupBoard({
   }
   return {
     setBaseImages(items) {
+      if (teacherImage(choice.image) && base.some((item) => item.id === choice.image) &&
+          !items.some((item) => item.id === choice.image)) {
+        choice = { ...choice, image: items[0]?.id ?? null };
+      }
       base = items;
       refreshLocal();
     },
@@ -394,6 +403,7 @@ export function createGroupBoard({
           receiveFile(peerId, msg);
           break;
         case "read":
+          if (teacherImage(msg.key)) return;
           return sendChunks(peerId, assets.get(msg.key), msg.offset);
         case "chunk":
           receiveChunk(peerId, msg, assets.get(msg.key));

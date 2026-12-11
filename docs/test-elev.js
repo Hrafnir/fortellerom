@@ -11,7 +11,14 @@ import { makeBoard, drawBoard } from "./kafe-board.js";
 import { imageAt } from "./kafe-store.js?v=sky2";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=sky2";
 import { pupilDelivery } from "./kafe-elevlevering.js?v=sky2";
-import { lookupTable, uploadSubmission } from "./kafe-sky.js";
+import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
+import { fetchTask } from "./kafe-oppgaver.js?v=sky3";
+import {
+  watchTask,
+  showPrompt,
+  updateTask,
+  recordingImages,
+} from "./kafe-elevoppgave.js?v=sky3";
 import { readBoard } from "./kafe-bord.js?v=sky2";
 import { createStartCode, readStartCode } from "./kafe-startkode.js?v=sky2";
 import {
@@ -22,7 +29,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=sky2";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=sky3";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -52,6 +59,7 @@ let images = [],
   receivedImages = [],
   pictures = new Map(),
   groupDesk,
+  stopTaskUpdates,
   picturesBusy = false,
   copy,
   session,
@@ -98,19 +106,9 @@ function renderGallery(items, shared) {
         "aria-pressed",
         String((b.dataset.image || null) === selected),
       );
-    if (recorder?.state === "recording") {
-      const used = new Set(
-        [...person.history, ...person.drawings].map((cue) => cue.image),
-      );
-      const saved = copy.session.images.filter(
-        (i) => used.has(i.id) && !available.has(i.id),
-      );
-      copy.session.images = [
-        ...saved,
-        ...images.map(({ id, title, blob }) => ({ id, title, blob })),
-      ];
-    }
   }
+  if (recorder?.state === "recording")
+    copy.session.images = recordingImages(copy.session, available);
 }
 function showBoardImages(preferred) {
   renderGallery([...plan.images, ...receivedImages, ...ownImages], false);
@@ -532,6 +530,23 @@ function takeSeparateRecordings(count, sharedImages) {
   }
 }
 
+function receiveTask(next) {
+  if (recorder?.state === "recording")
+    updateTask(plan, next, copy.session, elapsed());
+  else updateTask(plan, next);
+  showPrompt($("prompt"), plan);
+  if (groupDesk) groupDesk.setBaseImages(plan.images);
+  else showBoardImages(images.length || recorder ? selected : undefined);
+}
+
+function followTeacher() {
+  stopTaskUpdates ??= watchTask(cloudRoom, fetchTask, receiveTask, {
+    feedback: $("taskFeedback"),
+    status: $("taskStatus"),
+    retry: $("retryTask"),
+  });
+}
+
 function enterDesk() {
   $("recordingClock").hidden = false;
   openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task || "");
@@ -548,9 +563,9 @@ function enterDesk() {
         ? "Du får en lokal kopi. Når du avslutter, leveres navn, lyd, video og tavle privat til læreren via Supabase."
         : "Lagres bare på din maskin. Gi .kafe-filen til læreren etterpå.");
     $("generatedCode").parentElement.hidden = true;
-    $("prompt").previousElementSibling.textContent = "Bilder og tavle";
-    $("prompt").textContent =
-      "Velg bilder til samtalen, eller bruk den blanke tavlen.";
+    $("prompt").setAttribute("aria-live", "polite");
+    $("prompt").after($("taskFeedback"));
+    showPrompt($("prompt"), plan);
   } else if (shared) {
     $("generatedCode").parentElement.hidden = true;
   } else if (local) {
@@ -599,6 +614,7 @@ function enterDesk() {
     $("addOwnPictures").textContent = "Del bilder";
   } else
     showBoardImages(boardEpoch === undefined ? ownImages[0]?.id : selected);
+  if (cloudRoom) followTeacher();
   $("pupilState").textContent = framing ? "Klar" : "Ved bordet";
   help(
     shared
@@ -872,6 +888,8 @@ function animateReplay() {
 }
 async function finish() {
   stoppedAt ??= elapsed();
+  stopTaskUpdates?.();
+  stopTaskUpdates = undefined;
   timeDisplay.stop(stoppedAt);
   board.stop();
   releaseCamera();
@@ -881,6 +899,7 @@ async function finish() {
     recorder = null;
     board = practiceBoard();
     choose(selected);
+    if (cloudRoom) followTeacher();
     $("boardTools").hidden = true;
     $("endMine").hidden = true;
     cameraSetup(
@@ -954,6 +973,7 @@ document.addEventListener("visibilitychange", () => {
     recorder.requestData();
 });
 window.addEventListener("pagehide", () => {
+  stopTaskUpdates?.();
   if (recorder?.state === "recording") {
     person.interrupted = true;
     stop();

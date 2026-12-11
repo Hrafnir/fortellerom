@@ -1,8 +1,9 @@
-import { createGroupRoom } from "./kafe-grupperom.js?v=sky2";
+import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
-import { createCloudTransport } from "./kafe-skyrom.js";
-import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js";
-import { createGroupBoard } from "./kafe-gruppetavle.js";
+import { createCloudTransport } from "./kafe-skyrom.js?v=sky3";
+import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=sky3";
+import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,
   readConversationCode,
@@ -38,25 +39,60 @@ export function openGroupDesk({
       : "Oppgavekode " + code;
     $("lobbyCode").hidden = false;
   }
-  const id = crypto.randomUUID();
-  let room,
+  let seat,
+    id,
+    board,
+    room,
+    closed = false,
     state,
     waitTimer,
     offeredHelp = false,
     generation = 0,
     startEvent;
-  const board = createGroupBoard({
-    id,
-    name,
-    time,
-    send: (to, data) => room?.send(to, data),
-    broadcast: (data) => room?.broadcast(data),
-    onImages,
-    onSelect,
-    onPeers,
-  });
-  board.setBaseImages(baseImages);
-  board.setOwnImages(ownImages);
+  const retry = el("button", "", "Prøv igjen");
+  retry.type = "button";
+  retry.hidden = true;
+  $("groupConnection").after(retry);
+
+  async function join() {
+    retry.hidden = true;
+    $("groupSize").disabled = true;
+    $("networkHelp").hidden = true;
+    $("groupConnection").textContent = "Kobler til bordet …";
+    updateStart();
+    let place;
+    try {
+      place = await takeSeat(group, cloudRoom?.roomSecret);
+    } catch {
+      if (closed) return;
+      $("groupConnection").textContent =
+        "Kunne ikke åpne plassen din ved bordet. Prøv igjen i en oppdatert nettleser.";
+      retry.hidden = false;
+      return;
+    }
+    if (closed) return place?.release();
+    if (!place) {
+      $("groupConnection").textContent =
+        "Dette bordet er allerede åpent i en annen fane. Fortsett der, eller lukk den andre fanen og prøv igjen her.";
+      retry.hidden = false;
+      return;
+    }
+    seat = place;
+    id = place.id;
+    board = createGroupBoard({
+      id,
+      name,
+      time,
+      send: (to, data) => room?.send(to, data),
+      broadcast: (data) => room?.broadcast(data),
+      onImages,
+      onSelect,
+      onPeers,
+    });
+    board.setBaseImages(baseImages);
+    board.setOwnImages(ownImages);
+    connect();
+  }
 
   function ready() {
     return state?.members.find((pupil) => pupil.id === id)?.ready === true;
@@ -98,10 +134,18 @@ export function openGroupDesk({
   function render(next) {
     state = next;
     const { members, count, phase, connected } = next;
+    retry.hidden =
+      connected || phase !== "waiting" || next.connectionIssue !== "room";
     $("groupConnection").textContent = next.status;
     $("groupPresence").textContent =
       members.length > 1
-        ? members.length + " av " + count + " elever har kontakt med hverandre."
+        ? members.length +
+          " av " +
+          count +
+          " elever har kontakt med hverandre." +
+          (phase === "waiting" && members.length < count
+            ? " Hvis alle er her, velg riktig antall elever ved bordet."
+            : "")
         : count === 1
           ? "Du er alene ved dette bordet. Antall elever er satt til 1."
           : "Bare du vises ved bordet (1 av " +
@@ -137,6 +181,7 @@ export function openGroupDesk({
   }
   function connect() {
     const current = ++generation;
+    retry.hidden = true;
     clearTimeout(waitTimer);
     waitTimer = undefined;
     offeredHelp = false;
@@ -260,35 +305,44 @@ export function openGroupDesk({
     }
     output.hidden = false;
   };
-  connect();
+  retry.onclick = () => (seat ? connect() : join());
+  join();
   return {
     updateStart,
     vote() {
       if (startEvent) {
         if (canStart() && prepare()) onStart(startEvent);
-      } else if (ready()) room.setReady(false);
+      } else if (!room) return;
+      else if (ready()) room.setReady(false);
       else if (canStart() && prepare()) room.setReady(true);
     },
     withdraw() {
-      room.setReady(false);
+      room?.setReady(false);
     },
     select(image) {
-      board.select(image);
+      board?.select(image);
     },
     hide(image, value) {
-      board.setHidden(image, value);
+      board?.setHidden(image, value);
     },
     mark(mark) {
-      board.mark(mark);
+      board?.mark(mark);
+    },
+    setBaseImages(items) {
+      baseImages = items;
+      board?.setBaseImages(items);
     },
     setOwnImages(items) {
-      board.setOwnImages(items);
+      ownImages = items;
+      board?.setOwnImages(items);
     },
     close() {
+      closed = true;
       generation++;
       clearTimeout(waitTimer);
-      room.close();
-      board.close();
+      room?.close();
+      board?.close();
+      seat?.release();
     },
   };
 }

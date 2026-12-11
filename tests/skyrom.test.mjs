@@ -12,7 +12,7 @@ async function until(predicate, timeout = 2400) {
   }
 }
 
-function broker(t) {
+function broker(t, leaseMs = 12000) {
   const sockets = new Set(),
     sent = [],
     hosts = new Map();
@@ -49,11 +49,12 @@ function broker(t) {
       this.readyState = 3;
     }
   }
-  function join(name, secret = "b".repeat(64)) {
+  function join(name, secret = "b".repeat(64), id) {
     const pupil = { board: [], starts: [] };
     pupil.room = createGroupRoom({
       group: "samtale/TEST",
       name,
+      id,
       onState: (state) => (pupil.state = state),
       onMessage: (peer, data) => pupil.board.push([peer, data]),
       onStart: (event) => pupil.starts.push(event),
@@ -65,7 +66,7 @@ function broker(t) {
           Socket,
           claimHost: async ({ roomSecret }, id) => {
             if (!hosts.has(roomSecret)) hosts.set(roomSecret, id);
-            return { host: hosts.get(roomSecret), leaseMs: 12000 };
+            return { host: hosts.get(roomSecret), leaseMs };
           },
         }),
     });
@@ -74,6 +75,84 @@ function broker(t) {
   }
   return { join, sent, sockets };
 }
+
+test("a new guest connection reclaims one seat, ignoring old votes, marks and late departure", async (t) => {
+  const { join } = broker(t);
+  const host = join("A");
+  await until(() => host.state?.isHost);
+  const first = join("Eva"),
+    other = join("Eva");
+  await until(() =>
+    [host, first, other].every((p) => p.state?.members.length === 3),
+  );
+  first.room.setReady(true);
+  await until(() => host.state.members.some((m) => m.ready));
+  const back = join("Eva", undefined, first.room.id);
+  const group = [host, back, other];
+  await until(() =>
+    group.every(
+      (p) =>
+        p.state?.members.length === 3 && p.state.members.every((m) => !m.ready),
+    ),
+  );
+  first.room.broadcast({ type: "old" });
+  first.room.setReady(true);
+  await wait(30);
+  first.room.close();
+  back.room.broadcast({ type: "new" });
+  await until(() => host.board.some(([, m]) => m.type === "new"));
+  for (const p of [host, other]) {
+    assert.deepEqual(p.board, [[back.room.id, { type: "new" }]]);
+    assert.equal(p.state.members.filter((m) => m.name === "Eva").length, 2);
+    assert.equal(p.state.count, 3);
+    assert.ok(p.state.members.every((m) => !m.ready));
+  }
+  for (const p of group) p.room.setReady(true);
+  await until(() => group.every((p) => p.state.phase === "countdown"));
+});
+
+test("a reloaded coordinator reuses its lease and immediately restores the table", async (t) => {
+  const { join } = broker(t);
+  const host = join("A");
+  await until(() => host.state?.isHost);
+  const b = join("B"),
+    c = join("C");
+  await until(() => [host, b, c].every((p) => p.state?.members.length === 3));
+  host.room.close();
+  const replacement = join("A", undefined, host.room.id);
+  const group = [replacement, b, c];
+  await until(() => group.every((p) => p.state?.members.length === 3));
+  assert.equal(replacement.state.isHost, true);
+  for (const p of group) p.room.setReady(true);
+  await until(() => group.every((p) => p.state.phase === "countdown"));
+});
+
+test("a crashed browser without a departure message stops occupying a fourth seat", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let elapsed = 0;
+  t.mock.method(performance, "now", () => elapsed);
+  const { join, sockets } = broker(t, 60000);
+  const group = [join("A"), join("B"), join("C")];
+  await until(() => group.every((p) => p.state?.members.length === 3));
+  const extra = join("D");
+  await until(() =>
+    [...group, extra].every((p) => p.state?.members.length === 4),
+  );
+  // The host has no way to receive a close event on a broadcast channel.
+  [...sockets].at(-1).close();
+  extra.room.close();
+  for (const step of [4500, 4500, 4500, 1500]) {
+    elapsed += step;
+    t.mock.timers.tick(step);
+    await wait(30);
+  }
+  await until(() => group.every((p) => p.state?.members.length === 3));
+  for (const p of group) {
+    assert.equal(p.state.count, 3);
+    p.room.setReady(true);
+  }
+  await until(() => group.every((p) => p.state.phase === "countdown"));
+});
 
 test("encrypted cloud board connects three pupils without WebRTC, isolates tables and rejects replay", async (t) => {
   const { join, sent, sockets } = broker(t);

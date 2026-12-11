@@ -24,6 +24,8 @@ create table kafe_private.desks (
   code text not null unique,
   num smallint not null check(num between 1 and 10),
   seats smallint not null check(seats between 0 and 4),
+  task_revision uuid,
+  assignment jsonb,
   secret text not null default encode(extensions.gen_random_bytes(32),'hex'),
   host uuid, lease_until timestamptz,
   primary key (class_id,num)

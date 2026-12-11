@@ -30,10 +30,15 @@ Rebus Platform er allerede satt opp. For en eldre installasjon med tre plasser, 
 4. Oppdater prosjektreferanse, offentlig nøkkel, lenke til forbruk, kvoter og fakturaperiode i klienten og funksjonen ved prosjektbytte. Sett riktig funksjonsadresse i [kafedialog-cron.sql](kafedialog-cron.sql) og kjør skriptet. Kontroller jobben `kafedialog-expiry-v1` i Cron og en faktisk sletting i Storage.
 5. Registrer en lærernøkkel og prøv en hel økt med testdata på skolens nett. Test HTTPS, WebSocket, lokal kopi, ny opplasting etter nettbrudd, ZIP, åpning av elevfilene og sletting.
 
+## Oppgradering av eksisterende installasjoner
+
+Kjør [kafedialog-oppgaver.sql](kafedialog-oppgaver.sql) før du oppdaterer funksjonen og publiserer klienten. Oppgraderingen legger til to valgfrie felter ved hvert bord. Nye installasjoner har allerede feltene.
+
 ## Lagring og sletting
 
 - Kodeparet gir tilgang til bordet og mulighet til å levere. Del det kun med riktig gruppe. Opptil ti bord med fire deltakere støttes. Tre er standard. Hvert bord kan sende inntil ni ulike filer på inntil 1 GiB hver. En gjenopptatt opplasting med samme fil-ID teller én gang.
 - Elevens lokale kopi kan inneholde navn, lyd, bilde, tegninger og tidsstempler. Nettleserdata kan bli ryddet. Be eleven beholde den nedlastede filen til læreren har kontrollert innleveringen.
-- Ved nedlasting kontrollerer klienten størrelsen og SHA-256-avtrykket for hver del. Nye innleveringer krever ny nedlasting. En uferdig opplasting sperrer for kvittering i 15 minutter etter siste aktivitet. Se etter manglende elever før sletting.
+- Hvert lærerbildes SHA-256-avtrykk identifiserer bildet under klassens private lagringsmappe. Oppgaven publiseres samlet når alle bildene er lagret. Elevene får tidsbegrensede lenker til bildene for sitt bord. Tidligere bildeversjoner og eventuelle mellomlagrede bilder slettes sammen med resten av økten.
+- Siste verifiserte fildel ferdigstiller opptaket selv om eleven mister kontakten før sluttbekreftelsen. Klienten kontrollerer størrelsen og SHA-256-avtrykket for hver del ved nedlasting. En pågående opplasting sperrer bare for kvittering. Etter 15 minutter uten aktivitet krever sletting av uferdige filer ny nedlasting og egen bekreftelse. Serveren kontrollerer begge fillistene på nytt ved sletting.
 - Kvittering stenger økten og starter sletting av hele klassens filer via Storage API og tilhørende øktdata i databasen. Utløp er sju døgn etter at kodene ble laget. Jobben kjører hvert femte minutt og forsøker avbrutte slettinger på nytt. Lokale kopier og leverandørens ordinære sikkerhetskopier har egne rutiner.
 - Forbrukspanelet viser størrelsen på lagrede filer i prosjektet nå og et anslag over Kafédialogs nedlastinger siden den 16. Summen øker når nedlastingslenker bestilles. Dagssummer uten navn og klassekoder ryddes etter 62 dager. Bruk organisasjonens forbruksside i Supabase for fakturering og trafikk fra andre tjenester.

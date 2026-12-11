@@ -12,7 +12,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js?v=sky2";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=sky2";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=sky3";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -102,6 +102,7 @@ function picturePicker(input, title) {
         selected.delete(item);
         item.remove();
         updateCount();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
         (neighbor?.querySelector("button") || add).focus();
       };
       selected.set(item, file);
@@ -288,7 +289,14 @@ if (!serverMode && !invited) {
     $("makeGroupCodes").classList.toggle("primary", !cloud);
     $("assignedDelivery").hidden = !cloud;
     updatePupilLinks();
-  });
+  }, (tables) => tables.map(({ number }) => {
+    const group = fields[number - 1];
+    return {
+      number,
+      task: (common ? $("commonTask") : group.task).value.trim(),
+      files: common ? commonPictures() : group.pictures(),
+    };
+  }));
 }
 let selectedPublication, lastBoardDownload;
 const showPublication =

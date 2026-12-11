@@ -1,17 +1,17 @@
-const base = "https://mbdfibkufvpssbemkylq.supabase.co";
+export const base = "https://mbdfibkufvpssbemkylq.supabase.co";
 const endpoint = base + "/functions/v1/kafedialog";
 export const REALTIME_URL =
   base.replace("https:", "wss:") + "/realtime/v1/websocket";
 export const PUBLIC_KEY = "sb_publishable_VbA7dE85U5d2R4E_mguKEg_0DTZt22i";
 
-const partSize = 5 * 1024 * 1024;
-async function checksum(data) {
+export const partSize = 5 * 1024 * 1024;
+export async function checksum(data) {
   const digest = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(digest), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
 }
-async function request(params, { key, chunk, timeout = 20000 } = {}) {
+export async function request(params, { key, chunk, timeout = 20000 } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeout);
   try {
@@ -65,7 +65,7 @@ export function claimHost({ classId, code, roomSecret }, peerId) {
   );
 }
 
-async function retry(fn) {
+export async function retry(fn) {
   for (let i = 0; ; i++) {
     try {
       return await fn();

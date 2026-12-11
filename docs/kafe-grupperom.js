@@ -42,6 +42,9 @@ export function createGroupRoom({
     confirmed = new Set();
   const now = () => performance.now();
   if (!validCount(count)) count = 3;
+  // A temporary extra connection may expand the table, but it must not
+  // permanently change the number the pupils explicitly agreed to wait for.
+  let expectedCount = count;
 
   function display() {
     if (closed) return;
@@ -82,6 +85,7 @@ export function createGroupRoom({
       kind: "roster",
       members,
       count,
+      expectedCount,
       revision,
       phase,
       ballot,
@@ -172,9 +176,10 @@ export function createGroupRoom({
     announce();
     if (phase === "countdown") clockTick();
   }
-  function resize(n) {
+  function resize(n, explicit = true) {
     if (!validCount(n) || n < members.length || phase === "started")
       return false;
+    if (explicit) expectedCount = n;
     if (count !== n) {
       count = n;
       resetVotes();
@@ -204,9 +209,10 @@ export function createGroupRoom({
       ) {
         pack(wire, {
           kind: "refused",
-          text:
-            phase === "waiting"
-              ? "Dette bordet er fullt. Sjekk bordkoden."
+          text: members.some((p) => p.id === msg.id)
+            ? "Du er allerede ved bordet. Lukk den gamle fanen og prøv igjen om noen sekunder."
+            : phase === "waiting"
+              ? "Dette bordet er fullt. Sjekk bordkoden. Hvis noen nettopp gikk ut, vent litt og prøv igjen."
               : "Bordet har allerede startet. Be læreren om en ny samtalekode for en ny økt.",
         });
         return;
@@ -218,7 +224,7 @@ export function createGroupRoom({
         ready: false,
       });
       tell("Tilkoblet gruppen.");
-      if (count < members.length) resize(members.length);
+      if (count < members.length) resize(members.length, false);
       else announce();
       return;
     }
@@ -266,6 +272,7 @@ export function createGroupRoom({
             typeof m.ready === "boolean",
         ) ||
         !msg.members.some((m) => m.id === id) ||
+        new Set(msg.members.map((m) => m.id)).size !== msg.members.length ||
         !Number.isFinite(msg.clock)
       )
         return;
@@ -281,6 +288,8 @@ export function createGroupRoom({
       if (msg.revision !== revision) wanted = false;
       members = msg.members;
       count = msg.count;
+      if (validCount(msg.expectedCount) && msg.expectedCount <= count)
+        expectedCount = msg.expectedCount;
       revision = msg.revision;
       clearTimeout(rosterTimer);
       if (!connected) tell("Tilkoblet gruppen.");
@@ -343,6 +352,7 @@ export function createGroupRoom({
     clearTimeout(rosterTimer);
     connected = false;
     members = [self];
+    if (phase !== "started") count = expectedCount;
     self.ready = false;
     resetVotes();
     wires.clear();
@@ -366,6 +376,7 @@ export function createGroupRoom({
   const handlers = {
     id,
     group,
+    hasStarted: () => phase === "started",
     onOpen(host) {
       if (closed) return;
       isolate();
@@ -406,8 +417,16 @@ export function createGroupRoom({
         if (!key) return;
         wires.delete(wire);
         members = members.filter((m) => m.id !== key);
+        if (phase !== "started")
+          count = Math.max(expectedCount, members.length);
         resetVotes();
-        tell("En elev mistet forbindelsen til bordet.");
+        tell(
+          phase === "started"
+            ? "En elev mistet forbindelsen. Opptaket ditt fortsetter."
+            : members.length === count
+              ? "En elev gikk ut. Alle ved bordet må trykke start på nytt."
+              : "En elev mistet forbindelsen. Vent på eleven, eller endre antall elever hvis dere er færre.",
+        );
         announce();
       } else {
         isolate();
@@ -486,7 +505,7 @@ export function createGroupRoom({
       if (role === "guest" && connected)
         return pack("0", { kind: "count", revision, value: n });
       if (role === "host") return resize(n);
-      count = n;
+      expectedCount = count = n;
       display();
       return true;
     },
@@ -506,6 +525,7 @@ export function createGroupRoom({
 
 function peerTransport({
   group,
+  hasStarted,
   onOpen,
   onLink,
   onDrop,
@@ -525,15 +545,15 @@ function peerTransport({
     watchdog,
     failures = 0;
   const channels = new Map();
-  const opening = new Map();
+  const channelTimers = new Map();
   function tearDown() {
     clearTimeout(timer);
     timer = undefined;
     clearTimeout(watchdog);
     const old = node;
     node = null;
-    for (const timeout of opening.values()) clearTimeout(timeout);
-    opening.clear();
+    for (const timeout of channelTimers.values()) clearTimeout(timeout);
+    channelTimers.clear();
     channels.clear();
     old?.destroy();
   }
@@ -616,8 +636,8 @@ function peerTransport({
       let opened = false;
       function lost() {
         if (!current() || channels.get(wire) !== conn) return;
-        clearTimeout(opening.get(conn));
-        opening.delete(conn);
+        clearTimeout(channelTimers.get(conn));
+        channelTimers.delete(conn);
         channels.delete(wire);
         onDrop(wire);
         if (!host) retry(peerError, "peer");
@@ -629,7 +649,7 @@ function peerTransport({
       }
       // ICE negotiation gets its own time budget once signaling is ready.
       // Expire unopened host channels too, so failed attempts do not occupy seats.
-      opening.set(
+      channelTimers.set(
         conn,
         setTimeout(() => {
           if (!current() || conn.open || channels.get(wire) !== conn) return;
@@ -639,11 +659,26 @@ function peerTransport({
       );
       conn.on("close", lost);
       conn.on("error", lost);
+      // An abrupt shutdown can leave WebRTC apparently open. While waiting
+      // for the vote, allow several missed 4.5 s pings before freeing a seat.
+      function watchGuest() {
+        clearTimeout(channelTimers.get(conn));
+        channelTimers.delete(conn);
+        if (!host || hasStarted()) return;
+        channelTimers.set(
+          conn,
+          setTimeout(() => {
+            if (!current() || channels.get(wire) !== conn || hasStarted())
+              return;
+            lost();
+            conn.close();
+          }, 20000),
+        );
+      }
       conn.on("open", () => {
         if (!current() || channels.get(wire) !== conn) return;
         opened = true;
-        clearTimeout(opening.get(conn));
-        opening.delete(conn);
+        watchGuest();
         if (!host) {
           clearTimeout(watchdog);
           failures = 0;
@@ -651,7 +686,10 @@ function peerTransport({
         onLink(wire);
       });
       conn.on("data", (msg) => {
-        if (current() && channels.get(wire) === conn) onPacket(wire, msg);
+        if (current() && channels.get(wire) === conn) {
+          watchGuest();
+          onPacket(wire, msg);
+        }
       });
     }
     peer.on("connection", (conn) => {

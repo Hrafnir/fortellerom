@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   registrationFor,
+  readyFilesVersion,
   manifestVersion,
+  uploadSummary,
   classroomFiles,
 } from "../docs/klasse-levering.js";
 import {
@@ -47,6 +49,36 @@ const files = [
   { number: 1, id: "a", created: 3, bytes: 2, parts: 1 },
   { number: 2, id: "c", created: 1, bytes: 3, parts: 1 },
 ];
+test("a pending upload never blocks downloading the completed snapshot", () => {
+  const partial = {
+    files,
+    pending: 1,
+    unfinished: [{ id: "x", number: 3, active: true, bytes: 200, stored: 100 }],
+  };
+  assert.equal(readyFilesVersion(partial), readyFilesVersion({ files, pending: 0 }));
+  assert.equal(manifestVersion(partial), null);
+  assert.equal(readyFilesVersion({ ...partial, files: [] }), null);
+  assert.equal(readyFilesVersion({ ...partial, files: [...files, files[0]] }), null);
+  assert.match(uploadSummary(partial), /1 under opplasting \(bord 3\)/);
+  assert.match(uploadSummary({ files, pending: 1 }), /1 under opplasting/);
+  assert.notEqual(
+    readyFilesVersion({ files: [...files, { id: "x", number: 3, bytes: 200, parts: 1 }] }),
+    readyFilesVersion(partial),
+  );
+});
+test("receipts change when uploads stop and are blocked while any upload is active", () => {
+  const one = { id: "x", number: 3, active: false };
+  const two = { id: "y", number: 10, active: false };
+  const stopped = { files, pending: 0, unfinished: [one, two] };
+  const version = manifestVersion(stopped);
+  assert.ok(version);
+  assert.notEqual(version, manifestVersion({ files, pending: 0 }));
+  assert.notEqual(version, manifestVersion({ ...stopped, unfinished: [one] }));
+  assert.equal(version, manifestVersion({ ...stopped, unfinished: [two, one] }));
+  assert.equal(manifestVersion({ ...stopped, unfinished: [{ ...two, active: true }] }), null);
+  assert.equal(manifestVersion({ ...stopped, unfinished: [{ number: 1, active: false }] }), null);
+  assert.match(uploadSummary(stopped), /2 stoppet \(bord 3, 10\)/);
+});
 test("receipts only cover the full set of completed files in a download", () => {
   const version = manifestVersion({ files, pending: 0 });
   assert.ok(version);

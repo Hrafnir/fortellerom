@@ -71,6 +71,25 @@ function image(id, size = 512) {
   };
 }
 
+test("teacher pictures come from the desk, while choices follow the group across revisions", async () => {
+  const t = table(), a = t.seat("a"), b = t.seat("b");
+  const first = image("oppgave-" + "a".repeat(64)),
+    second = image("oppgave-" + "b".repeat(64));
+  a.board.setBaseImages([first, second]);
+  t.join("a", "b");
+  a.board.select(second.id);
+  await t.flush();
+  assert.equal(b.images.length, 0);
+  b.board.setBaseImages([first, second]);
+  assert.equal(b.selected, second.id);
+  a.board.setBaseImages([first]);
+  b.board.setBaseImages([first]);
+  await t.flush();
+  assert.equal(a.selected, first.id);
+  assert.equal(b.selected, first.id);
+  assert.equal(b.images.length, 1);
+});
+
 test("a large prepared picture is transferred in windows, chosen at every seat and stays hidden locally", async () => {
   const t = table(),
     a = t.seat("a"),

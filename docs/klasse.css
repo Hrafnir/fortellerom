@@ -287,6 +287,22 @@ progress {
   font-size: 0.85rem;
   color: var(--muted);
 }
+#taskSharing {
+  background: #f1f7f4;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  margin-block: 0.75rem;
+}
+#taskSharing p { margin: 0; }
+#taskSharing button { margin-top: 0.65rem; }
+#taskStatus:not(:empty) { margin-top: 0.5rem; font-weight: 600; }
+.conversation-row .table-task {
+  color: var(--ink);
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 0.3rem;
+  margin-top: 0.15rem;
+}
 .picture-files {
   list-style: none;
   margin: 0;

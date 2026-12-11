@@ -61,6 +61,9 @@ export function createCloudTransport(
 ) {
   const { id, onOpen, onLink, onDrop, onPacket, onBoard, onOffline } = handlers;
   const seen = new Map();
+  // A connection has its own sequence. A previously unseen, delayed frame
+  // from the old tab must not replace a newer connection for the same seat.
+  const latest = new Map();
   const url = new URL(realtimeUrl);
   url.searchParams.set("apikey", publicKey);
   url.searchParams.set("vsn", "1.0.0");
@@ -125,6 +128,7 @@ export function createCloudTransport(
         from: id,
         host: s.host,
         connection: s.connection,
+        opened: s.opened,
         seq: ++s.seq,
         messages: s.queue,
       }),
@@ -161,7 +165,7 @@ export function createCloudTransport(
   }
 
   function receive(s, frame) {
-    const { from, host, connection, seq, messages } = frame || {};
+    const { from, host, connection, opened, seq, messages } = frame || {};
     if (
       host !== s.host ||
       from === id ||
@@ -175,6 +179,16 @@ export function createCloudTransport(
       messages.length > 128
     )
       return;
+    // Compare only clocks from the same browser. Older clients omit opened.
+    const prior = latest.get(from);
+    if (Number.isSafeInteger(opened)) {
+      if (prior && prior.opened > opened) return;
+      if (prior?.connection !== connection) {
+        if (prior) seen.set(prior.connection, Number.MAX_SAFE_INTEGER);
+        if (latest.size > 256) latest.delete(latest.keys().next().value);
+        latest.set(from, { opened, connection });
+      }
+    }
     if (seen.size > 256) seen.delete(seen.keys().next().value);
     seen.set(connection, seq);
     const peer = s.peers.get(from);
@@ -182,6 +196,9 @@ export function createCloudTransport(
     for (const msg of messages) {
       if (s !== active || !msg || (msg.to !== id && msg.to !== "*")) continue;
       if (msg.kind === "board") {
+        if (id === host && s.peers.get(from)?.connection !== connection)
+          continue;
+        if (from === host && s.hostConnection !== connection) continue;
         onBoard(from, msg.data);
       } else if (
         msg.kind === "left" &&
@@ -197,7 +214,10 @@ export function createCloudTransport(
       ) {
         // The host rejoined while others still hold a live WebSocket.
         s.hostSeen = now();
-        if (s.hostConnection) onOpen(false);
+        if (s.hostConnection) {
+          seen.set(s.hostConnection, Number.MAX_SAFE_INTEGER);
+          onOpen(false);
+        }
         s.hostConnection = connection;
         onLink("0");
       } else if (msg.kind === "room" && msg.to === id && msg.data?.kind) {
@@ -205,12 +225,16 @@ export function createCloudTransport(
           if (msg.data.kind === "hello") {
             if (msg.data.id !== from) continue;
             const previous = s.peers.get(from);
-            if (previous && previous.connection !== connection) onDrop(from);
+            if (previous && previous.connection !== connection) {
+              seen.set(previous.connection, Number.MAX_SAFE_INTEGER);
+              onDrop(from);
+            }
             s.peers.set(from, { connection, seen: now() });
           }
           if (s.peers.get(from)?.connection === connection)
             onPacket(from, msg.data);
         } else if (from === host) {
+          if (s.hostConnection && s.hostConnection !== connection) continue;
           // A roster or pong addressed to us confirms our seat. Broadcasts
           // destined for the other guest shouldn't mask a dropped connection.
           s.hostSeen = now();
@@ -247,6 +271,7 @@ export function createCloudTransport(
               from: id,
               host,
               connection: s.connection,
+              opened: s.opened,
               seq: Number.MAX_SAFE_INTEGER,
               messages: [{ to: host, kind: "left" }],
             }),
@@ -277,6 +302,7 @@ export function createCloudTransport(
       if (t > s.renewBy) return retry();
       for (const [from, peer] of s.peers) {
         if (t - peer.seen > 14000) {
+          seen.set(peer.connection, Number.MAX_SAFE_INTEGER);
           s.peers.delete(from);
           onDrop(from);
         }
@@ -297,6 +323,7 @@ export function createCloudTransport(
     const s = (active = {
       ws,
       connection: crypto.randomUUID(),
+      opened: Date.now(),
       peers: new Map(),
       ref: 0,
       seq: 0,

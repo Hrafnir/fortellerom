@@ -173,6 +173,57 @@ test("a fourth arrival at a default table resets earlier votes", async (t) => {
   }
 });
 
+test("a temporary fourth connection cannot strand a three-person table", async (t) => {
+  const g = group(t);
+  const pupils = [g.pupil("A", "0"), g.pupil("B", "1"), g.pupil("C", "2")];
+  g.pupil("D", "3");
+  await flush();
+  assert.equal(pupils[0].state.count, 4);
+  g.drop("3");
+  await flush();
+  for (const p of pupils) {
+    assert.equal(p.state.count, 3);
+    p.room.setReady(true);
+  }
+  await flush();
+  await g.tick(5000);
+  for (const p of pupils) assert.equal(p.starts.length, 1);
+});
+
+test("an explicitly requested fourth seat still waits for its pupil", async (t) => {
+  const g = group(t);
+  const a = g.pupil("A", "0"),
+    b = g.pupil("B", "1"),
+    c = g.pupil("C", "2");
+  await flush();
+  b.room.setCount(4);
+  await flush();
+  g.pupil("D", "3");
+  await flush();
+  g.drop("3");
+  await flush();
+  for (const p of [a, b, c]) {
+    assert.equal(p.state.count, 4);
+    p.room.setReady(true);
+  }
+  await flush();
+  await g.tick(5000);
+  assert.equal(a.state.phase, "waiting");
+});
+
+test("an extra local connection with the same identity does not occupy another seat", async (t) => {
+  const g = group(t);
+  const a = g.pupil("A", "0"),
+    b = g.pupil("B", "1");
+  await flush();
+  const duplicate = g.pupil("B", "2");
+  await flush();
+  assert.match(duplicate.state.status, /allerede ved bordet/);
+  assert.equal(duplicate.state.connected, false);
+  assert.equal(a.state.members.length, 2);
+  assert.equal(b.state.connected, true);
+});
+
 test("manual invitations allow three guests, refuse a fourth and reuse an empty seat", async (t) => {
   const previous = globalThis.RTCPeerConnection,
     channels = [];
@@ -375,6 +426,31 @@ function automaticRoom(t) {
   });
   return { nodes, firstNode, state: () => state };
 }
+
+test("an unresponsive WebRTC guest is removed while other pupils keep their seats", async (t) => {
+  const net = automaticRoom(t);
+  const node = await net.firstNode;
+  node.emit("open");
+  const channels = ["B", "C", "D"].map((id) => {
+    const channel = node.connect(id);
+    channel.open = true;
+    node.emit("connection", channel);
+    channel.emit("open");
+    channel.emit("data", { kind: "hello", id, name: id });
+    return channel;
+  });
+  assert.equal(net.state().count, 4);
+  t.mock.timers.tick(15000);
+  for (const channel of channels.slice(0, 2))
+    channel.emit("data", { kind: "ping", t: 15000 });
+  t.mock.timers.tick(5100);
+  assert.equal(channels.at(-1).open, false);
+  assert.deepEqual(
+    net.state().members.map((p) => p.id),
+    ["A", "B", "C"],
+  );
+  assert.equal(net.state().count, 3);
+});
 
 test("a temporary signaling outage keeps the live WebRTC group and its votes intact", async (t) => {
   const net = automaticRoom(t);

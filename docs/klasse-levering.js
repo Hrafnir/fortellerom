@@ -1,5 +1,6 @@
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
-import { downloadSubmission, teacherCall } from "./kafe-sky.js";
+import { downloadSubmission, teacherCall } from "./kafe-sky.js?v=sky3";
+import { publishTasks } from "./kafe-oppgaver.js?v=sky3";
 import { sizeText } from "./klasse-api.js";
 import {
   credential,
@@ -28,8 +29,10 @@ export function registrationFor(set) {
   };
 }
 
-export function manifestVersion(manifest) {
-  if (!manifest?.files?.length || manifest.pending !== 0) return null;
+// The ZIP only contains complete, individually verified files. It is safe to
+// download this snapshot even while other pupils are still uploading.
+export function readyFilesVersion(manifest) {
+  if (!manifest?.files?.length) return null;
   const files = manifest.files.map(({ id, bytes, parts }) => [
     id,
     bytes,
@@ -37,6 +40,40 @@ export function manifestVersion(manifest) {
   ]);
   if (new Set(files.map(([id]) => id)).size !== files.length) return null;
   return JSON.stringify(files.sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// A deletion receipt is stricter. A newly stopped upload also invalidates any
+// previous receipt, so its loss must be explicitly acknowledged by the teacher.
+export function manifestVersion(manifest) {
+  const ready = readyFilesVersion(manifest);
+  if (!ready || manifest.pending !== 0) return null;
+  const stalled = manifest.unfinished || [];
+  if (!stalled.length) return ready;
+  if (stalled.some((f) => f.active !== false || !f.id)) return null;
+  return JSON.stringify([ready, stalled.map((f) => f.id).sort()]);
+}
+
+export function uploadSummary({ unfinished = [], pending = 0 }) {
+  const active = unfinished.filter((u) => u.active);
+  const stopped = unfinished.filter((u) => !u.active);
+  const tables = (items) =>
+    items.length
+      ? " (bord " +
+        [...new Set(items.map((f) => f.number))]
+          .sort((a, b) => a - b)
+          .join(", ") +
+        ")"
+      : "";
+  return (
+    (pending ? " · " + pending + " under opplasting" + tables(active) : "") +
+    (stopped.length
+      ? " · " + stopped.length + " stoppet" + tables(stopped)
+      : "")
+  );
+}
+
+function readyCount(n) {
+  return n + (n === 1 ? " ferdig opptak" : " ferdige opptak");
 }
 
 // Pull only one verified pupil file at a time. Names and paths in the ZIP never
@@ -184,17 +221,28 @@ export function setupDelivery({
   function updateButtons() {
     $("refreshDeliveries").disabled = busy || loading;
     $("downloadDeliveries").disabled =
-      busy || loading || !manifestVersion(manifest);
+      busy || loading || !readyFilesVersion(manifest);
     $("deliveryReceipt").hidden = !receipt;
-    $("deleteDeliveries").disabled =
-      busy || loading || !receipt || !$("confirmSaved").checked;
+    $("deleteDeliveries").disabled = !canDelete();
     $("confirmSaved").disabled = busy;
+    $("confirmStalled").disabled = busy;
+  }
+  function canDelete() {
+    return (
+      !busy &&
+      !loading &&
+      receipt &&
+      receipt.version === manifestVersion(manifest) &&
+      $("confirmSaved").checked &&
+      (!receipt.stalledIds.length || $("confirmStalled").checked)
+    );
   }
   function lock(value) {
     busy = value;
     for (const id of [
       "makeConversationCodes",
       "quickAssigned",
+      "publishTask",
       "conversationSets",
       "connectTeacher",
       "rememberTeacher",
@@ -223,9 +271,15 @@ export function setupDelivery({
     }
     receipt = null;
     $("confirmSaved").checked = false;
+    $("confirmStalled").checked = false;
   }
-  function offerReceipt(files, version) {
-    receipt = { version, ids: files.map((f) => f.id) };
+  function offerReceipt({ files, unfinished = [] }, version) {
+    receipt = {
+      version,
+      ids: files.map((f) => f.id),
+      stalledIds: unfinished.map((f) => f.id),
+    };
+    $("stalledWarning").hidden = !unfinished.length;
     const incomplete = selected.tables
       .filter(
         (t) =>
@@ -256,20 +310,27 @@ export function setupDelivery({
         "Innleveringene er endret. Last ned hele klassen på nytt før du kvitterer.",
       );
     }
-    const { files, pending, expires } = data;
+    const { files, pending, expires, unfinished = [] } = data;
     if (!busy && !receipt && version) {
       try {
         if (sessionStorage.getItem(receiptKey()) === version)
-          offerReceipt(files, version);
+          offerReceipt(data, version);
       } catch {}
     }
     const n = files.length;
+    $("downloadDeliveries").textContent =
+      n && (pending || unfinished.length)
+        ? "Last ned " + readyCount(n) + " (.zip)"
+        : "Last ned hele klassen (.zip)";
     $("deliverySummary").textContent =
       n +
       " opptak mottatt" +
       (n ? " · " + sizeText(bytesIn(files)) : "") +
-      (pending
-        ? " · " + pending + " under opplasting. Vent til alle er ferdige."
+      uploadSummary(data) +
+      (pending || unfinished.length ? "." : "") +
+      (pending && n ? " Du kan laste ned de ferdige opptakene nå." : "") +
+      (unfinished.some((u) => !u.active)
+        ? " Stoppede opplastinger har stått stille i minst 15 minutter. Be de berørte elevene prøve igjen eller gi deg den lokale .kafe-filen."
         : "");
     $("deliveryExpiry").textContent =
       (n
@@ -283,8 +344,17 @@ export function setupDelivery({
     for (const table of selected.tables) {
       const count = files.filter((f) => f.number === table.number).length;
       const expected = table.count || table.names?.length;
-      $("tableDelivery" + table.number).textContent =
-        count + (expected ? " av " + expected : "") + " opptak mottatt";
+      const details = unfinished
+        .filter((u) => u.number === table.number)
+        .map(
+          (u) =>
+            (u.active ? "Laster opp" : "Stoppet") +
+            " · " + sizeText(u.stored) + " av " + sizeText(u.bytes),
+        );
+      $("tableDelivery" + table.number).textContent = [
+        count + (expected ? " av " + expected : "") + " opptak mottatt",
+        ...details,
+      ].join(" · ");
     }
     updateButtons();
   }
@@ -304,7 +374,7 @@ export function setupDelivery({
       if (generation !== current) return;
       $("deliverySummary").textContent =
         "Kunne ikke oppdatere innleveringene. " + e.message;
-      if (!receipt) manifest = null;
+      manifest = null;
     } finally {
       if (generation === current) {
         loading = false;
@@ -452,19 +522,23 @@ export function setupDelivery({
   };
   $("refreshDeliveries").onclick = refresh;
   $("confirmSaved").onchange = updateButtons;
+  $("confirmStalled").onchange = updateButtons;
   $("downloadDeliveries").onclick = async () => {
-    if (busy || loading || !manifestVersion(manifest)) return;
+    if (busy || loading || !readyFilesVersion(manifest)) return;
+    const partial = !manifestVersion(manifest);
     lock(true);
     resetReceipt(true);
     updateButtons();
     const progress = $("deliveryProgress");
-    const name = "Kafédialog-" + selected.classCode + ".zip";
+    const name =
+      "Kafédialog-" + selected.classCode + (partial ? "-ferdige.zip" : ".zip");
+    let savedCount = 0;
     try {
       const handle = await saveDestination(name);
       const before = await readManifest();
       showManifest(before);
-      const version = manifestVersion(before);
-      if (!version) throw Error("Vent til alle innleveringene er ferdige.");
+      const version = readyFilesVersion(before);
+      if (!version) throw Error("Ingen ferdige opptak å laste ned ennå.");
       const files = before.files;
       progress.value = 0;
       progress.max = bytesIn(files);
@@ -478,21 +552,31 @@ export function setupDelivery({
         },
       );
       await saveArchive(entries, progress.max, handle, name);
+      savedCount = files.length;
       const after = await readManifest();
       showManifest(after);
-      if (manifestVersion(after) !== version)
-        throw Error(
-          "Nye filer kom til underveis. Last ned klassen på nytt før du kvitterer.",
+      const receiptVersion = manifestVersion(before);
+      const saved = "ZIP-filen inneholder " + readyCount(savedCount) + ". ";
+      if (readyFilesVersion(after) !== version)
+        return status(
+          saved + "Nye filer kom til underveis. Last ned på nytt for å få med alle.",
         );
-      offerReceipt(files, version);
+      if (partial || !receiptVersion || manifestVersion(after) !== receiptVersion)
+        return status(
+          saved +
+            "Ingen serverkopier er slettet. Last ned på nytt når opplastingene er ferdige for å kunne kvittere.",
+        );
+      offerReceipt(after, receiptVersion);
       try {
-        sessionStorage.setItem(receiptKey(), version);
+        sessionStorage.setItem(receiptKey(), receiptVersion);
       } catch {}
     } catch (e) {
       status(
-        e.name === "AbortError"
-          ? "Nedlastingen ble avbrutt."
-          : "Kunne ikke fullføre nedlastingen. " + e.message,
+        savedCount
+          ? "ZIP-filen er klar. Kunne ikke sjekke for nye innleveringer. Oppdater og last ned på nytt før du kvitterer."
+          : e.name === "AbortError"
+            ? "Nedlastingen ble avbrutt."
+            : "Kunne ikke fullføre nedlastingen. " + e.message,
       );
     } finally {
       progress.hidden = true;
@@ -500,7 +584,7 @@ export function setupDelivery({
     }
   };
   $("deleteDeliveries").onclick = async () => {
-    if (busy || loading || !receipt || !$("confirmSaved").checked) return;
+    if (!canDelete()) return;
     lock(true);
     status("Sletter serverkopiene …");
     const classCode = selected.classCode;
@@ -508,6 +592,7 @@ export function setupDelivery({
       const result = await teacherCall(key, "delete", {
         classCode,
         ids: receipt.ids,
+        stalledIds: receipt.stalledIds,
       });
       if (!result.ok) throw Error("Prøv igjen.");
       resetReceipt(true);
@@ -537,19 +622,29 @@ export function setupDelivery({
     }
   };
   setInterval(() => {
-    if (!document.hidden && selected && !receipt) refresh();
+    if (!document.hidden && selected) refresh();
   }, 20000);
   mode();
   return {
     enabled,
     select,
     restore,
-    async register(set) {
+    async register(set, tasks, progress) {
       if (!key) throw Error("Koble til med lærernøkkelen først.");
       lock(true);
       try {
         const result = await teacherCall(key, "register", registrationFor(set));
         if (!result.ok) throw Error("Prøv igjen.");
+        return await publishTasks(key, set, tasks, progress);
+      } finally {
+        lock(false);
+      }
+    },
+    async publish(set, tasks, progress) {
+      if (busy || !enabled() || selected !== set) throw Error("Velg økten på nytt.");
+      lock(true);
+      try {
+        return await publishTasks(key, set, tasks, progress);
       } finally {
         lock(false);
       }

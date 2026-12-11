@@ -154,7 +154,9 @@ async function register(owner: string, p: any) {
 async function list(owner: string) {
   const rows =
     await db`select c.code,c.created,c.expires,c.resolution,c.deleting,
-    json_agg(json_build_object('code',d.code,'number',d.num,'count',d.seats) order by d.num) as desks
+    json_agg(json_build_object('code',d.code,'number',d.num,'count',d.seats,
+      'taskRevision',d.task_revision,'imageCount',coalesce(jsonb_array_length(d.assignment->'images'),0),
+      'hasTask',coalesce(length(d.assignment->>'task')>0,false)) order by d.num) as desks
     from kafe_private.classes c join kafe_private.desks d on c.id=d.class_id
     where c.owner_key=${owner} and c.expires>now() group by c.id order by c.created desc`;
   // This organization's cycle starts on the 16th. Only aggregated bytes are retained.
@@ -217,11 +219,103 @@ async function sweep(req: Request) {
   check(!failed, "Noen slettinger må forsøkes på nytt.", 503);
   return { ok: true, removed: rows.length };
 }
+// Store each distinct picture once per class. Only a published desk assignment
+// grants pupils temporary read access. Staged objects expire with the class.
+async function taskImage(owner: string, req: Request, p: any) {
+  const size = Number(req.headers.get("content-length"));
+  check(size > 2 && size <= chunk && keyPattern.test(p.sha));
+  const data = await req.arrayBuffer();
+  const bytes = new Uint8Array(data);
+  check(data.byteLength === size && bytes[0] === 255 && bytes[1] === 216 &&
+    (await sha256(data)) === p.sha, "Bildet kunne ikke kontrolleres.");
+  return db.begin(async (sql) => {
+    const [row] =
+      await sql`select id from kafe_private.classes where owner_key=${owner}
+      and code=${p.classCode} and expires>now() and not deleting for share`;
+    check(row, gone, 404);
+    await storage(bucket + "/" + row.id + "/oppgaver/" + p.sha, "POST", data);
+    return { ok: true };
+  });
+}
+
+async function setTasks(owner: string, p: any) {
+  check(uuid.test(p.revision) && Array.isArray(p.tables) &&
+    p.tables.length > 0 && p.tables.length <= 10);
+  return db.begin(async (sql) => {
+    const [row] =
+      await sql`select id from kafe_private.classes where owner_key=${owner}
+      and code=${p.classCode} and expires>now() and not deleting for update`;
+    check(row, gone, 404);
+    const desks =
+      await sql`select num,code,task_revision from kafe_private.desks where class_id=${row.id}`;
+    const prefix = row.id + "/oppgaver/";
+    const objects =
+      await sql`select name,(metadata->>'size')::int as bytes from storage.objects
+        where bucket_id=${bucket} and name like ${prefix + "%"}`;
+    const sizes = new Map(objects.map((o) => [o.name.slice(prefix.length), o.bytes]));
+    const done = new Set<number>();
+    for (const t of p.tables) {
+      const desk = desks.find((d) => d.num === t?.number && d.code === t.code);
+      check(desk && !done.has(t.number) && typeof t.task === "string" &&
+        t.task.length <= 3000 && Array.isArray(t.images) && (t.task.trim() || t.images.length));
+      done.add(t.number);
+      if (desk.task_revision === p.revision) continue;
+      check(desk.task_revision === (t.previous ?? null),
+        "Oppgaven er endret i en annen fane. Last siden på nytt før du sender.", 409);
+      const seen = new Set<string>();
+      const images = t.images.map((img: any) => {
+        check(img && keyPattern.test(img.sha) && !seen.has(img.sha) &&
+          typeof img.title === "string" && img.title.trim() && img.title.length <= 160);
+        seen.add(img.sha);
+        const bytes = sizes.get(img.sha);
+        check(bytes && bytes <= chunk, "Et bilde mangler. Send oppgaven på nytt.", 409);
+        return { sha: img.sha, title: img.title, bytes };
+      });
+      await sql`update kafe_private.desks set task_revision=${p.revision},
+        assignment=${sql.json({ task: t.task, images })}
+        where class_id=${row.id} and num=${desk.num}`;
+    }
+    return { ok: true, revision: p.revision };
+  });
+}
+
+async function readTask(room: any, p: any) {
+  check(p.roomSecret === room.secret, "Ingen tilgang.", 403);
+  if (!room.task_revision || p.revision === room.task_revision)
+    return { unchanged: true };
+  const [desk] =
+    await db`select task_revision,assignment from kafe_private.desks
+      where class_id=${room.id} and num=${room.num}`;
+  check(desk?.assignment, gone, 404);
+  const { task, images } = desk.assignment;
+  const paths = images.map((i: any) => room.id + "/oppgaver/" + i.sha);
+  const expiresIn = Math.max(1, Math.min(600, Math.floor((ms(room.expires) - Date.now()) / 1000)));
+  let total = 0;
+  const output = [];
+  for (let i = 0; i < paths.length; i += 100) {
+    const batch = paths.slice(i, i + 100);
+    const links = await storage("sign/" + bucket, "POST", { paths: batch, expiresIn });
+    for (const [index, path] of batch.entries()) {
+      const link = links.find((l: any) => l.path === path)?.signedURL;
+      check(link?.startsWith("/object/sign/" + bucket + "/" + path + "?"),
+        "Kunne ikke hente oppgavebildet. Prøv igjen.", 502);
+      const img = images[i + index];
+      output.push({ ...img, url: base + "/storage/v1" + link });
+      total += img.bytes;
+    }
+  }
+  if (total) await db`insert into kafe_private.traffic as t(day,bytes) values(current_date,${total})
+    on conflict(day) do update set bytes=t.bytes+excluded.bytes`;
+  return { revision: desk.task_revision, task, images: output };
+}
+
 async function teacher(req: Request, p: any) {
   const owner = await authorize(req);
   if (p.action === "register") return register(owner, p);
   if (p.action === "list") return list(owner);
   check(isCodePart(p.classCode));
+  if (p.action === "taskImage") return taskImage(owner, req, p);
+  if (p.action === "setTasks") return setTasks(owner, p);
   if (p.action === "delete") {
     check(
       Array.isArray(p.ids) &&
@@ -232,11 +326,17 @@ async function teacher(req: Request, p: any) {
       const [row] =
         await sql`select id from kafe_private.classes where owner_key=${owner} and code=${p.classCode} and expires>now() for update`;
       check(row, gone, 404);
-      const files =
-        await sql`select id,complete,offered from kafe_private.uploads where class_id=${row.id} and (complete or touched>now()-interval '15 minutes')`;
+      const uploads =
+        await sql`select id,complete,offered,touched>now()-interval '15 minutes' as active
+          from kafe_private.uploads where class_id=${row.id}`;
+      const files = uploads.filter((f) => f.complete);
+      const unfinished = uploads.filter((f) => !f.complete);
+      const stale = p.stalledIds ?? [];
       check(
-        files.length === p.ids.length &&
-          files.every((f) => f.complete && f.offered && p.ids.includes(f.id)),
+        Array.isArray(stale) && unfinished.length === stale.length &&
+          unfinished.every((f) => !f.active && stale.includes(f.id)) &&
+          files.length === p.ids.length &&
+          files.every((f) => f.offered && p.ids.includes(f.id)),
         "Nye eller uferdige innleveringer. Oppdater og last ned hele klassen på nytt.",
         409,
       );
@@ -251,7 +351,13 @@ async function teacher(req: Request, p: any) {
   check(row, gone, 404);
   if (p.action === "manifest") {
     const uploads =
-      await db`select * from kafe_private.uploads where class_id=${row.id} and (complete or touched>now()-interval '15 minutes') order by num,created`;
+      await db`select u.*,u.touched>now()-interval '15 minutes' as active,
+        case when not u.complete then
+          (select coalesce(sum(p.bytes),0)::int from kafe_private.parts p where p.upload_id=u.id and p.stored)
+        end as stored from kafe_private.uploads u where class_id=${row.id} order by num,created`;
+    const unfinished = uploads.filter((f) => !f.complete).map((f) => ({
+      id: f.id, number: f.num, bytes: f.bytes, active: f.active, stored: f.stored,
+    }));
     return {
       files: uploads
         .filter((f) => f.complete)
@@ -262,7 +368,8 @@ async function teacher(req: Request, p: any) {
           parts: Math.ceil(f.bytes / chunk),
           created: ms(f.created),
         })),
-      pending: uploads.filter((f) => !f.complete).length,
+      pending: unfinished.filter((f) => f.active).length,
+      unfinished,
       expires: ms(row.expires),
     };
   }
@@ -306,7 +413,7 @@ async function pupil(req: Request, p: any) {
     404,
   );
   if (p.action === "lookup" || p.action === "begin") await limitAttempts(req);
-  const [room] = await db`select c.id,c.resolution,c.expires,d.num,d.secret,d.seats
+  const [room] = await db`select c.id,c.resolution,c.expires,d.num,d.secret,d.seats,d.task_revision
     from kafe_private.desks d join kafe_private.classes c on c.id=d.class_id
     where d.code=${p.code} and c.expires>now() and not c.deleting`;
   check(room, gone, 404);
@@ -317,8 +424,10 @@ async function pupil(req: Request, p: any) {
       count: room.seats || 3,
       expires: ms(room.expires),
       roomSecret: room.secret,
+      taskRevision: room.task_revision,
     };
   check(p.classId === room.id, gone, 404);
+  if (p.action === "task") return readTask(room, p);
   if (p.action === "host") {
     check(
       uuid.test(p.peerId) && p.roomSecret === room.secret,
@@ -427,7 +536,12 @@ async function pupil(req: Request, p: any) {
     );
     await sql`insert into kafe_private.parts(upload_id,seq,sha,bytes,stored)
       values(${file.id},${p.seq},${p.sha},${body.byteLength},true)`;
-    await sql`update kafe_private.uploads set touched=now() where id=${file.id}`;
+    // Each part has a unique in-range sequence, exact length and verified hash.
+    // A lost finish request must not strand a fully stored recording.
+    await sql`update kafe_private.uploads set touched=now(),
+      complete=(select count(*)=${total} and sum(bytes)=${file.bytes}
+        from kafe_private.parts where upload_id=${file.id} and stored)
+      where id=${file.id}`;
     return { ok: true };
   });
 }
@@ -440,16 +554,17 @@ Deno.serve(async (req) => {
     check(
       meta
         ? meta.length < 1000
-        : Number(req.headers.get("content-length") || 0) < 16000,
+        : Number(req.headers.get("content-length") || 0) <
+          (req.headers.has("x-kafe-teacher") ? 2 * 1024 * 1024 : 16000),
     );
     const p = meta ? JSON.parse(meta) : await req.json();
     check(
-      p && typeof p.action === "string" && !!meta === (p.action === "part"),
+      p && typeof p.action === "string" && !!meta === ["part", "taskImage"].includes(p.action),
     );
     let result;
     if (p.action === "sweep") result = await sweep(req);
     else if (
-      ["list", "register", "manifest", "download", "delete"].includes(p.action)
+      ["list", "register", "manifest", "download", "delete", "taskImage", "setTasks"].includes(p.action)
     )
       result = await teacher(req, p);
     else result = await pupil(req, p);

@@ -8,7 +8,7 @@
     <link rel="icon" href="./assets/logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
-    <link rel="stylesheet" href="./klasse.css?v=sky2" />
+    <link rel="stylesheet" href="./klasse.css?v=sky3" />
   </head>
   <body>
     <header class="topbar">
@@ -179,6 +179,7 @@
               Elevene skriver først klassekoden, så bordkoden.
               Lag nye koder for hver samtale.
             </p>
+            <button type="button" id="openTaskSetup" hidden>Del oppgave og bilder</button>
             <div id="conversationCodes"></div>
             <div class="actions">
               <button type="button" id="copyConversationCodes">
@@ -208,6 +209,10 @@
                 <label class="check">
                   <input type="checkbox" id="confirmSaved" />
                   Jeg har åpnet ZIP-filen og kontrollert at alle elevfilene jeg trenger er lagret.
+                </label>
+                <label class="check" id="stalledWarning" hidden>
+                  <input type="checkbox" id="confirmStalled" />
+                  Jeg har sjekket de stoppede opplastingene. Jeg forstår at de mangler i ZIP-filen og at de uferdige delene også slettes.
                 </label>
                 <button type="button" id="deleteDeliveries" disabled>
                   Bekreft og slett fra serveren
@@ -303,6 +308,11 @@
                 />
               </div>
             </div>
+            <div id="taskSharing" hidden>
+              <p class="hint" id="taskHint"></p>
+              <button type="button" class="primary" id="publishTask" hidden></button>
+              <p id="taskStatus" role="status"></p>
+            </div>
             <section
               class="seating-setup"
               id="elevfordeling"
@@ -339,8 +349,8 @@
             </section>
             <div id="groupPlans" class="group-grid"></div>
             <p id="assignedDelivery" hidden>
-              Bruk samtalekoder til elevfordelingen for felles tavle og privat
-              innlevering i Supabase. Elevene legger selv til bilder ved bordet.
+              Når du lager Supabase-koder, følger valgte oppgaver og bilder med.
+              Navnelisten blir på denne maskinen.
             </p>
             <button id="quickAssigned" type="button">
               Lag lokale koder til elevfordelingen
@@ -485,6 +495,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js?v=sky2"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=sky3"></script>
   </body>
 </html>

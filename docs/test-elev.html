@@ -12,7 +12,7 @@
     <link rel="icon" href="./assets/logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
-    <link rel="stylesheet" href="./klasse.css?v=sky2" />
+    <link rel="stylesheet" href="./klasse.css?v=sky3" />
   </head>
   <body>
     <header class="topbar">
@@ -54,6 +54,10 @@
         >
       </div>
       <section id="student" aria-label="Prøveøkt"></section>
+      <div id="taskFeedback" class="actions" hidden>
+        <span id="taskStatus" role="status"></span>
+        <button id="retryTask" type="button" hidden>Hent oppgaven på nytt</button>
+      </div>
       <template id="localBoardPicker">
         <div id="codePair">
           <label>
@@ -265,6 +269,6 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
-    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=sky2"></script>
+    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=sky3"></script>
   </body>
 </html>
