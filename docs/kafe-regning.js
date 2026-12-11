@@ -1,3 +1,5 @@
+import { parseFormula } from "./kafe-formel.js";
+
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
 export const operators = ["", "=", "+", "−", "·", "÷", ":", "≈", "≠", "<", ">", "≤", "≥", "⇒", "⇔", "±"];
@@ -5,9 +7,22 @@ export const rows = [100, 300, 500, 700, 900];
 const height = 562.5;
 const signWidth = 35;
 const validText = s => typeof s === "string" && s.length <= 72 && !/[\u0000-\u001f\u007f]/.test(s);
+const formulaId = s => typeof s === "string" && /^[a-f0-9-]{36}$/.test(s);
+const gap = 3;
 export function validMath(m) {
   if (![m.x, m.y, m.w].every(Number.isInteger) || m.x < 0 || m.w < 2 || m.x + m.w > 1000) return false;
-  if (m.strike === true) return m.y >= 25 && m.y <= 975;
+  if (m.strike === true) return m.formula === undefined && m.y >= 25 && m.y <= 975 &&
+    (m.target === undefined || (formulaId(m.target) && Number.isInteger(m.part) && m.part >= 0 && m.part < 40 &&
+      Number.isInteger(m.factor) && m.factor >= 0 && m.factor < 72 && (m.line === 0 || m.line === 1) && validText(m.value)));
+  if (m.formula !== undefined) {
+    if (!formulaId(m.formula) || (m.after !== undefined && (!formulaId(m.after) || m.after === m.formula)) ||
+        m.strike !== undefined || !rows.includes(m.y) || typeof m.source !== "string" ||
+        !Array.isArray(m.widths) || m.widths.length > 40 ||
+        !m.widths.every(w => Number.isInteger(w) && w >= 10 && w <= 1000) ||
+        m.widths.reduce((n, w) => n + gap + w, -gap) !== m.w) return false;
+    try { return parseFormula(m.source).length === m.widths.length; }
+    catch { return false; }
+  }
   return m.strike === undefined && rows.includes(m.y) && operators.includes(m.sign) &&
     m.w >= (m.sign ? signWidth : 0) + 10 && validText(m.upper) && !!m.upper.trim() &&
     validText(m.lower) && (!m.lower || !!m.lower.trim());
@@ -88,25 +103,139 @@ function geometry(ctx, m) {
   return { left, y, lines };
 }
 
-export function factorAt(ctx, marks, x, y) {
+// Hit-test the original tokens against their typeset positions. This works
+// even when a token shrinks on screen, as in "x^2", "pi" or "<=".
+export function selectionAt(ctx, cell, x, y) {
+  const lower = cell.bottom && y > cell.y;
+  const span = lower ? cell.bottom : cell.top;
+  const raw = cell.group.source.slice(...span);
+  const tokens = [...raw.matchAll(/sqrt\(|\^(?:\([^()]*\)|[−-]?\d+|[a-z])|<=>|<=|>=|!=|=>|\d+(?:[.,]\d+)?|\p{L}+|\S/giu)];
+  if (tokens.length < 2) return span;
   ctx.save();
   ctx.font = font;
-  try {
-    for (const m of [...marks].reverse()) {
-      if (m.kind !== "math" || m.strike || x < m.x - 4 || x > m.x + m.w + 4) continue;
-      for (const line of geometry(ctx, m).lines) {
-        if (Math.abs(y * height / 1000 - line.y) > 21) continue;
-        for (const f of factors(line.text)) {
-          const before = line.text.slice(0, f.start);
-          const start = line.x + ctx.measureText(before).width * line.ratio;
-          const width = ctx.measureText(f.text).width * line.ratio;
-          if (x >= start - 5 && x <= start + width + 5)
-            return { kind: "math", strike: true, x: Math.round(start - 2),
-              y: Math.round(line.y * 1000 / height), w: Math.round(width + 4), color: "#c63731" };
-        }
-      }
+  const line = geometry(ctx, cell).lines[lower ? 1 : 0];
+  const pos = (x - line.x) / line.ratio;
+  let selected = tokens.at(-1);
+  for (const token of tokens) {
+    const end = token.index + token[0].length;
+    const width = ctx.measureText(mathText(raw.slice(0, end))).width;
+    if (pos <= width) {
+      selected = token;
+      break;
     }
-  } finally { ctx.restore(); }
+  }
+  ctx.restore();
+  const start = span[0] + selected.index;
+  return [start, start + selected[0].length];
+}
+
+// One press of Enter creates one event. Save widths measured on the author's
+// computer, and the literal text (not just its typeset representation).
+export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false }) {
+  const prior = marks.filter(m => m.kind === "math" && !m.strike && m.y === row)
+    .reduce((last, m) => !last || m.x > last.x ? m : last, null);
+  const prefix = edit || /^[+−\-·*×÷:=<>≤≥⇒⇔≈≠±]/.test(text.trim()) ? "" : nextSign(marks, row, left);
+  const source = (prefix ? prefix + " " : "") + text.trim();
+  const widths = parseFormula(source, preview).map(({ upper, lower }) =>
+    termSize(ctx, mathText(upper), mathText(lower), ""));
+  const w = widths.reduce((total, width) => total + width + gap, -gap);
+  const position = edit && marks.find(m => m.group === edit)?.x;
+  const x = position ?? edit?.x ?? left ?? (prior ? prior.x + prior.w + 7 : 24);
+  const after = edit ? edit.after : left == null ? prior?.group?.formula : undefined;
+  if (x + w > 986 || widths.length > 40)
+    throw Error("For lite plass. Fortsett på en ny linje.");
+  return {
+    kind: "math", formula: edit?.formula ?? (preview ? "draft" : crypto.randomUUID()),
+    ...(after && { after }), source, widths, x, y: row, w, color: edit?.color ?? color,
+  };
+}
+
+const parsed = new WeakMap();
+function parts(m) {
+  if (!parsed.has(m)) {
+    const cells = parseFormula(m.source, true);
+    parsed.set(m, cells.map(({ upper, lower, top, bottom }, part) => ({
+      kind: "math", sign: "", upper: mathText(upper), lower: mathText(lower),
+      top, bottom, y: m.y, color: m.color, w: m.widths[part], part, group: m,
+    })));
+  }
+  return parsed.get(m);
+}
+
+// A continuation can belong to a different pupil. Reposition it after an
+// edit, with its recorded position as fallback for a hidden or missing track.
+export function layoutMath(ctx, marks) {
+  const blocks = new Map();
+  for (const m of marks)
+    if (m.kind === "math" && m.formula) blocks.set(m.formula, m);
+  const placed = new Map();
+  function place(m) {
+    if (placed.has(m)) return placed.get(m);
+    let x = m.x;
+    const prev = blocks.get(m.after);
+    // Set a fallback before following a reference from an imported file.
+    placed.set(m, []);
+    if (prev && prev.y === m.y) {
+      const last = place(prev).at(-1);
+      if (last) x = last.x + last.w + 7;
+    }
+    const cells = parts(m).map(cell => {
+      const part = { ...cell, x };
+      x += cell.w + gap;
+      return part;
+    });
+    placed.set(m, cells);
+    return cells;
+  }
+  const out = [], strikes = [];
+  for (const m of marks) {
+    if (m.kind !== "math") out.push(m);
+    else if (m.formula) out.push(...place(m));
+    else if (m.strike && m.target) {
+      const block = blocks.get(m.target);
+      const part = block && place(block)[m.part];
+      if (!part) continue;
+      const hit = strikesFor(ctx, part).find(f =>
+        f.line === m.line && f.factor === m.factor && f.value === m.value);
+      if (hit) strikes.push(hit);
+    } else out.push(m);
+  }
+  return out.concat(strikes);
+}
+
+// Stored teacher backgrounds are already painted. Share only the geometry
+// needed to select factors, without any editor state or previous revisions.
+export function fixedTerms(ctx, marks) {
+  return layoutMath(ctx, marks).filter(m => m.kind === "math" && !m.strike)
+    .map(({ x, y, w, sign, upper, lower, color }) => ({ kind: "math", x, y, w, sign, upper, lower, color }));
+}
+
+function strikesFor(ctx, m) {
+  const result = [];
+  ctx.save();
+  ctx.font = font;
+  for (const [i, line] of geometry(ctx, m).lines.entries()) {
+    for (const [index, f] of factors(line.text).entries()) {
+      const before = line.text.slice(0, f.start);
+      const start = line.x + ctx.measureText(before).width * line.ratio;
+      const width = ctx.measureText(f.text).width * line.ratio;
+      result.push({ kind: "math", strike: true, x: Math.round(start - 2),
+        y: Math.round(line.y * 1000 / height), w: Math.round(width + 4), color: "#c63731",
+        ...(m.group && { target: m.group.formula, part: m.part, line: i, factor: index, value: f.text }),
+      });
+    }
+  }
+  ctx.restore();
+  return result;
+}
+
+export function factorAt(ctx, marks, x, y) {
+  for (const m of [...marks].reverse()) {
+    if (m.kind !== "math" || m.strike || x < m.x - 4 || x > m.x + m.w + 4) continue;
+    const hit = strikesFor(ctx, m).find(f => Math.abs(y - f.y) < 38 &&
+      x >= f.x - 3 && x <= f.x + f.w + 3);
+    if (hit) return hit;
+  }
 }
 
 export function drawMath(ctx, m) {

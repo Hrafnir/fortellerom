@@ -7,11 +7,11 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=regn1";
+} from "./kafe-store.js?v=regn2";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
 import { setupPlayer } from "./kafe-player.js?v=2";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=regn1";
+import { makeStage } from "./kafe-stage.js?v=regn2";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);

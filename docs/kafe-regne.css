@@ -50,46 +50,37 @@
   order: 3;
 }
 .math-tools button[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.math-line, .math-type, .math-symbols { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.math-type { gap: 0; flex-wrap: nowrap; }
-.math-type button:first-child { border-radius: 8px 0 0 8px; }
-.math-type button:last-child { border-radius: 0 8px 8px 0; }
-.math-line select {
-  width: 78px;
-  padding: 7px;
-  border-radius: 8px;
-  appearance: auto;
-  background: white;
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 1.05rem;
-  border: 1px solid var(--line);
-}
+.math-line, .math-bottom, .math-symbols { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.math-bottom { justify-content: space-between; margin-top: 5px; }
+.math-bottom .math-last { padding: 2px 6px; min-height: 28px; text-decoration: underline; color: var(--accent); }
+.math-tools .math-editing { background: #e6f4ed; border-color: #2b846f; }
+.math-line .math-commit { min-height: 42px; }
+.math-line .math-cancel, .math-line .math-linebreak { min-height: 42px; }
 .math-input {
   flex: 1 1 140px;
   border: 1px solid #9ebcaf;
   background: white;
-  padding: 1px 6px;
+  padding: 0;
   min-width: 0;
   border-radius: 8px;
 }
 .math-tools .math-input input {
   border: none;
-  text-align: center;
+  text-align: left;
   width: 100%;
-  padding: 3px 6px;
-  border-radius: 4px;
-  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  min-height: 40px;
   font: 1.28rem/1.15 "Cambria Math", "Times New Roman", serif;
   background: white;
   color: #173931;
 }
-.math-tools .math-input input:focus { background: #e7f4ee; outline: 2px solid var(--accent); }
+.math-tools .math-input input:focus { background: white; outline: 2px solid var(--accent); }
 .math-tools .math-input input::placeholder { font: 500 .94rem system-ui,sans-serif; color: #60766f; }
-.math-tools .math-input input + input { border-top: 2px solid var(--ink); border-radius: 0; }
+.math-symbols button:first-child { flex: 2.2; min-width: 62px; white-space: nowrap; color: var(--accent); }
 .math-symbols { margin-top: 8px; gap: 4px; }
 .math-symbols button { padding: 2px 5px; min-width: 29px; min-height: 30px; font-size: 1.04rem; font-weight: 600; flex: 1; }
-.math-info { margin-top: 6px; color: var(--accent); font-size: .86rem; }
+.math-info { color: var(--accent); font-size: .86rem; }
 .math-tools .calc-panel { order: 2; margin: 0 0 0 auto; padding: 0; border: none; background: transparent; }
 .math-tools .calc-panel summary { background: #fff2d5; color: #614515; border-radius: 8px; cursor: pointer; }
 .math-tools .calc-panel[open] { flex-basis: 100%; margin-bottom: 4px; }
@@ -104,7 +95,7 @@
 @media(max-width:700px) {
   .sheet-dialog { padding: 12px; width: 98vw; }
   .math-panel .math-input { flex-basis: 100%; order: 1; }
-  .math-line .math-commit, .math-line .math-linebreak { order: 2; flex: 1; }
+  .math-line .math-commit, .math-line .math-linebreak, .math-line .math-cancel { order: 2; flex: 1; }
   .math-symbols button { min-width: 27px; }
   .math-tools button { padding-inline: 7px; }
   .sheet-footer button { width: 100%; }

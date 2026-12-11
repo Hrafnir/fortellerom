@@ -2,14 +2,14 @@ import { progressText, planFor } from "./kafe-vurdering.js?v=fag1";
 import { exportRows } from "./kafe-vurderingspanel.js?v=fag1";
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { indexRecordings } from "./kafe-bordoversikt.js?v=regn1";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=regn2";
 import { openClassZip } from "./kafe-zip.js?v=bord1";
 import {
   collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
 } from "./kafe-samle.js?v=sky2";
 import {
   decodeSession, listSessions, restore, storeImported,
-} from "./kafe-store.js?v=regn1";
+} from "./kafe-store.js?v=regn2";
 
 const $ = (id) => document.getElementById(id);
 const person = (item) => item.session.people[0];

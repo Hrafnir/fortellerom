@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "../docs/kafe-kalkulator.js";
-import { factors, mathText, nextTerm, factorAt, validMath } from "../docs/kafe-regning.js";
+import { parseFormula } from "../docs/kafe-formel.js";
+import {
+  factors, mathText, nextTerm, factorAt, validMath,
+  makeFormula, layoutMath, selectionAt, fixedTerms,
+} from "../docs/kafe-regning.js";
 import { teacherSheet, readSheets, taskImage } from "../docs/kafe-regneark.js";
 import { packBoard, readBoard } from "../docs/kafe-bord.js";
 import { validMark, visibleMarks } from "../docs/kafe-ink.js";
@@ -104,4 +108,90 @@ test("calculator uses Norwegian decimals, precedence, percentages, powers, angle
   assert.equal(calculate("log(100) + ln(e)"), 3);
   for (const s of ["", "()", "0/0", "1/0", "tan(90)", "sqrt(-4)", "2+", "(3+5", "x", "1;2", "2.2.3", "1".repeat(250)])
     assert.throws(() => calculate(s));
+});
+
+const formula = (text, prior = [], edit, extra) => ({
+  ...makeFormula(pen, layoutMath(pen, prior), { text, row: 100, color: "#234abc", edit, ...extra }),
+  image: "a", t: prior.length,
+});
+
+test("type or paste a whole line, with optional spaces, and select the printed token", () => {
+  for (const source of ["1/2 + 2/3 =", "1/2+2/3=", "1 / 2 + 2 / 3 ="]) {
+    const group = formula(source);
+    assert.ok(validMath(group));
+    assert.equal(group.source, source);
+    const cells = layoutMath(pen, [group]);
+    assert.deepEqual(cells.map(m => [m.upper, m.lower]), [["1", "2"], ["+", ""], ["2", "3"], ["=", ""]]);
+    for (const [i, x, y, expected] of [[0, 12, 60, "1"], [0, 12, 140, "2"], [1, 8, 100, "+"], [2, 10, 140, "3"]]) {
+      const cell = cells[i];
+      assert.equal(source.slice(...selectionAt(pen, cell, cell.x + x, y)), expected);
+    }
+    assert.equal(formula("7/6", [group]).source, "7/6");
+  }
+  const equation = formula("2x^2 + 3 = 11");
+  const [cell] = layoutMath(pen, [equation]);
+  assert.equal(equation.source.slice(...selectionAt(pen, cell, cell.x + cell.w - 15, 100)), "11");
+  assert.equal(equation.source.slice(...selectionAt(pen, cell, cell.x + 42, 100)), "^2");
+  assert.equal(formula("2x^2 = 8", [equation]).source, "⇒ 2x^2 = 8");
+});
+
+test("fractions preserve grouped sums, signs and algebra, and keep incomplete input local", () => {
+  assert.deepEqual(parseFormula("(x+1)/(x-1) = 2x/-3").map(m => [m.upper, m.lower]),
+    [["x+1", "x-1"], ["=", ""], ["2x", "-3"]]);
+  assert.equal(parseFormula("1/", true)[0].lower, "□");
+  for (const text of ["1/", "/2", "1//2", "1/2/3", "1/(2+3", "1/()", "1/+2", "a".repeat(161)])
+    assert.throws(() => parseFormula(text));
+  const m = formula("1/2");
+  for (const change of [{ source: "1/" }, { source: "1/2+3" }, { widths: [] }, { widths: [m.w - 1] },
+    { formula: "bad" }, { after: m.formula }, { x: 999 }, { strike: true }])
+    assert.equal(validMath({ ...m, ...change }), false);
+});
+
+test("a correction reflows later work and keeps strikes on the matching factor only", () => {
+  const original = formula("12/18");
+  const product = formula("(2*6)/(3*6)", [original]);
+  assert.equal(product.after, original.formula);
+  const cells = layoutMath(pen, [original, product]);
+  const right = cells.at(-1);
+  const strike = factorAt(pen, cells, right.x + right.w - 19, 60);
+  assert.ok(validMath(strike));
+  assert.equal(strike.target, product.formula);
+  assert.equal(strike.value, "6");
+  const changed = formula("120/180", [original, product], original);
+  const shifted = layoutMath(pen, [changed, product, strike]);
+  assert.equal(shifted[1].x, changed.x + changed.w + 7);
+  assert.equal(shifted.at(-1).x, strike.x + changed.w - original.w);
+  const revised = formula("= (2*60)/(3*60)", [changed, product], product);
+  assert.ok(!layoutMath(pen, [changed, revised, strike]).some(m => m.strike));
+  assert.deepEqual(layoutMath(pen, [strike]), []);
+  const background = fixedTerms(pen, [changed, product, strike]);
+  assert.ok(background.every(m => validMath(m) && !m.group && !m.source));
+  assert.equal(background.length, 3);
+});
+
+test("revisions, undo and redo survive export, seeking and a hidden pupil layer", async () => {
+  const start = formula("1/2 + 2/4 =");
+  const answer = formula("7/6", [start]);
+  const fix = formula("1/2 + 2/3 =", [start, answer], start);
+  const undo = { kind: "undo", image: "a", t: 3 }, redo = { kind: "redo", image: "a", t: 4 };
+  const drawings = [start, answer, fix, undo, redo];
+  const session = newSession("Retting");
+  session.duration = 5;
+  session.images = [{ id: "a", title: "Regnetavle 1", blob: jpeg }];
+  session.people = [{ id: "a", name: "A", offset: 0, end: 5, history: [{t: 0, image: "a"}],
+    drawings, blob: new Blob(["test"], {type: "video/webm"}) }];
+  const copy = await decodeSession(await encodeCheckedSession(session));
+  const track = copy.people[0].drawings;
+  assert.deepEqual(track, drawings);
+  const practice = track.map(m => ({ ...m, t: 0 }));
+  assert.equal(visibleMarks(practice, "a", 0).at(-1).source, fix.source);
+  assert.deepEqual(visibleMarks(track, "a", 1.99), [start, answer]);
+  assert.deepEqual(visibleMarks(track, "a", 2), [answer, fix]);
+  assert.deepEqual(visibleMarks(track, "a", 3), [start, answer]);
+  assert.deepEqual(visibleMarks(track, "a", 4), [answer, fix]);
+  assert.deepEqual(visibleMarks(track, "a", 4, { math: false }), []);
+  assert.deepEqual(visibleMarks(track, "b", 4), []);
+  assert.deepEqual(visibleMarks([start], "a", 4), [start]);
+  const other = { ...formula("5"), t: 3.5 };
+  assert.deepEqual(visibleMarks([...track.slice(0, 4), other, redo], "a", 4), [start, answer, other]);
 });

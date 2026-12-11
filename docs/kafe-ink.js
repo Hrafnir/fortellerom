@@ -1,4 +1,4 @@
-import { validMath } from "./kafe-regning.js";
+import { validMath } from "./kafe-regning.js?v=regn2";
 
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
@@ -11,7 +11,7 @@ export function validMark(m, images) {
     !(m.image === null || images.some((i) => i.id === m.image))
   )
     return false;
-  if (m.kind === "undo") return true;
+  if (m.kind === "undo" || m.kind === "redo") return true;
   if (m.kind === "laser") return coord(m.x) && coord(m.y);
   if (!/^#[a-f0-9]{6}$/i.test(m.color)) return false;
   if (m.kind === "math") return validMath(m);
@@ -39,16 +39,38 @@ export function validMark(m, images) {
     )
   );
 }
-export function visibleMarks(marks, image, time, tools) {
-  const visible = [];
+// Undo/redo and revisions are resolved within one person's layer. Seeking
+// to a point before a correction must still show the original expression.
+export function markHistory(marks, image, time) {
+  const past = [], future = [];
   let laser;
   for (const m of marks || []) {
     if (m.t > time) break;
     if (m.image !== image) continue;
     if (m.kind === "laser") laser = m;
-    else if (m.kind === "undo") visible.pop();
-    else visible.push(m);
+    else if (m.kind === "undo") {
+      if (past.length) future.push(past.pop());
+    } else if (m.kind === "redo") {
+      if (future.length) past.push(future.pop());
+    } else {
+      past.push(m);
+      future.length = 0;
+    }
   }
+  return { past, future, laser };
+}
+
+export function visibleMarks(marks, image, time, tools) {
+  const { past, laser } = markHistory(marks, image, time);
+  // Keep the last edit in its own place in the timeline. Before recording
+  // all timestamps can be zero, so insertion order still matters.
+  const latest = new Map();
+  for (const m of past) {
+    if (m.kind === "math" && m.formula) latest.set(m.formula, m);
+  }
+  const visible = latest.size
+    ? past.filter(m => m.kind !== "math" || !m.formula || latest.get(m.formula) === m)
+    : past;
   if (laser && time < laser.t + laserLifetime) visible.push(laser);
   return tools ? visible.filter((m) => tools[m.kind] !== false) : visible;
 }

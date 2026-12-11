@@ -1,4 +1,4 @@
-import { mathEditor } from "./kafe-regneverktoy.js";
+import { mathEditor } from "./kafe-regneverktoy.js?v=regn2";
 import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
@@ -11,10 +11,10 @@ import {
 } from "./klasse-elevvisning.js?v=regn1";
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=regn1";
-import { imageAt } from "./kafe-store.js?v=regn1";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=regn1";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=regn1";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=regn2";
+import { imageAt } from "./kafe-store.js?v=regn2";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=regn2";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=regn2";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
 import { fetchTask } from "./kafe-oppgaver.js?v=regn1";
 import {
@@ -33,7 +33,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=regn1";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=regn2";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
