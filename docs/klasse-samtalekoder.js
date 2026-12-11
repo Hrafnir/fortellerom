@@ -1,3 +1,4 @@
+import { rememberPlan } from "./kafe-vurdering.js?v=2";
 import {
   createClassCode,
   createConversationCode,
@@ -165,6 +166,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
   function show(set) {
     if (set && set.cloud !== delivery.enabled()) set = null;
     active = set;
+    queueMicrotask(() => result.dispatchEvent(new Event("tablesChanged")));
     updateTaskControls();
     result.hidden = !set;
     $("makeConversationCodes").textContent = delivery.enabled()
@@ -195,7 +197,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("conversationClass").classList.toggle("local-only", !set.cloud);
     $("classCodeDisplay").textContent = set.classCode;
     // Keep classroom codes in the URL fragment, never send names or room keys.
-    const reviewLink = "./kafe.html?v=tavle1#samle/" + set.classCode;
+    const reviewLink = "./kafe.html?v=2#samle/" + set.classCode;
     $("reviewDownloads").href = reviewLink;
     $("conversationSets").replaceChildren(
       ...visible.map((item) => new Option(setLabel(item), item.id)),
@@ -233,7 +235,10 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
           state.id = "tableDelivery" + t.number;
           const task = el("small", "table-task", taskLabel(t));
           task.id = "tableTask" + t.number;
-          row.append(state, task);
+          const live = el("div", "live-board");
+          live.id = "liveBoard" + t.number;
+          live.hidden = true;
+          row.append(state, task, live);
         }
         return row;
       }),
@@ -275,7 +280,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     /* Codes can still be generated without browser storage. */
   }
   delivery.restore();
-  function generate(tables) {
+  function generate(tables, plan) {
     if ($("makeConversationCodes").disabled || $("conversationForm").hidden)
       return;
     const resolution = Number(quality.value);
@@ -304,7 +309,8 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         ),
       })),
     };
-    activate(set);
+    if (plan) set.plan = { ...plan, created: set.created };
+    return activate(set);
   }
   async function activate(set) {
     pending = null;
@@ -327,10 +333,12 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     }
     sets.set(set.id, set);
     show(set);
+    result.dispatchEvent(new Event("tablesCreated"));
     const shared = set.tables.filter((t) => t.taskRevision).length;
     if (shared) taskStatus("Delt med " + shared + " av " + set.tables.length + " bord i " + set.classCode + ".");
     $("conversationTitle").focus();
     try {
+      if (set.plan) rememberPlan(set.tables, set.plan);
       if (set.cloud) {
         const names = Object.fromEntries(
           set.tables.map((t) => [t.code, t.names]),
@@ -417,5 +425,9 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     sets.delete(active.id);
     show(latest());
     status("Kodesettet er fjernet fra denne maskinen.");
+  };
+  return {
+    active: () => active, sets: visibleSets, enabled: delivery.enabled,
+    show, generate, getTasks, suspend: () => delivery.select(null),
   };
 }

@@ -1,8 +1,8 @@
 import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
-import { createCloudTransport } from "./kafe-skyrom.js?v=sky3";
+import { createCloudTransport } from "./kafe-skyrom.js?v=2";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { createGroupBoard } from "./kafe-gruppetavle.js?v=sky3";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=2";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,
@@ -30,6 +30,7 @@ export function openGroupDesk({
   onStart,
   onSeparate,
   canStart,
+  getStatus,
   prepare,
 }) {
   $("workspace").before($("groupDeskTemplate").content.cloneNode(true));
@@ -104,8 +105,8 @@ export function openGroupDesk({
       return;
     }
     $("practiceStart").textContent = ready()
-      ? "Trekk tilbake start"
-      : "Felles start";
+      ? "Jeg er ikke klar likevel"
+      : "Jeg er klar";
     $("practiceStart").disabled =
       !state?.connected || state.phase === "started" || !canStart();
   }
@@ -173,7 +174,7 @@ export function openGroupDesk({
           ? members.filter((p) => p.ready).length +
             " av " +
             count +
-            " har trykket start."
+            " er klare." + (ready() && members.some(m => !m.ready) ? " Venter på " + members.filter(m => !m.ready).map(m => m.name).join(", ") + "." : "")
           : "";
     $("networkHelp").hidden = phase === "started";
     updateHelp(next);
@@ -203,8 +204,8 @@ export function openGroupDesk({
     $("roomRoute").textContent = direct
       ? "Direkte på samme nett"
       : cloudRoom
-        ? "Felles tavle via Supabase"
-        : "Felles tavle via PeerJS · lokalt opptak";
+        ? "Felles tavle · privat innlevering"
+        : "Felles tavle · lokalt opptak";
     $("directConnection").replaceChildren();
     $("groupCountdown").hidden = true;
     $("networkHelp").open = false;
@@ -229,6 +230,7 @@ export function openGroupDesk({
             createCloudTransport(callbacks, {
               cloudRoom,
               claimHost,
+              getStatus: () => ({ ready: ready(), count: state?.count || count, ...getStatus?.() }),
               realtimeUrl: REALTIME_URL,
               publicKey: PUBLIC_KEY,
             }),
@@ -319,6 +321,8 @@ export function openGroupDesk({
     withdraw() {
       room?.setReady(false);
     },
+    follow(value) { board?.follow(value); },
+    present() { board?.present(); },
     select(image) {
       board?.select(image);
     },

@@ -1,21 +1,23 @@
+import { progressText } from "./kafe-vurdering.js?v=2";
 import { roundLabel } from "./kafe-samle.js?v=sky2";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=tavle1";
-import { copyLibrary } from "./kafe-elevfil.js?v=sky2";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=2";
+import { copyLibrary } from "./kafe-elevfil.js?v=2";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js";
 import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js?v=tavle1";
+import { openReview } from "./kafe-review.js?v=2";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=tavle1";
+} from "./kafe-store.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
-const code = cleanCode(location.hash.slice(1));
+const projectId = /^#prosjekt\/([a-f0-9-]{36})$/.exec(location.hash)?.[1];
+const code = projectId ? "" : cleanCode(location.hash.slice(1));
 const liveRoom = validCode(code) || new URLSearchParams(location.search).has("rom");
 const copies = copyLibrary($("pupilCopies"));
 function status(t) {
@@ -30,6 +32,7 @@ function page(id) {
 async function library() {
   try {
     const sessions = (await listSessions()).filter((s) => !s.pupilCopy);
+    sessions.sort((a, b) => (b.lastReview || b.created) - (a.lastReview || a.created));
     $("savedProjects").hidden = !sessions.length;
     $("savedList").replaceChildren(
       ...sessions.map((s) => {
@@ -51,13 +54,15 @@ async function library() {
               " · " +
               s.people.length +
               " elevspor" +
+              (s.project?.exportedAt ? " · Prosjektkopi fra " + new Date(s.project.exportedAt).toLocaleString("nb-NO") : "") +
               (s.collectionKey
                 ? " (" + s.people.map((p) => p.name).join(", ") + ")"
                 : "") +
               (s.active ? " · avbrutt økt" : " · " + clock(s.duration)),
           ),
         );
-        const open = el("button", "", "Gjennomgå"),
+        if (s.assessment) text.append(el("small", "", progressText(s) + " · " + clock(s.assessment.position)));
+        const open = el("button", "", s.assessment ? "Fortsett" : "Gjennomgå"),
           remove = el("button", "subtle", "Slett");
         open.onclick = async () => {
           try {
@@ -98,13 +103,17 @@ function review(session, persist, hint) {
   browser?.pause();
   $("reviewPeople").textContent = session.people.map((p) => p.name).join(" · ");
   $("exitReview").textContent = browser?.loaded() ? "Tilbake til bordene" : "Tilbake";
+  $("nextDesk").hidden = !browser?.hasNext(session);
   page("review");
   status(
     persist === false
-      ? "Lokal lagring mislyktes. Last ned øktfilen før du lukker siden."
-      : hint || "Velg en elev for å se og høre elevens spor.",
+      ? "Lokal lagring mislyktes. Lagre prosjektet før du lukker siden."
+      : hint || "",
   );
-  openReview(session, { persist, status, onExit: home });
+  openReview(session, { persist, status, onExit(next) {
+    home();
+    if (next) browser?.next();
+  } });
   $("reviewTitle").focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -159,3 +168,11 @@ $("deskBrowser").hidden = liveRoom;
 if (validCode(code)) $("joinCode").value = formatCode(code);
 const browser = liveRoom ? null : setupRecordingBrowser(review);
 home();
+
+if (projectId) {
+  history.replaceState(null, "", "#samle");
+  restore(projectId).then(s => {
+    if (s.pupilCopy) throw Error("Velg et lærerprosjekt.");
+    review(s, true);
+  }).catch(error => status(error.message));
+}

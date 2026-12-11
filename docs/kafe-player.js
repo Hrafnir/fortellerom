@@ -52,7 +52,7 @@ function gainControls(people, render, save) {
       active = person.id;
       rows.get(active)?.classList.add("audible");
     }
-    const level = dbLabel(person.gainDb);
+    const level = dbLabel(people.find(p => p.id === person.id)?.gainDb);
     if ($("currentGain").textContent !== level) $("currentGain").textContent = level;
   };
 }
@@ -62,6 +62,14 @@ function setupFullscreen() {
   const button = $("fullscreen");
   const events = new AbortController();
   const hiddenSiblings = [];
+  const pane = $("assessmentPane");
+  const parent = pane.parentElement;
+  const toggle = $("screenNotes");
+  function notes(open) {
+    root.classList.toggle("notes-open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  toggle.onclick = () => notes(!root.classList.contains("notes-open"));
   let expanded = false;
   function show(value) {
     if (value === expanded) return;
@@ -70,6 +78,8 @@ function setupFullscreen() {
     button.setAttribute("aria-pressed", String(value));
     button.querySelector("span").textContent = value ? "Avslutt fullskjerm" : "Fullskjerm";
     if (value) {
+      root.append(pane);
+      notes(false);
       // Keep keyboard focus inside the player in browser-window fallback too.
       for (let node = root; node !== document.body; node = node.parentElement) {
         for (const sibling of node.parentElement.children) {
@@ -80,6 +90,8 @@ function setupFullscreen() {
         }
       }
     } else {
+      notes(false);
+      parent.append(pane);
       for (const node of hiddenSiblings.splice(0)) node.inert = false;
       button.focus({ preventScroll: true });
     }
@@ -112,14 +124,13 @@ function setupFullscreen() {
 }
 
 export function setupPlayer(session, { current, selectSpeaker, commit, pause, render, save }) {
-  const layout = session.edit.layout;
+  let layout, showGain, editing;
   const mode = $("layoutMode");
   const boards = $("boardChoice");
   const speaker = $("screenSpeaker");
   const panel = $("sizePanel");
   const fields = $("sizeFields");
   const adjust = $("adjustSizes");
-  const showGain = gainControls(session.people, render, save);
   const follow = new Option("Følg eleven", "follow");
   const choices = [
     { id: null, title: "Tavle 1" }, ...orderedPages(session.images),
@@ -127,8 +138,6 @@ export function setupPlayer(session, { current, selectSpeaker, commit, pause, re
   ];
   const titles = new Map(choices.map((c) => [c.id, c.title]));
   boards.replaceChildren(follow, ...choices.map((c, i) => new Option(c.title, String(i))));
-  boards.value = layout.board === undefined ? "follow" :
-    String(choices.findIndex((c) => c.id === layout.board));
   speaker.replaceChildren(...session.people.map((p) => new Option(p.name, p.id)));
   speaker.onchange = () => selectSpeaker(speaker.value);
   let lastImage, lastShot;
@@ -198,7 +207,7 @@ export function setupPlayer(session, { current, selectSpeaker, commit, pause, re
     $("boardFront").hidden = !free;
     $("sizeHint").textContent = free
       ? "Dra tavla og kameraene i filmen. Piltastene flytter valgt kamera, Alt + piltast flytter tavla."
-      : "Størrelsene gjelder hele filmen.";
+      : editing ? "Størrelsene gjelder hele filmen." : "Størrelsene gjelder denne visningen.";
     fields.replaceChildren();
     if (["top", "side"].includes(layout.mode)) {
       range("Tavle", 30, 85, layout.split, (value) => {
@@ -268,6 +277,23 @@ export function setupPlayer(session, { current, selectSpeaker, commit, pause, re
     render();
     save();
   };
-  configure();
-  return { display, close: setupFullscreen() };
+  function setMode(isEditing) {
+    editing = isEditing;
+    const view = editing ? session.edit : session.assessment;
+    layout = view.layout;
+    const people = editing ? session.people : session.assessment.students;
+    showGain = gainControls(people.map((settings, i) => ({
+      name: session.people[i].name, blob: session.people[i].blob, id: settings.id,
+      get gainDb() { return settings.gainDb; },
+      set gainDb(db) { settings.gainDb = db; },
+    })), render, save);
+    $("gainHint").textContent = editing ? "Justeringene gjelder hele filmen." : "Justeringene gjelder lytting under vurderingen.";
+    boards.value = layout.board === undefined ? "follow" :
+      String(choices.findIndex(c => c.id === layout.board));
+    lastShot = null;
+    openGain(false);
+    openSizes(false);
+    configure();
+  }
+  return { display, setMode, close: setupFullscreen() };
 }

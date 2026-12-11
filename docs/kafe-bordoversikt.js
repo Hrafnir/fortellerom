@@ -1,4 +1,4 @@
-import { readSessionIndex } from "./kafe-store.js?v=tavle1";
+import { readSessionIndex } from "./kafe-store.js?v=2";
 import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { readStartCode } from "./kafe-startkode.js?v=sky2";
 
@@ -77,9 +77,11 @@ export async function indexRecordings(files) {
     warnings = [],
     projects = [];
   for (const file of files) {
-    if (!/\.kafe$/i.test(file.name)) continue;
+    if (!/\.(?:kafe|kafeprosjekt)$/i.test(file.name)) continue;
     try {
       const session = await readSessionIndex(file);
+      if (/\.kafeprosjekt$/i.test(file.name) && !session.project)
+        throw Error("Velg et lagret lærerprosjekt, eller åpne elevopptak med filtypen .kafe.");
       if (!session.people.some((p) => p.blob?.size))
         throw Error("Filen mangler opptak.");
       const item = { file, session };

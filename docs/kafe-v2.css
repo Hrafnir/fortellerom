@@ -1,0 +1,67 @@
+:root {
+  --ink: #123d35;
+  --accent: #156451;
+  --line: #d7e2dc;
+  --muted: #516961;
+  --panel: #fff;
+  background: #f2f6f3;
+}
+.topbar {
+  padding-block: 12px;
+  background: white;
+}
+.topbar .brand { font-size: 1.36rem; letter-spacing: -.05em; }
+.topbar img { width: 34px; height: 34px; }
+.topbar nav { flex-wrap: wrap; justify-content: flex-end; }
+.topbar .brand a { font: inherit; padding: 0; }
+.topbar a { color: var(--ink); }
+.cafe h1 { font-size: clamp(1.8rem, 3.2vw, 2.55rem); }
+.cafe h2, .cafe h3 { letter-spacing: -.03em; }
+.cafe h3 { margin: 0; font-size: 1rem; }
+.cafe .panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgb(26 56 46 / .035);
+}
+.cafe label { color: var(--ink); }
+.cafe input, .cafe textarea, .cafe select { min-width: 0; max-width: 100%; }
+.cafe input[type=checkbox] { width: 1.05rem; height: 1.05rem; margin: 0; }
+.cafe button.primary { background: #155b4c; border-color: #155b4c; color: white; }
+.cafe button.primary:hover:not(:disabled) { background: #104237; }
+.switcher {
+  display: flex;
+  flex-wrap: wrap;
+  background: #edf2ef;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+}
+.cafe .switcher button {
+  flex: auto;
+  font-size: .86rem;
+  font-weight: 650;
+  color: #4c655d;
+  background: transparent;
+  border-color: transparent;
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 7px;
+}
+.cafe .switcher button[aria-pressed=true] {
+  color: #114d40;
+  background: white;
+  border-color: #d6e1db;
+  box-shadow: 0 2px 4px rgb(22 60 53 / .08);
+}
+.quiet, .cafe small { color: var(--muted); font-size: .83rem; }
+.cafe .notice { border-radius: 10px; padding: .8rem 1rem; background: #e2f1e5; color: #174f3b; }
+.cafe .attention { background: #fff1db; color: #7b4616; }
+@media(max-width:620px) {
+  .topbar { padding: 10px 14px; }
+  .topbar .brand { font-size: 1.14rem; gap: 6px; }
+  .topbar img { width: 28px; height: 28px; }
+  .topbar nav { gap: 3px; }
+  .topbar nav a { padding: 4px; font-size: .78rem; }
+  main.cafe { padding-inline: 12px; }
+}

@@ -32,7 +32,9 @@ export function createGroupBoard({
     localFiles = new Map(),
     localRevision = 0;
   let closed = false,
-    displayed = null;
+    displayed = null,
+    following = true,
+    localChoice = null;
   // Proposals (seq 0) prefer a pupil's chosen picture over a task default.
   // An explicit choice always takes precedence over a newcomer's proposal.
   let choice = { image: null, seq: 0, rank: 0, author: "" };
@@ -46,7 +48,7 @@ export function createGroupBoard({
     return a?.item && [...a.shares.values()].some((s) => s.active);
   }
   function displayChoice() {
-    const key = choice.image;
+    const key = following ? choice.image : localChoice;
     let next = null;
     if (key && !hidden.has(key)) {
       const asset = assets.get(key);
@@ -80,6 +82,11 @@ export function createGroupBoard({
       (image !== null && (!visible(assets.get(image)) || hidden.has(image)))
     )
       return;
+    if (!following) {
+      localChoice = image;
+      displayChoice();
+      return;
+    }
     setChoice({ image, seq: choice.seq + 1, rank: 1, author: id });
     broadcast({ type: "choice", choice });
   }
@@ -373,6 +380,15 @@ export function createGroupBoard({
       refreshLocal(items.find((item) => !before.has(item.id)));
     },
     select,
+    follow(value) {
+      localChoice = displayed;
+      following = value;
+      displayChoice();
+    },
+    present() {
+      following = true;
+      select(displayed);
+    },
     setHidden(key, value) {
       const a = assets.get(key);
       if (!a?.item || a.item.hidden === value) return;

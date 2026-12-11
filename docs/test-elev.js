@@ -1,3 +1,4 @@
+import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
   openDesk,
@@ -9,9 +10,9 @@ import {
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
-import { imageAt } from "./kafe-store.js?v=sky2";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=sky2";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=sky2";
+import { imageAt } from "./kafe-store.js?v=2";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=2";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=2";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
 import { fetchTask } from "./kafe-oppgaver.js?v=sky3";
 import {
@@ -30,7 +31,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=sky3";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=2";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -150,14 +151,15 @@ let boardFile,
   fetching,
   conversation,
   cloudRoom,
+  taskRevision,
   round,
   attendance = 0;
 if (local) {
   document.title = "Kafédialog · Fortellerom";
-  document.querySelector("h1").textContent = "Kafédialog";
+  document.querySelector("h1").parentElement.hidden = true;
   $("student").setAttribute("aria-label", "Elevopptak");
   $("join").querySelector("h2").textContent = privateLink
-    ? "Åpne bordet ditt · Supabase"
+    ? "Åpne det private bordet ditt"
     : "Åpne bordet ditt";
   $("joinHelp").setAttribute("role", "status");
   $("name").parentElement.before($("localBoardPicker").content.cloneNode(true));
@@ -316,6 +318,7 @@ let name,
   stream,
   recorder,
   framing,
+  meter,
   person,
   selected = null,
   started,
@@ -378,7 +381,25 @@ const addPupilFiles = enablePupilPictures(
     if (local) $("boardFile").disabled = busy;
   },
 );
-if (local) $("joinMethod").onchange();
+$("practiceStart").before($("deskChecks").content);
+$("groupName").after($("recordingClock"));
+if (local) {
+  $("joinMethod").onchange();
+  $("ownPicturePanel").hidden = true;
+  const options = document.createElement("details");
+  options.id = "joinOptions";
+  options.innerHTML = "<summary>Andre måter å bli med på</summary>";
+  $("join").append(options);
+  options.append($("taskPicker"), $("joinMethod").parentElement);
+  options.open = $("taskPicker").open || $("joinMethod").value !== "auto";
+  options.ontoggle = () => {
+    if (!options.open && $("taskPicker").open) $("taskPicker").open = false;
+  };
+} else {
+  $("join").querySelector("h2").textContent = "Prøv en kafédialog";
+  $("joinPupil").textContent = "Gå til prøvebordet";
+  document.querySelector("h1").parentElement.hidden = true;
+}
 
 $("join").onsubmit = async (e) => {
   e.preventDefault();
@@ -423,7 +444,7 @@ $("join").onsubmit = async (e) => {
               $("lookupFailure").textContent =
                 (error.status === 404
                   ? "Sjekk kodene med læreren. Innleveringen kan være stengt. "
-                  : "Fikk ikke kontakt med Supabase. Sjekk nettet og trykk «Prøv igjen». ") +
+                  : "Fikk ikke kontakt med innleveringen. Sjekk nettet og trykk «Prøv igjen». ") +
                 "Du kan også gjøre et eget opptak og gi .kafe-filen til læreren. Da deler dere ikke tavle.";
               $("continueOffline").value = conversation.code;
               $("submissionFallback").hidden = false;
@@ -527,6 +548,7 @@ function takeSeparateRecordings(count, sharedImages) {
   if (!groupDesk || recorder) return;
   groupDesk.withdraw();
   board.stop();
+  $("boardMode")?.remove();
   groupDesk.close();
   groupDesk = null;
   $("groupLobby").remove();
@@ -557,6 +579,7 @@ function takeSeparateRecordings(count, sharedImages) {
 }
 
 function receiveTask(next) {
+  taskRevision = next.revision;
   if (recorder?.state === "recording")
     updateTask(plan, next, copy.session, elapsed());
   else updateTask(plan, next);
@@ -577,6 +600,7 @@ function enterDesk() {
   $("recordingClock").hidden = false;
   openDesk(local ? plan.title : "Bord 1 · Prøveøkt", name, plan.task || "");
   $("prompt").after($("ownPicturePanel"));
+  $("ownPicturePanel").hidden = false;
   const shared = local && $("joinMethod").value !== "local";
   if (conversation) {
     const notice = $("submissionInfo");
@@ -630,10 +654,26 @@ function enterDesk() {
       onSelect: choose,
       onPeers: (peers) => board.setPeers(peers),
       onStart: startRecording,
+      getStatus: () => ({
+        phase: recorder?.state === "recording" ? "recording"
+          : stoppedAt !== undefined ? "stopped" : "waiting",
+        revision: taskRevision || null,
+      }),
       onSeparate: (count) => takeSeparateRecordings(count, sharedImages),
       canStart: () => !!framing && !picturesBusy && !recorder,
       prepare: prepareRecorder,
     });
+    $("choices").before($("sharedView").content.cloneNode(true));
+    $("followGroup").onchange = () => {
+      const follow = $("followGroup").checked;
+      groupDesk.follow(follow);
+      $("presentPage").hidden = $("soloHelp").hidden = follow;
+    };
+    $("presentPage").onclick = () => {
+      groupDesk.present();
+      $("followGroup").checked = true;
+      $("presentPage").hidden = $("soloHelp").hidden = true;
+    };
     $("boardTools").hidden = false;
     board.start();
     $("ownPictureLabel").textContent = "Del bilder med gruppen";
@@ -644,7 +684,7 @@ function enterDesk() {
   $("pupilState").textContent = framing ? "Klar" : "Ved bordet";
   help(
     shared
-      ? "Klargjør kamera og mikrofon. Hver elev trykker «Felles start» på sin maskin."
+      ? "Slå på kamera og mikrofon. Alle ved bordet trykker «Jeg er klar» på sin maskin."
       : local
         ? "Alle ved bordet skal velge «Ta opp hver for oss». " +
           (framing ? "" : "Klargjør kamera og mikrofon. ") +
@@ -717,6 +757,9 @@ $("roundBack").onclick = () => {
 
 function releaseCamera() {
   pendingRecorder = null;
+  meter?.close();
+  meter = null;
+  $("desk").classList.remove("in-session");
   framing?.close();
   framing = null;
   stream?.getTracks().forEach((t) => t.stop());
@@ -756,13 +799,14 @@ $("camera").onclick = async () => {
           );
       };
     framing = await openFraming($("preview"), stream);
+    meter = microphoneMeter(stream, $("micLevel"), $("meterLabel"));
     button.hidden = true;
     $("practiceStart").hidden = false;
     groupDesk?.updateStart();
     $("pupilState").textContent = "Klar";
     help(
       groupDesk
-        ? "Velg utsnitt og trykk «Felles start». Når alle er klare, teller bordet ned fra fem."
+        ? "Si noe og se at måleren beveger seg. Trykk «Jeg er klar». Når alle er klare, teller vi ned fra fem."
         : local
           ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
           : "Velg utsnittet du vil ha med, og start når du er klar.",
@@ -857,6 +901,7 @@ function startRecording(shared) {
     };
     recorder.start(1000);
     started = performance.now();
+    meter?.record(person, started);
     if (boardEpoch !== undefined) {
       boardStart = (started - boardEpoch) / 1000;
       const ids = new Set([null, ...images.map((item) => item.id)]);
@@ -871,6 +916,7 @@ function startRecording(shared) {
       beforeStart = [];
     }
     timeDisplay.start();
+    $("desk").classList.add("in-session");
     $("ownPicturePanel").hidden = !shared;
     $("markState").textContent = "";
     $("syncMark").hidden = !local || !!shared;
@@ -881,7 +927,7 @@ function startRecording(shared) {
     $("pupilState").textContent = "● Tar opp";
     help(
       shared
-        ? "Gruppen tar opp. Velg et bilde for å vise det til alle, eller tegn på tavlen."
+        ? "Gruppen tar opp. Velg en side eller tegn på tavlen."
         : local
           ? "Se at det står «Tar opp» på alle skjermene. Én teller høyt til tre. Alle trykker «Sett synkmerke» på tre."
           : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
@@ -957,6 +1003,7 @@ async function finish() {
   $("replayTitle").focus();
   if (session.delivery) {
     $("downloadPractice").textContent = "Last ned sikkerhetskopi";
+    $("downloadPractice").className = "";
     $("replayMessage").textContent =
       "Sjekk at sikkerhetskopien ligger i Nedlastinger.";
   } else if (local)

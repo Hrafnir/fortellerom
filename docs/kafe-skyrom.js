@@ -13,7 +13,7 @@ function toBase64(bytes) {
   return btoa(s);
 }
 
-async function roomKeys(secret) {
+export async function roomKeys(secret) {
   if (!/^[a-f0-9]{64}$/i.test(secret)) throw Error("Ugyldig bordnøkkel.");
   const derive = (purpose) =>
     crypto.subtle.digest(
@@ -45,7 +45,7 @@ async function seal(key, data) {
   return toBase64(result);
 }
 
-async function unseal(key, box) {
+export async function unseal(key, box) {
   const bytes = Uint8Array.from(atob(box), (c) => c.charCodeAt(0));
   const plain = await crypto.subtle.decrypt(
     { name: "AES-GCM", iv: bytes.subarray(0, 12) },
@@ -57,7 +57,7 @@ async function unseal(key, box) {
 
 export function createCloudTransport(
   handlers,
-  { cloudRoom, claimHost, realtimeUrl, publicKey, Socket = WebSocket },
+  { cloudRoom, claimHost, realtimeUrl, publicKey, getStatus, Socket = WebSocket },
 ) {
   const { id, onOpen, onLink, onDrop, onPacket, onBoard, onOffline } = handlers;
   const seen = new Map();
@@ -298,6 +298,12 @@ export function createCloudTransport(
       push(s, "heartbeat", {}, "phoenix");
     }
     if (!s.host) return;
+    // Observers never participate in roll call. Only send a small status
+    // snapshot, with no recordings, roster, assessment or delivery credentials.
+    if (getStatus && !s.reporting && !s.ws.bufferedAmount) {
+      s.reporting = true;
+      report(s, t).catch(() => {}).finally(() => { s.reporting = false; });
+    }
     if (id === s.host) {
       if (t > s.renewBy) return retry();
       for (const [from, peer] of s.peers) {
@@ -308,6 +314,19 @@ export function createCloudTransport(
         }
       }
     } else if (t - s.hostSeen > 14000) retry();
+  }
+
+  async function report(s, t) {
+    const snapshot = getStatus();
+    const state = JSON.stringify(snapshot);
+    if (state === s.lastStatus && t - s.reportAt < 5000) return;
+    const data = { ...snapshot, id, at: Date.now() };
+    const box = await seal(keys.key, encoder.encode(JSON.stringify(data)));
+    if (s === active && s.ws.readyState === 1 && !s.ws.bufferedAmount) {
+      push(s, "broadcast", { type: "broadcast", event: "desk-status", payload: { box } });
+      s.lastStatus = state;
+      s.reportAt = t;
+    }
   }
 
   function connect() {

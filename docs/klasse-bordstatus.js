@@ -1,0 +1,140 @@
+import { lookupTable, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
+import { roomKeys, unseal } from "./kafe-skyrom.js?v=2";
+
+// This status is advisory and short-lived. Only the server manifest can
+// confirm an upload or enable a teacher's receipt and deletion controls.
+export function deskStatus(table, reports) {
+  if (!reports.length) return "Ingen fersk status";
+  const active = reports.filter(r => r.phase === "recording").length;
+  const finished = reports.filter(r => r.phase === "stopped").length;
+  const waiting = reports.filter(r => r.phase === "waiting");
+  const sizes = new Set(reports.map(r => r.count));
+  const expected = sizes.size === 1 ? reports[0].count : table.count;
+  const parts = [reports.length + (expected ? " av " + expected : "") + " tilkoblet"];
+  if (waiting.length) {
+    const ready = waiting.filter(r => r.ready).length;
+    parts.push(ready + (ready === 1 ? " klar" : " klare"));
+  }
+  if (active) parts.push(active + " tar opp");
+  if (finished) parts.push(finished + " avsluttet");
+  if (table.taskRevision) parts.push(reports.filter(r => r.revision === table.taskRevision).length +
+    " av " + reports.length + " har hentet oppgaven");
+  return parts.join(" · ");
+}
+
+function valid(r) {
+  return r && typeof r.id === "string" && r.id.length <= 100 &&
+    typeof r.ready === "boolean" && Number.isFinite(r.at) &&
+    ["waiting", "recording", "stopped"].includes(r.phase) &&
+    [1, 2, 3, 4].includes(r.count) &&
+    (r.revision === null || typeof r.revision === "string");
+}
+
+// One receive-only connection for all tables. We don't claim a seat or a host lease.
+export function monitorClass(set, label) {
+  const topics = new Map(), tables = set.tables;
+  const url = new URL(REALTIME_URL);
+  url.searchParams.set("apikey", PUBLIC_KEY);
+  url.searchParams.set("vsn", "1.0.0");
+  let closed = false, socket, retry, heartbeat, ref = 0, lastReply;
+  const line = t => document.getElementById("liveBoard" + t.number);
+  function draw() {
+    const now = performance.now();
+    let subscribed = 0, reporting = 0;
+    for (const room of topics.values()) {
+      for (const [id, report] of room.reports)
+        if (now - report.seen > 18000) room.reports.delete(id);
+      if (room.joined) subscribed++;
+      reporting += room.reports.size;
+      const box = line(room.table);
+      if (!box) continue;
+      box.textContent = room.joined ? deskStatus(room.table, [...room.reports.values()]) : "Venter på tilkobling";
+      box.classList.toggle("reporting", room.joined && room.reports.size > 0);
+    }
+    label.textContent = subscribed + " av " + tables.length + " bord overvåkes · " + reporting +
+      (reporting === 1 ? " elevmaskin" : " elevmaskiner") + " med fersk status. Se «Innleveringer» for bekreftede opptak.";
+  }
+  const tick = setInterval(draw, 2000);
+  for (const t of tables) {
+    line(t).hidden = false;
+    line(t).textContent = "Henter status …";
+  }
+  function reconnect() {
+    if (closed || retry) return;
+    clearInterval(heartbeat);
+    for (const room of topics.values()) {
+      room.joined = false;
+      room.reports.clear();
+    }
+    if (socket) {
+      socket.onclose = socket.onerror = socket.onmessage = socket.onopen = null;
+      socket.close();
+    }
+    retry = setTimeout(() => { retry = null; connect(); }, 9000);
+    draw();
+  }
+  async function connect() {
+    const known = new Set([...topics.values()].map(r => r.table));
+    const missing = tables.filter(t => !known.has(t));
+    await Promise.allSettled(missing.map(async table => {
+      const room = await lookupTable(table.code);
+      const keys = await roomKeys(room.roomSecret);
+      if (closed) return;
+      topics.set(keys.topic, { ...keys, table, reports: new Map() });
+    }));
+    if (closed) return;
+    if (!topics.size) return reconnect();
+    try { socket = new WebSocket(url.href); } catch { return reconnect(); }
+    const ws = socket;
+    const send = (topic, event, payload) => {
+      const id = String(++ref);
+      ws.send(JSON.stringify({ topic, event, payload, ref: id, join_ref: event === "phx_join" ? id : null }));
+    };
+    lastReply = performance.now();
+    heartbeat = setInterval(() => {
+      if (performance.now() - lastReply > 34000 || topics.size < tables.length ||
+          [...topics.values()].some(r => !r.joined)) return reconnect();
+      if (ws.readyState === 1) send("phoenix", "heartbeat", {});
+    }, 15000);
+    ws.onopen = () => {
+      for (const topic of topics.keys()) send(topic, "phx_join", { config: {
+        broadcast: { ack: false, self: false }, presence: { enabled: false }, private: false,
+      } });
+    };
+    ws.onclose = ws.onerror = reconnect;
+    ws.onmessage = async ({ data }) => {
+      if (typeof data !== "string" || data.length > 3000) return;
+      try {
+        const { topic, event, payload } = JSON.parse(data);
+        if (event === "phx_reply" && topic === "phoenix") { lastReply = performance.now(); return; }
+        const room = topics.get(topic);
+        if (!room) return;
+        if (event === "phx_error" || event === "phx_close" || payload?.status === "error") return reconnect();
+        if (event === "phx_reply" && payload?.status === "ok") {
+          room.joined = true;
+          draw();
+        }
+        if (event !== "broadcast" || payload?.event !== "desk-status") return;
+        const packet = await unseal(room.key, payload.payload.box);
+        if (closed || socket !== ws || !valid(packet) ||
+            (room.reports.get(packet.id)?.at ?? -1) >= packet.at ||
+            (!room.reports.has(packet.id) && room.reports.size >= 8)) return;
+        room.reports.set(packet.id, { ...packet, seen: performance.now() });
+        draw();
+      } catch { /* Ignore malformed or unrelated frames. */ }
+    };
+  }
+  draw();
+  connect();
+  return () => {
+    closed = true;
+    clearTimeout(retry);
+    clearInterval(tick);
+    clearInterval(heartbeat);
+    if (socket) {
+      socket.onclose = socket.onerror = socket.onmessage = socket.onopen = null;
+      socket.close();
+    }
+    topics.clear();
+  };
+}

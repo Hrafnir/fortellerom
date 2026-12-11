@@ -12,8 +12,8 @@ export function micLevel(person, audible) {
   return validGain(person.gainDb) ? 10 ** (person.gainDb / 20) : 1;
 }
 
-export function updateGain(source, audible, now) {
-  const level = micLevel(source.p, audible);
+export function updateGain(source, audible, now, settings = source.p) {
+  const level = micLevel(settings, audible);
   if (source.level === level) return;
   const param = source.gain.gain;
   param.cancelScheduledValues(now);

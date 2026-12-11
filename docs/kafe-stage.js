@@ -1,10 +1,10 @@
 import { imageAt } from "./kafe-store.js?v=tavle1";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
-import { updateGain } from "./kafe-gain.js?v=tavle1";
+import { updateGain } from "./kafe-gain.js?v=2";
 import { drawBoardLayers, contain } from "./kafe-board.js";
 import { shotAt } from "./kafe-cut.js";
 
-export function makeStage(s, canvas, repaint, mediaError) {
+export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
   const ctx = canvas.getContext("2d"),
     urls = [],
     videos = new Map(),
@@ -29,7 +29,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
   }
   // Preload recorded changes. Other pictures are loaded on first selection.
   for (const p of s.people) for (const cue of p.history) loadImage(cue.image);
-  loadImage(s.edit?.layout?.board);
+  loadImage(view()?.layout?.board);
   for (const p of s.people.filter((p) => p.blob)) {
     const video = document.createElement("video");
     video.preload = "auto";
@@ -40,7 +40,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
         mediaError("Nettleseren kunne ikke lese sporet til " + p.name + ".");
     };
     video.src = url(p.blob);
-    videos.set(p.id, { p, video, active: false, gain: null });
+    videos.set(p.id, { p, index: s.people.indexOf(p), video, active: false, gain: null });
   }
   async function enableAudio() {
     if (!audio) {
@@ -57,11 +57,13 @@ export function makeStage(s, canvas, repaint, mediaError) {
     }
     if (audio.state !== "running") await audio.resume();
   }
-  function sync(t, play, force = false, shot = shotAt(s.edit.cuts, t)) {
+  function sync(t, play, force = false, shot = shotAt(s.edit.cuts, t), speed = 1) {
     for (const source of videos.values()) {
       const { video, p, gain } = source,
         visible = t >= p.offset && t < p.end;
-      if (gain) updateGain(source, visible && p.id === shot.focus, audio.currentTime);
+      if (video.playbackRate !== speed) video.playbackRate = speed;
+      if (gain) updateGain(source, visible && p.id === shot.focus, audio.currentTime,
+        view().students?.[source.index]);
       if (!visible) {
         video.pause();
         source.active = false;
@@ -104,7 +106,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
   function draw(t, override, firstFrame = false) {
     const shot = override || shotAt(s.edit.cuts, t),
       focus = s.people.find((p) => p.id === shot.focus),
-      layout = s.edit?.layout || { mode: "free" },
+      layout = view()?.layout || { mode: "free" },
       id = layout.board === undefined ? imageAt(focus, t) : layout.board,
       board = boardRect(layout),
       w = canvas.width,
@@ -198,7 +200,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
         )
           ready = false;
       }
-      loadImage(s.edit?.layout?.board);
+      loadImage(view()?.layout?.board);
       if ([...images.values()].some((img) => !img.complete)) ready = false;
       if (ready) {
         draw(t);

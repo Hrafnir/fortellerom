@@ -86,7 +86,7 @@ export function pupilDelivery(upload) {
       if (row) row.session.delivery.sent = true;
       // A failed receipt write must never turn a confirmed upload into failure.
       if (saved) await saveMeta(copy).catch(() => {});
-      message = "Levert til læreren. Behold den lokale kopien.";
+      message = "Levert til læreren. Du kan lukke siden. Behold den lokale kopien.";
     } catch (error) {
       message =
         "Ingen bekreftet levering. " +

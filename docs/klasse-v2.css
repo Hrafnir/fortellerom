@@ -1,0 +1,100 @@
+main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; padding-top: clamp(20px, 4vw, 42px); }
+.cafe:has(.workspace-teacher) > .section-title { justify-content: flex-start; gap: 24px; flex-wrap: wrap; }
+#teacherHome, #workSteps, #taskPage, #taskFields, #deskPage, #startPage { display: grid; gap: 18px; min-width: 0; }
+.teacher-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+#teacherHome .start-choice {
+  border-radius: 18px;
+  background: #dfefdf;
+  color: var(--ink);
+  width: 100%;
+  padding: clamp(18px, 2.4vw, 30px);
+  border: 1px solid #c2dec8;
+  text-align: left;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.4;
+  gap: 18px;
+  font-weight: 450;
+  font-size: .98rem;
+}
+#teacherHome .start-choice strong { display: block; font-size: clamp(1.22rem, 2vw, 1.54rem); letter-spacing: -.03em; margin-bottom: 6px; }
+#teacherHome .start-choice svg { flex: none; width: 42px; height: 42px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+#teacherHome #newSession { color: #fff; background: #155745; border-color: #155745; }
+#teacherHome #newSession svg { color: #bcf1bc; }
+#teacherHome .start-choice:hover { box-shadow: 0 4px 9px #163e351f; filter: brightness(.97); }
+#teacherHome > .panel { margin: 0; }
+#teacherHome :is(h2,p,.section-title) { margin: 0; }
+#teacherHome #teacherDelivery { border: none; padding: 0; margin: 0; }
+#teacherHome a:not(.start-choice), #monitorTools a { color: var(--accent); }
+#teacherHome #older { font-size: .86rem; }
+#teacherHome .session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding: 12px 0 0;
+  overflow-wrap: anywhere;
+}
+.session-row small { display: block; margin-top: 4px; }
+#teacherHome .session-row a { flex: none; }
+.workspace-teacher :is(#preparedSetup, #plan, #conversationSetup) { margin: 0; }
+.workspace-teacher #preparedSetup { padding: 0; border: none; }
+.workspace-teacher #plan, .workspace-teacher #conversationForm { max-width: 940px; margin-inline: auto; }
+.workspace-teacher #plan:has(#deskPage:not([hidden])) { max-width: none; }
+.workspace-teacher #plan { padding: clamp(14px, 2.8vw, 32px); }
+.workspace-teacher #plan .setup, #workSteps .switcher { margin: 0; }
+.workspace-teacher #plan .setup { gap: 16px; }
+.workspace-teacher #plan #groupOptions { grid-template-columns: repeat(auto-fit,minmax(180px, 1fr)); }
+.workspace-teacher #conversationForm { justify-content: space-between; margin-top: 16px; }
+.workspace-teacher #conversationForm.inactive-form { display: none; }
+#workSteps .switcher button { font-size: .97rem; }
+#workSteps .switcher button[aria-pressed=true] { background: var(--ink); color: white; }
+#workSteps details, .workspace-teacher #advancedLocal {
+  background: #f6f9f6;
+  border: 1px solid var(--line);
+  padding: 13px 16px;
+  border-radius: 12px;
+}
+#workSteps details[open] > * + *, #advancedLocal[open] > * + * { margin-top: 14px; }
+#workSteps summary, #advancedLocal summary { cursor: pointer; color: var(--accent); font-weight: 700; }
+#workSteps #elevfordeling { border: none; padding: 0; }
+#stepIssue { color: #9a361d; }
+#stepIssue:empty, #taskPreview:empty, #conversationState:empty, #teacherAccessStatus:empty, #taskStatus:empty { display: none; }
+#stepActions { justify-content: flex-end; }
+#workSteps .hint, #workSteps p { margin: 0; }
+#taskPreview { display: grid; gap: 10px; }
+.preview-task { border: 1px solid var(--line); padding: 14px; border-radius: 12px; overflow-wrap: anywhere; }
+.preview-task p { white-space: pre-wrap; }
+.preview-task img { height: 110px; max-width: 100%; object-fit: contain; margin: 8px 10px 0 0; }
+#monitorTools { gap: 10px; margin: 10px 0; }
+#watchClass[aria-pressed=true] { background: var(--accent); color: white; }
+.live-board { grid-column: 1/-1; padding: 8px; border-radius: 8px; background: #f4f5f1; color: var(--muted); font-size: .88rem; }
+.live-board.reporting { background: #e1f4e8; color: var(--ink); }
+#codeScreen { width: min(96vw,1300px); max-height: 95dvh; padding: 3vw; border: 0; border-radius: 18px; color: var(--ink); }
+#codeScreen::backdrop { background: #0d302a; }
+#codeScreen h2 { font-size: clamp(1.5rem, 4vw, 4rem); }
+#codeScreen p { font-size: clamp(1rem, 2vw, 1.6rem); overflow-wrap: anywhere; }
+#screenTables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+#screenTables div { background: #e5f2e6; padding: 14px; border-radius: 12px; }
+#screenTables span { font-size: 1.3rem; }
+#screenTables strong { display: block; letter-spacing: .1em; font: 750 clamp(2.5rem, 4vw, 4rem)/1.15 ui-monospace, monospace; }
+@media(max-width:700px) {
+  .teacher-choices { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  #workSteps .switcher button { font-size: .8rem; padding: 4px; }
+  #teacherHome .panel { padding: 16px; }
+  .cafe:has(.workspace-teacher) > .section-title { gap: 8px; }
+  #workSteps .setup { grid-template-columns: minmax(0,1fr); }
+}
+
+#workSteps .switcher button { transition: none; }
+#workSteps #reuse { margin: 0; display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+#teacherHome #newSession:disabled { opacity: .68; cursor: wait; }
+#teacherHome #sessionRows { max-height: min(42vh, 410px); overflow-y: auto; }
+#teacherHome .session-row button { margin-right: 3px; }
+#teacherHome .session-row:first-child { margin-top: 0; }
+#teacherHome .session-row strong { font-size: 1.04rem; }
+#teacherHome .session-row small { font-size: .88rem; }

@@ -1,3 +1,4 @@
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=2";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -12,7 +13,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js?v=sky2";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=tavle1";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=2";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -154,8 +155,10 @@ function layout(isCommon) {
 $("common").onclick = () => layout(true);
 $("different").onclick = () => layout(false);
 layout(true);
-$("minutes").oninput = () => {
-  const capacity = fields.length * planner.size;
+$("minutes").oninput = (count) => {
+  const capacity = Number.isInteger(count) ? count : !serverMode && $("conversationCount").value
+    ? Number($("conversationCount").value) * planner.size
+    : fields.length * planner.size;
   $("estimate").textContent =
     "Beregnet opptaksplass for " + capacity + " elever · " +
     sizeText(
@@ -273,7 +276,7 @@ if (!serverMode && !invited) {
     if (cloud) return;
     try { localStorage.setItem(pref, method.value); } catch {}
   };
-  setupConversationCodes(localPupilURL, () => planner.groups(), (isCloud) => {
+  const rooms = setupConversationCodes(localPupilURL, () => planner.groups(), (isCloud) => {
     cloud = isCloud;
     method.value = "auto";
     if (!cloud) {
@@ -297,6 +300,7 @@ if (!serverMode && !invited) {
       files: common ? commonPictures() : group.pictures(),
     };
   }));
+  setupWorkspace(rooms, planner, fields);
 }
 let selectedPublication, lastBoardDownload;
 const showPublication =
@@ -367,6 +371,7 @@ async function deliverLocal(draft, withCodes) {
 }
 $("plan").onsubmit = (e) => {
   e.preventDefault();
+  if (!serverMode && !["makeBoards", "makeGroupCodes"].includes(e.submitter?.id)) return;
   const withCodes = !serverMode && e.submitter?.id !== "makeBoards";
   const local = !serverMode || e.submitter?.id === "makeBoards";
   operate(async () => {

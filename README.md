@@ -14,17 +14,29 @@ Fortellerom lar elever lage muntlige presentasjoner i nettleseren. En scene kan 
 
 Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektfiler kan flyttes mellom maskiner. Privat nettlesermodus og sletting av nettleserdata kan fjerne kladden. Ved åpning av en fil beholdes den eksisterende kladden til brukeren velger **Rediger denne filen** og bekrefter byttet.
 
-## Kafédialog
+## Kafédialog 2.0
 
-[Åpne nedlastet økt](https://hrafnir.github.io/fortellerom/kafe.html?v=tavle1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=2) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=2) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=2)
+
+### Vurder og del et redigerbart lærerprosjekt
+
+1. Velg **Åpne opptak eller prosjekt**. Velg klasse-ZIP, mappe eller elevfiler. Velg bord, runde og hvilke opptak du vil ha med.
+2. I **Vurdering** kan du bytte mikrofon, justere lyden og endre avspillingshastigheten. Velg **Lydspor** for å hoppe til et tidspunkt i et elevspor. Eldre opptak har ikke alltid lydkurver.
+3. Skriv et notat eller lag et bokmerke. Notatet knyttes til eleven og tidspunktet da du begynte å skrive. Trykk på tidspunktet for å høre de fem foregående sekundene. Kladder følger eleven selv når du bytter mikrofon. Bruk **Kriterier**, **Tilbakemelding** og **Ferdig vurdert** for hver elev.
+4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
+5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
+6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+7. Nettleseren lagrer arbeidet lokalt. Lagre en ny prosjektfil etter videre redigering. Del bare med kolleger som skal ha innsyn, via skolens godkjente løsning. Prosjektfilen har kontrollsum, men er ikke passordbeskyttet. Kopier redigeres hver for seg. Hvis du trenger en ferdig film uten vurderinger, bruk **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
+
+[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
-1. Velg **Åpne nedlastet økt** på lærersiden, eller **Se opptak** ved ett bestemt bord. Du kan også åpne gjennomgangen direkte uten innlogging eller lærernøkkel.
+1. Velg **Åpne opptak eller prosjekt** på lærersiden, eller **Se opptak** ved ett bestemt bord. Du kan også åpne gjennomgangen direkte uten innlogging eller lærernøkkel.
 2. Dra klasse-ZIP-en eller den utpakkede mappen inn på siden. **Velg ZIP eller filer** lar deg også markere flere `.kafe`-filer samtidig. Alt leses på maskinen din.
 3. Velg bord. Har elevene gjort flere fellesstarter, kan du velge runde etter tidspunkt og varighet. Nyeste runde står først. Appen bruker opplysningene i opptakene, og én elev kan ha levert flere forsøk. Avspillingsknappen ved et navn forhåndsviser den enkelte filen.
 4. Kryss av for dem du vil ha med, og trykk **Åpne opptak sammen**. Velg hvem du vil høre, og skriv tidsfestede notater. **Tilbake til bordene** tar deg tilbake til samme utvalg. Bytt bord uten å hente hele mappen på nytt.
-5. Åpnede prosjekter finner du under **Lagret i denne nettleseren**. Last ned øktfilen for å beholde klipp og notater dersom nettleserdata slettes. De opprinnelige filene endres ikke.
+5. Under **Lagret i denne nettleseren** kan du fortsette eller slette et lokalt prosjekt. Lagre en prosjektfil før du bytter maskin eller tømmer nettleserdata. De opprinnelige elevfilene endres ikke.
 
 ### Samtalerom med lærer som vert
 
@@ -32,7 +44,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 2. Elevene åpner siden på hver sin maskin, skriver inn navn og kode og ber om å bli med. Læreren slipper dem inn. Hver elev velger **Klargjør kamera og mikrofon**, justerer rammen og velger **Del utsnitt og mikrofon**.
 3. Når alle godkjente elever er klare, velger læreren **Start felles opptak**. Elevene snakker sammen ved bordet og kan velge ulike bilder underveis. Lærerens maskin tar opp separate kamera- og mikrofonsignaler og tidsfester bildebyttene på én tidslinje. Lærerrommet må holdes åpent under opptaket.
 4. Velg **Avslutt opptaket** og deretter et navn for å se og høre eleven. Avspillingsposisjonen beholdes ved bytte. Et notat knyttes til eleven og tidspunktet der læreren begynte å skrive. Klikk på et lagret notat for å gå tilbake dit.
-5. **Last ned øktfil** samler elevspor, oppgavebilder, bildevalg og lærernotater i én `.kafe`-fil. Åpne den med **Velg ZIP eller filer**. Lærerens nettleser lagrer også øktene i IndexedDB og har en sletteknapp per økt. Ved brudd i en elevforbindelse beholdes den innspilte delen av sporet. De andre sporene fortsetter.
+5. **Lagre prosjekt** samler bordet i én `.kafeprosjekt`-fil. Gamle øktfiler i `.kafe`-format kan åpnes med **Velg ZIP eller filer**. Ved brudd i en elevforbindelse beholdes den innspilte delen av sporet. De andre sporene fortsetter.
 
 Romkoden bruker PeerJS Cloud til signalering. Elevnavn og bilder sendes på WebRTCs datakanal. Kamera og mikrofon overføres kryptert til lærerens nettleser, direkte eller via en TURN-reléserver når det er nødvendig. Mikrofonvalget følger elevens enhet og kan også fange opp stemmer rundt bordet. Før utprøving kan dere kontrollere at to elevmaskiner og lærerens maskin får kontakt på skolens nett. [PeerJS om forbindelser og nettverk](https://peerjs.com/client/faq)
 
@@ -40,17 +52,19 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne nedlastet økt](https://hrafnir.github.io/fortellerom/kafe.html?v=bord1#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle)
 
 ### Automatisk innlevering med Supabase
 
 1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Som standard husker nettleseren nøkkelen og kobler til Supabase automatisk neste gang. Fjern krysset på en delt maskin og bruk **Logg ut og glem nøkkelen** etterpå. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
-2. La **Automatisk innlevering for nye samtaler** stå på. Velg antall bord, tre eller fire elever per bord, videokvalitet og **Automatisk med kodene**. Velg **Lag Supabase-koder** eller lag kodene etter elevfordeling. Del elevlenken, klassekoden og riktig bordkode. Bare nye kodesett som er merket **Privat innlevering og lokal kopi** sender opptak til Supabase.
+2. Velg **Ny økt**. Legg til en oppgave, eventuelle bilder og egne vurderingskriterier. Velg **Bord** og angi antall bord og tre eller fire elever per bord. Du kan også fordele en klasseliste. Under **Del** ser du hva som blir delt. Kontroller at privat innlevering er aktiv, og velg **Opprett økt og del**. Bruk **Vis koder på storskjerm** for å vise kodene uten elevnavn.
 3. Elevene følger stegene for felles start nedenfor. Når en elev stopper, lagrer nettleseren elevfilen lokalt og starter en nedlasting. La fanen stå åpen til innleveringen er bekreftet. Etter et nettbrudd kan eleven velge **Prøv å levere på nytt** ved den lokale kopien i samme nettleser. Hvis bordet aldri fikk kontakt, kan eleven ta opp lokalt og gi læreren filen manuelt.
-4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Mens noen fortsatt laster opp, kan du laste ned de ferdige opptakene. Velg **Åpne nedlastet økt** og åpne ZIP-filen direkte. Last ned på nytt når flere leverer. Kontroller at alle som deltok er med før du velger **Bekreft og slett fra serveren**. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
+4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Mens noen fortsatt laster opp, kan du laste ned de ferdige opptakene. Velg **Åpne opptak eller prosjekt** og åpne ZIP-filen direkte. Last ned på nytt når flere leverer. Kontroller at alle som deltok er med før du velger **Bekreft og slett fra serveren**. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
 5. Sju dager etter at kodene ble opprettet stenger innleveringen automatisk. En jobb kontrollerer utløpte økter hvert femte minutt og prøver igjen ved feil. Fristen står på lærersiden. Lag kodene tett på undervisningen.
 
-**Oppgaver og bilder.** Åpne **Fordel elever eller forbered oppgaver og bilder** før du lager Supabase-kodene. Skriv en felles oppgave eller velg **Ulike oppgaver**. Valgte bilder følger med kodene. Ved en åpen økt velger du **Del oppgave og bilder**, sjekker klassekoden og trykker **Send oppgave og bilder til …**. Hvert bord viser hva som er delt. Elever som allerede er inne, ser endringene etter omtrent 12 sekunder pluss nedlastingstid. Nytt innhold erstatter oppgave og bilder ved de valgte bordene. Tomme bordfelt lar tidligere delinger stå.
+**Oppgaver og bilder.** Velg **Ny økt** og skriv en felles oppgave eller velg **Ulike oppgaver**. Under **Del** kan du se hvilke oppgaver og bilder som følger med ved privat innlevering. Ved en åpen økt velger du **Del oppgave og bilder**, sjekker klassekoden og trykker **Send oppgave og bilder til …**. Elever som allerede er inne ser endringene etter omtrent 12 sekunder pluss nedlastingstid. Nytt innhold erstatter oppgave og bilder ved de valgte bordene. Tomme bordfelt lar tidligere delinger stå.
+
+**Følg bordene** viser ferske meldinger fra elevmaskiner på den automatiske Supabase-tilkoblingen. Du ser hvor mange som er klare, tar opp eller har hentet oppgaven. Statusen er veiledende og forsvinner etter 18 sekunder uten oppdatering. Læreren deltar ikke i opptaket. Sjekk alltid **Innleveringer** for bekreftede filer.
 
 **Avbrudd.** To faner med samme bord i samme nettleserprofil bruker én plass. Fortsett i den første fanen, eller lukk den og velg **Prøv igjen** i den andre. Før start forsvinner en frakoblet elev normalt fra Supabase-bordet etter omtrent 15 sekunder. Kontroller antallet og trykk start på nytt. En avbrutt opplasting som mangler data, vises som stoppet etter 15 minutter. Hent elevens lokale kopi før du eventuelt bekrefter sletting av de uferdige delene.
 
@@ -60,11 +74,11 @@ Automatisk tilkobling ved privat innlevering bruker HTTPS og WebSocket mot Supab
 
 ### Enkel samtale med elevenes egne bilder
 
-1. Velg antall bord og elever per bord på lærersiden. Tre elever er standard. Velg **Lag Supabase-koder** for privat innlevering eller **Lag lokale koder** for lokal lagring. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **bordkode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Elevene trenger ingen konto.
-2. Elevene skriver først klassekoden, deretter bordkoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De velger **Automatisk med kodene** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til fire.
-3. Én elev kan velge en PNG før innmelding eller bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde på den elevens skjerm, også når andre velger det igjen. Under galleriet kan eleven vise bildet igjen.
-4. Hver elev klargjør kamera og mikrofon og trykker **Felles start** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
-5. Hver elev avslutter sitt eget opptak. Ved lokal innlevering deler eleven den nedlastede `.kafe`-filen med læreren. Velg **Åpne nedlastet økt** og marker filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
+1. Velg antall bord og elever per bord på lærersiden. Tre elever er standard. Velg **Opprett økt og del** for privat innlevering eller **Lag lokale koder** for lokal lagring. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **bordkode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Elevene trenger ingen konto.
+2. Elevene skriver først klassekoden, deretter bordkoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til fire.
+3. Eleven kan bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde lokalt. Slå av **Følg gruppen** for å bla på egen hånd. Tavlebidragene deles fortsatt. **Vis til gruppen** deler sidevalget igjen.
+4. Hver elev klargjør kamera og mikrofon og trykker **Jeg er klar** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
+5. Hver elev avslutter sitt eget opptak. Ved lokal innlevering deler eleven den nedlastede `.kafe`-filen med læreren. Velg **Åpne opptak eller prosjekt** og marker filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
 
 På [elevsiden for Supabase](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) kan elevene kun bruke koder for privat innlevering. En lokal kode kan ikke flyttes til Supabase. Opprett nye koder etter innlogging. Hvis automatisk innlogging feiler, kan læreren prøve på nytt eller velge en lokal økt.
 
@@ -72,15 +86,15 @@ I økter uten privat innlevering bruker automatisk tilkobling PeerJS til å finn
 
 Hvis elevene ser sitt eget bord, sjekk navnene under **Gruppen din**. Når tre maskiner har funnet hverandre, står det **3 av 3 elever har kontakt med hverandre**. Ved feil eller lang ventetid viser elevsiden andre måter å fortsette på. **Kopier status til læreren** gir en kort melding uten elevnavn eller gruppekode. Elevene kan bytte til separat opptak fra bordet og beholde kamera og valgte bilder. På lærersiden kan du velge **Tilkobling i elevlenkene** og dele lenken på nytt med de samme kodene.
 
-Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag Supabase-koder til elevfordelingen** eller **Lag lokale koder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
+Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Ny økt** og velger **Lag Supabase-koder til elevfordelingen** eller **Lag lokale koder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
 
 ### Flere måter å forberede en økt på
 
 På prøvesiden kan du bruke testnavnet, klargjøre kamera og mikrofon, starte og stoppe et opptak selv og spille det av sammen med tavlen. Prøveopptaket blir lagret i denne nettleseren. Velg **Last ned øktfil (.kafe)** hvis du vil beholde det og prøve lærervisningen.
 
-Under **Fordel elever eller forbered oppgaver og bilder** kan læreren velge felles oppgave eller skrive én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som sitter ved hvert bord. Du kan også dele lokale bordfiler.
+Under **Ny økt** kan læreren velge felles oppgave eller skrive én oppgave per bord. Last opp bilder, og lim eventuelt inn klasselisten fra Excel med én elev per rad. Velg **Fordel tilfeldig** for å trekke plassene. **Lås** ved et navn beholder elevens plass ved neste trekning. Med **Flytt** kan du velge en ledig plass eller velge en medelev å bytte plass med ved et fullt bord. På lærersiden ser du hvem som sitter ved hvert bord. Du kan også dele lokale bordfiler.
 
-Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved felles opptak bekrefter eleven med **Felles start**, ved separat opptak med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
+Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved felles opptak bekrefter eleven med **Jeg er klar**, ved separat opptak med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
 Læreren kan velge 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 480p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
@@ -99,14 +113,14 @@ Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med 
 ### Samle elevfiler uten skylagring
 
 1. Fyll ut oppgave, bilder og eventuelle elevnavn. Velg **Last ned bordfiler for lokale opptak**. Pakk ut ZIP-filen og del samme `.kafebord`-fil med alle ved bordet. **Kopier elevlenke for lokalt opptak** gir en felles lenke for hele klassen.
-2. Hver elev åpner lenken, velger **Har du fått en oppgavekode eller en bordfil?** og **Bruk en bordfil (.kafebord)**, velger filen og skriver navnet sitt. Tilkoblede elever bruker **Felles start** som beskrevet over. Hvis gruppen velger **Ta opp hver for oss**, velger én maskin **Lag startkode** og angir antall elever. Alle som deltar trykker **Jeg er klar** på den maskinen. De andre maskinene bruker **Jeg har startkode**.
+2. Hver elev åpner lenken, velger **Andre måter å bli med på** og **Har du fått en oppgavekode eller en bordfil?** og **Bruk en bordfil (.kafebord)**, velger filen og skriver navnet sitt. Tilkoblede elever bruker **Jeg er klar** som beskrevet over. Hvis gruppen velger **Ta opp hver for oss**, velger én maskin **Lag startkode** og angir antall elever. Alle som deltar trykker **Jeg er klar** på den maskinen. De andre maskinene bruker **Jeg har startkode**.
 3. Ved separat opptak klargjør elevene kamera og mikrofon og trykker **Start mitt opptak** på hver sin maskin. Når alle tar opp, teller én elev høyt til tre og alle trykker **Sett synkmerke** på tre.
 4. Hver elev avslutter og leverer den nedlastede `.kafe`-filen til læreren. Under **Elevfiler på denne maskinen** kan eleven hente en ny kopi fra samme nettleserprofil. Etter et avbrudd kan de delene som rakk å bli lagret, hentes på nytt.
-5. Velg **Åpne nedlastet økt** og marker filene fra hele klassen. Appen bruker bord- og runde-ID til å skille samtalene og kontrollerer SHA-256 når du åpner de valgte opptakene som har kontrollsum. Den varsler om manglende spor, gjentatte kopier og skadde filer. Hvis en elev leverer senere, kan du legge til elevfilen i samme nettleserprofil. Da får bordet en ny prosjektversjon, og tidligere klipp og notater blir liggende i forrige versjon. Et felles synkmerke plasserer sporene på tidslinjen. Hvis et merke mangler, vises hvilke spor som bruker maskinens klokke. Under **Juster synkmerker** kan du finne samme lyd i hvert opptak. Velg **Last ned øktfil** for å beholde det samlede bordprosjektet med lærernotater.
+5. Velg **Åpne opptak eller prosjekt** og marker filene fra hele klassen. Appen bruker bord- og runde-ID til å skille samtalene og kontrollerer SHA-256 når du åpner de valgte opptakene som har kontrollsum. Den varsler om manglende spor, gjentatte kopier og skadde filer. Hvis en elev leverer senere, kan du legge til elevfilen i samme nettleserprofil. Da får bordet en ny prosjektversjon, og tidligere klipp og notater blir liggende i forrige versjon. Et felles synkmerke plasserer sporene på tidslinjen. Hvis et merke mangler, vises hvilke spor som bruker maskinens klokke. Under **Juster synkmerker** kan du finne samme lyd i hvert opptak. Velg **Last ned øktfil** for å beholde det samlede bordprosjektet med lærernotater.
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
-[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne nedlastet økt](https://hrafnir.github.io/fortellerom/kafe.html?v=bord1#samle)
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle)
 
 ### Tidligere klasseøkter på ChatGPT Sites
 
@@ -128,12 +142,12 @@ Skrift, streker, laserpunkter, bildeskift og angrehandlinger følger hver elevs 
 
 - **Oppsett** gir deg tavla øverst, tavla til venstre, bare tavle, bare kameraer eller fri plassering. **Størrelser** justerer tavla og hvert kamera. Med fri plassering kan du også dra kameraene og en forminsket tavle i filmen.
 - **Bilde eller tavle** følger som standard eleven du hører. Velg et bilde eller en tavle for å beholde den gjennom hele filmen, også når du spoler eller bytter mikrofon. Velg **Følg eleven** for å bruke elevenes egne bildebytter igjen.
-- **Lyd** under filmen lar deg justere hver mikrofon fra −24 til +12 dB i trinn på 1 dB. Du hører den valgte eleven. **Nullstill** gir eleven originallyden på 0 dB. Lydnivåene gjelder hele økten og følger med i øktfilen og den eksporterte filmen.
-- Mikrofonbytter og endringer av kameraene i fri plassering gjelder fra valgt tidspunkt. De kan fjernes under **Bildebytter og tavlebidrag**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
+- **Lyd** under filmen lar deg justere hver mikrofon fra −24 til +12 dB i trinn på 1 dB. Du hører den valgte eleven. **Nullstill** gir eleven originallyden på 0 dB. Velg **Rediger film** når lydnivåene skal gjelde den eksporterte filmen.
+- I **Rediger film** gjelder mikrofonbytter og endringer av kameraene i fri plassering fra valgt tidspunkt. De kan fjernes under **Bildebytter og tavlebidrag**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
 
 Under **Tavlebidrag i filmen** kan læreren vise eller skjule penn, tekst og laser for hver elev. Valgene gjelder forhåndsvisningen og hele den eksporterte filmen. Øktfilen beholder elevens originale hendelser og lærerens valg, slik at filmen kan redigeres på nytt.
 
-Bruk **Sett start her** og **Sett slutt her** for å velge et klipp. For en film med flere utdrag, legg dem til i ønsket rekkefølge. **Lagre film på maskinen** spiller inn det valgte utsnittet med tavle, kameraruter og valgt mikrofon i sanntid. Hold fanen synlig under eksport. **Last ned øktfil** lagrer alle originalsporene, tavlene, lærerbeskjedene, notatene og klippevalgene for senere redigering.
+Bruk **Sett start her** og **Sett slutt her** for å velge et klipp. For en film med flere utdrag, legg dem til i ønsket rekkefølge. **Eksporter ferdig film** spiller inn det valgte utsnittet med tavle, kameraruter og valgt mikrofon i sanntid. Hold fanen synlig under eksport.
 
 GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-worker.mjs` med R2-bindingen `BUCKET`. Hemmelighetene `CLASS_TEACHER_EMAIL` og `CLASS_SIGNING_KEY` settes i Sites. Lærerinnlogging gir en kortvarig tilgangsnøkkel. Elever får tilgang til sitt eget opptak, gruppens oppgavebilder og tavlebidrag fra samme bord. ZIP-biblioteket client-zip 2.6.0 og lisensen ligger i `docs/vendor/`.
 

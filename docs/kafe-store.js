@@ -1,3 +1,4 @@
+import { validAssessment } from "./kafe-vurdering.js?v=2";
 import { maxMarks, validMark } from "./kafe-ink.js";
 import { validShot } from "./kafe-cut.js?v=sky2";
 import { validLayout } from "./kafe-layout.js?v=tavle1";
@@ -63,6 +64,8 @@ function sessionParts(session) {
     notes: session.notes,
     messages: session.messages || [],
     edit: session.edit,
+    assessment: session.assessment,
+    project: session.portableProject,
   };
   return { header, blobs };
 }
@@ -103,6 +106,25 @@ export async function encodeCheckedSession(session) {
   header.sha256Blocks = await fileDigest(header, new Blob(blobs));
   return packSession(header, blobs);
 }
+// A portable copy has its own identity on import. Keep all original media and
+// both workspaces, but never copy a browser session ID, upload token or class key.
+export async function encodeProject(session) {
+  const copy = structuredClone(session);
+  if (!copy.edit || !copy.assessment || !copy.people.some(p => p.blob?.size))
+    throw Error("Åpne et bord med opptak før du lagrer prosjektet.");
+  copy.portableProject = {
+    version: 1,
+    exportedAt: Date.now(),
+    manualSync: !!copy.manualSync,
+    editing: !!copy.project?.editing,
+    filmPosition: copy.project?.filmPosition ?? copy.assessment.position,
+  };
+  const file = await encodeCheckedSession(copy);
+  // Ensure the snapshot also passes the importer's layout and timeline checks.
+  await readSessionIndex(file);
+  return file;
+}
+
 // Browsing a folder should read only headers. Before playback or storage,
 // decodeSession always verifies the complete file, including the media.
 export function readSessionIndex(file) {
@@ -235,11 +257,15 @@ async function readSession(file, verify) {
       )
     )
       bad();
+    if (p.peaks !== undefined &&
+      (!Array.isArray(p.peaks) || p.peaks.length > 36000 ||
+        !p.peaks.every(v => Number.isInteger(v) && v >= 0 && v <= 255))) bad();
     const blob =
       p.asset === null ? null : slice(p.asset, /^video\/(mp4|webm|ogg)(;|$)/i);
     return {
       id: p.id,
       name: p.name,
+      ...(p.peaks && { peaks: p.peaks }),
       offset: p.offset,
       ...(p.syncAt != null && { syncAt: p.syncAt }),
       end: p.end,
@@ -261,7 +287,12 @@ async function readSession(file, verify) {
       !label(n.text, 4000)
     )
       bad();
-    return { person: n.person, t: n.t, text: n.text };
+    if (n.category !== undefined && !label(n.category, 160)) bad();
+    return {
+      person: n.person, t: n.t, text: n.text,
+      ...(n.category && { category: n.category }),
+      ...(n.bookmark === true && { bookmark: true }),
+    };
   });
   const messages = h.messages || [];
   if (
@@ -294,6 +325,13 @@ async function readSession(file, verify) {
       ))
   )
     bad();
+  if (h.assessment !== undefined && !validAssessment(h.assessment, people, images, h.duration))
+    bad();
+  const project = h.project;
+  if (project !== undefined && (!project || project.version !== 1 || !edit || !h.assessment ||
+    typeof project.manualSync !== "boolean" || typeof project.editing !== "boolean" ||
+    !finite(project.exportedAt) || !finite(project.filmPosition) || project.filmPosition > h.duration ||
+    !Object.hasOwn(h, "sha256Blocks"))) bad();
   if (pos !== file.size) bad();
   return {
     ...newSession(h.title),
@@ -309,6 +347,8 @@ async function readSession(file, verify) {
     notes,
     messages,
     edit,
+    ...(h.assessment && { assessment: h.assessment }),
+    ...(project && { project, manualSync: project.manualSync }),
   };
 }
 

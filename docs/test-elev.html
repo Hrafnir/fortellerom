@@ -14,13 +14,15 @@
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./klasse.css?v=sky3" />
     <link rel="stylesheet" href="./kafe-elevtavler.css?v=tavle1" />
+    <link rel="stylesheet" href="./kafe-v2.css?v=2" />
+    <link rel="stylesheet" href="./kafe-elev-v2.css?v=2" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </div>
-      <nav hidden><a href="./klasse.html">Til klasserommet</a></nav>
+      <nav hidden><a href="./klasse.html?v=2">Til klasserommet</a></nav>
     </header>
     <section id="fileEntry" class="cafe class-main">
       <div class="panel card">
@@ -59,6 +61,19 @@
         <span id="taskStatus" role="status"></span>
         <button id="retryTask" type="button" hidden>Hent oppgaven på nytt</button>
       </div>
+      <template id="deskChecks">
+        <div class="mic-check" hidden>
+          <span id="meterLabel">Mikrofon</span>
+          <meter id="micLevel" aria-labelledby="meterLabel" min="0" max="1" value="0"></meter>
+        </div>
+      </template>
+      <template id="sharedView">
+        <div id="boardMode">
+          <label><input type="checkbox" id="followGroup" checked /> Følg gruppen</label>
+          <button id="presentPage" type="button" hidden>Vis til gruppen</button>
+          <small id="soloHelp" hidden>Du velger side selv. Tegninger deles fortsatt.</small>
+        </div>
+      </template>
       <template id="localBoardPicker">
         <div id="codePair">
           <label>
@@ -270,6 +285,6 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
-    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=tavle1"></script>
+    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=2"></script>
   </body>
 </html>

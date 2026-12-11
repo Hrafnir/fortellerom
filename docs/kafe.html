@@ -9,14 +9,16 @@
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./kafe-gjennomgang.css?v=bord1" />
     <link rel="stylesheet" href="./kafe-player.css?v=tavle1" />
+    <link rel="stylesheet" href="./kafe-v2.css?v=2" />
+    <link rel="stylesheet" href="./kafe-vurdering.css?v=2" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
+        <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </div>
       <nav aria-label="Velg modus">
-        <a href="./klasse.html?v=bord1">Klasserommet</a>
+        <a href="./klasse.html?v=2">Lærersiden</a>
         <a href="./">Presentasjonsstudio</a>
       </nav>
     </header>
@@ -32,6 +34,8 @@
               <p id="browserSubtitle">Velg hele klassen eller filene fra ett bord.</p>
             </div>
             <div class="actions" id="fileActions" hidden>
+              <button id="verifyFiles" type="button">Kontroller opptak</button>
+              <button id="classCSV" type="button" hidden>Vurderinger (CSV)</button>
               <button id="addFiles" type="button">Legg til filer</button>
               <button id="changeFolder" type="button">Bytt økt</button>
             </div>
@@ -52,10 +56,12 @@
               <path d="M26 49q-4 0-3 6l7 36q1 6 8 6h87q5 0 6-6l7-36q1-6-5-6z" fill="#a3d8b1" stroke="#286251" stroke-width="2"/>
               <path d="M62 70v6m9-11v16m9-21v26m9-20v14m9-10v6" stroke="#215846" stroke-width="4.5" stroke-linecap="round"/>
             </svg>
-            <h2 id="dropTitle">Dra ZIP-filen eller mappen hit</h2>
+            <h2 id="dropTitle">Dra opptak eller prosjekt hit</h2>
             <p id="dropHelp">Du kan også markere flere .kafe-filer samtidig.</p>
             <div class="actions">
               <button id="collect" type="button" class="primary">Velg ZIP eller filer</button>
+              <button id="openProject" type="button">Åpne lærerprosjekt</button>
+              <input id="projectFile" accept=".kafeprosjekt,.kafe" type="file" hidden />
               <button id="chooseDirectory" type="button">Velg mappe</button>
             </div>
             <p class="local-promise">
@@ -64,6 +70,7 @@
             </p>
           </div>
           <p id="importProgress" role="status" hidden></p>
+          <div id="checkResult" role="status" hidden></div>
           <div id="importIssues" role="alert" hidden></div>
           <div id="deskWorkspace" hidden>
             <section class="desk-side panel" aria-label="Bord i økten">
@@ -167,7 +174,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <a class="mode-link" href="./kafe.html?v=tavle1#samle">Åpne nedlastet økt</a>
+        <a class="mode-link" href="./kafe.html?v=2#samle">Åpne nedlastet økt</a>
         </div>
       </section>
       <section id="host" hidden>
@@ -251,14 +258,19 @@
         </div>
       </section>
       <section id="review" hidden>
-        <div class="section-title">
+        <div class="section-title review-heading">
           <div>
             <h2 id="reviewTitle" tabindex="-1"></h2>
             <p id="reviewPeople"></p>
             <p id="reviewTask" hidden></p>
           </div>
           <div class="actions">
-            <button id="saveArchive" class="primary">Last ned øktfil</button
+            <div class="switcher" aria-label="Arbeidsmodus" role="group">
+              <button id="assessMode" aria-pressed="true">Vurdering</button>
+              <button id="editMode" aria-pressed="false">Rediger film</button>
+            </div>
+            <button class="primary" id="saveArchive" aria-haspopup="dialog">Lagre prosjekt</button>
+            <button id="nextDesk" hidden>Neste bord →</button
             ><button id="exitReview">Tilbake</button>
           </div>
         </div>
@@ -306,6 +318,7 @@
               ></canvas>
             </div>
             </div>
+            <div id="waves" hidden></div>
             <div class="transport">
               <button id="rewind" aria-label="Spol 5 sekunder tilbake">
                 −5 s
@@ -314,12 +327,15 @@
               <button id="forward" aria-label="Spol 5 sekunder frem">
                 +5 s
               </button>
+              <select id="speed" aria-label="Avspillingshastighet" title="Avspillingshastighet"></select>
               <button id="adjustGain" aria-controls="gainPanel" aria-expanded="false"
                 title="Juster lydstyrken for hver elev">
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7h3l5-4v14l-5-4H2zM13 7a4 4 0 0 1 0 6M15.5 4a8 8 0 0 1 0 12"/></svg>
                 Lyd <span id="currentGain">0 dB</span>
               </button>
               <label class="screen-speaker">Mikrofon<select id="screenSpeaker"></select></label>
+              <button id="waveToggle" aria-expanded="false" aria-controls="waves">Lydspor</button>
+              <button id="screenNotes" aria-expanded="false" aria-controls="assessmentPane">Vurdering</button>
               <output id="time"></output>
             </div>
             <input
@@ -330,13 +346,17 @@
               value="0"
               aria-label="Tid i samtalen"
             />
+            <div id="noteMarkers"></div>
             <div id="gainPanel" hidden>
               <strong>Lydstyrke per elev</strong>
               <div id="gainFields"></div>
-              <span>0 dB er originallyden. Justeringene gjelder hele filmen.</span>
+              <span>0 dB er originallyden. <span id="gainHint"></span></span>
             </div>
             <p id="trackMessage" role="status"></p>
             </div>
+            <details class="shortcut-help"><summary>Hurtigtaster</summary>
+              Mellomrom – spill av eller pause · ← og → – fem sekunder · 1–4 – mikrofon · N – notat · B – bokmerke · F – fullskjerm · + og − – hastighet
+            </details>
             <div class="actions" id="bookmarks" hidden></div>
             <details class="review-tools">
               <summary>Bildebytter og tavlebidrag</summary>
@@ -378,33 +398,64 @@
               <ol id="clipList"></ol>
               <div class="actions">
                 <button id="exportFilm" class="primary">
-                  Lagre film på maskinen</button
+                  Eksporter ferdig film</button
                 ><button id="cancelFilm" hidden>Avbryt eksport</button>
               </div>
+              <p class="quiet">MP4 når nettleseren støtter det, ellers WebM. Filmen er uten lærernotater og vurderinger. Bruk «Lagre prosjekt» for å beholde alt redigerbart.</p>
               <output id="exportState" role="status"></output>
             </fieldset>
             </details>
           </div>
-          <aside class="panel card">
+          <aside id="assessmentPane" class="panel card">
             <div class="review-speakers">
-              <h2>Hvem vil du høre?</h2>
+              <div class="pane-title"><h2 id="speakerHeading">Velg elev</h2><span id="reviewProgress"></span></div>
               <div id="trackList" class="track-list"></div>
               <span id="trackCaption"></span>
-              <p class="board-help">Velg en elev for å bytte mikrofon. Bruk «Lyd» under filmen for å justere volumet til hver elev.</p>
+              <p id="editHint" hidden>Mikrofonbytter lagres i filmen fra tidspunktet du velger. Åpne klippeverktøyene under filmen.</p>
             </div>
-            <h2>Lærernotater</h2>
-            <form id="noteForm">
-              <label
-                ><span id="noteTarget">Notat</span
-                ><textarea
-                  id="note"
-                  rows="4"
-                  maxlength="4000"
-                  required
-                ></textarea></label
-              ><button>Legg til notat</button>
-            </form>
-            <div id="notes"></div>
+            <div id="assessment">
+              <div class="switcher" role="group" aria-label="Vurderingsverktøy">
+                <button id="observeTab">Notater</button>
+                <button id="levelsTab">Kriterier</button>
+                <button id="feedbackTab">Tilbakemelding</button>
+              </div>
+              <section id="observeView">
+                <form id="noteForm">
+                  <div class="pane-title">
+                    <label id="noteTarget" for="note">Notat</label>
+                    <button type="button" id="bookmarkNow" title="Bokmerke (B)">Bokmerke</button>
+                  </div>
+                  <select id="noteCategory" aria-label="Kriterium for notat"></select>
+                  <textarea id="note" rows="3" maxlength="4000" placeholder="Hva la du merke til?" required></textarea>
+                  <button class="primary">Legg til notat</button>
+                </form>
+                <div class="pane-title"><h3>Private notater</h3><label class="all-notes"><input type="checkbox" id="allNotes" /> Alle elever</label></div>
+                <div id="notes"></div>
+              </section>
+              <section id="levelsView" hidden>
+                <div id="ratings"></div>
+                <details id="criteriaEdit">
+                  <summary>Endre kriterier og skala</summary>
+                  <form id="criteriaForm">
+                    <label>Ett kriterium per linje<textarea id="criteriaText" rows="5"></textarea></label>
+                    <label>Antall nivåer<select id="scale"></select></label>
+                    <button>Bruk på dette bordet</button>
+                    <p id="criteriaError" role="alert"></p>
+                  </form>
+                </details>
+              </section>
+              <section id="feedbackView" hidden>
+                <label>Dette mestrer du<textarea id="strengths" rows="4" maxlength="4000"></textarea></label>
+                <label>Dette kan du jobbe videre med<textarea id="nextStep" rows="4" maxlength="4000"></textarea></label>
+                <button id="copyFeedback">Kopier tilbakemelding</button>
+                <p id="copyResult" role="status"></p>
+              </section>
+              <div class="assessment-foot">
+                <label class="all-notes"><input type="checkbox" id="studentDone" /> Ferdig vurdert</label>
+                <button id="exportGrades" title="Alle elevene ved bordet, med private notater">Last ned CSV</button>
+              </div>
+            </div>
+            <small id="localSave" role="status"></small>
             <details id="messageLog">
               <summary>Lærerbeskjeder i økten</summary>
               <div></div>
@@ -415,10 +466,25 @@
       <input
         type="file"
         id="individualFiles"
-        accept=".kafe,.zip"
+        accept=".kafe,.zip,.kafeprosjekt"
         multiple
         hidden
       /><input type="file" id="directory" webkitdirectory multiple hidden />
+      <dialog id="projectDialog" aria-labelledby="projectHeading">
+        <h2 id="projectHeading">Lagre redigerbart prosjekt</h2>
+        <p id="projectSummary"></p>
+        <p>Alle opptak, tavler, tegninger, lydinnstillinger og klipp følger med. Du eller en kollega kan åpne filen i Kafédialog og arbeide videre.</p>
+        <p class="notice attention"><strong>Inneholder private notater, kladder og vurderinger.</strong> Del bare med lærere som skal ha innsyn. Filen er ikke passordbeskyttet.</p>
+        <form id="projectForm">
+          <label>Filnavn<input id="projectName" required maxlength="150" autocomplete="off" /></label>
+          <small>Filtypen .kafeprosjekt legges til automatisk. Lagre en ny kopi etter flere endringer.</small>
+          <p id="projectStatus" role="status"></p>
+          <div class="actions">
+            <button type="button" id="cancelProject">Avbryt</button>
+            <button type="submit" class="primary" id="downloadProject">Last ned prosjekt</button>
+          </div>
+        </form>
+      </dialog>
       <dialog id="previewDialog" aria-labelledby="previewName">
         <div class="section-title">
           <h2 id="previewName"></h2>
@@ -429,6 +495,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=tavle1"></script>
+    <script type="module" src="./kafe.js?v=2"></script>
   </body>
 </html>

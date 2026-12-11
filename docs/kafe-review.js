@@ -1,14 +1,17 @@
+import { newAssessment, speeds } from "./kafe-vurdering.js?v=2";
+import { assessmentPanel } from "./kafe-vurderingspanel.js?v=2";
+import { waveforms } from "./kafe-lydspor.js?v=2";
 import { clock } from "./project.js";
 import { el, icon } from "./view.js";
 import {
-  encodeCheckedSession,
+  encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=tavle1";
+} from "./kafe-store.js?v=2";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=tavle1";
+import { setupPlayer } from "./kafe-player.js?v=2";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=tavle1";
+import { makeStage } from "./kafe-stage.js?v=2";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,34 +20,50 @@ const stamp = (t) => clock(t) + "," + String(Math.floor((t % 1) * 10));
 export function openReview(s, { persist, status, onExit }) {
   const canvas = $("filmCanvas"),
     slider = $("timeline"),
-    layout = s.edit?.layout || initialLayout(s),
+    filmLayout = s.edit?.layout || initialLayout(s),
     edit = (s.edit ||= {
       cuts: [reviewShot(s.people)],
       start: 0,
       end: s.duration,
       clips: [],
     });
-  edit.layout = layout;
-  let position = Math.min(
-      s.duration,
-      ...s.people.filter((p) => p.blob).map((p) => p.offset),
-    ),
+  edit.layout = filmLayout;
+  const assessment = s.assessment ||= newAssessment(s);
+  assessment.layout ||= structuredClone(edit.layout);
+  // Match settings by recording identity even when a file stores a different order.
+  assessment.students = s.people.map(p => {
+    const row = assessment.students.find(r => r.id === p.id);
+    row.gainDb ??= p.gainDb ?? 0;
+    return row;
+  });
+  const events = new AbortController();
+  let layout = assessment.layout,
+    position = assessment.position,
+    editing = false,
+    speed = assessment.speed,
     playing = false,
     opening = false,
     origin = 0,
     frame = 0,
     closed = false,
-    noteAnchor,
+    saveTimer,
+    change = 0,
+    durable = 0,
     exporting = null,
     drag = null,
     boardDrag = null,
-    peek = null,
     lastShot,
     playbackError = "",
     storage = Promise.resolve(persist).catch(() => false);
-  const current = () => drag?.shot || peek || shotAt(edit.cuts, position);
+  const current = () => drag?.shot || (editing ? shotAt(edit.cuts, position) : assessment.shot);
   const person = (id) => s.people.find((p) => p.id === id);
-  const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save });
+  if (!assessment.shot) {
+    assessment.shot = structuredClone(shotAt(edit.cuts, position));
+    bringForward(assessment.shot, assessment.focus);
+  }
+  const resumeFilm = s.project?.editing;
+  s.project ||= { editing: false, filmPosition: null };
+  const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save: () => save(true) });
   const stage = makeStage(
     s,
     canvas,
@@ -56,25 +75,51 @@ export function openReview(s, { persist, status, onExit }) {
       playbackError = message;
       $("trackMessage").textContent = message;
     },
+    () => editing ? edit : assessment,
   );
-  function save() {
+  const waves = waveforms(s, (id, t) => {
+    if (exporting) return;
+    if (t !== null) seek(t);
+    selectSpeaker(id);
+  });
+  let panel;
+  function remember() {
+    s.project.editing = editing;
+    if (editing) s.project.filmPosition = position;
+    else {
+      assessment.position = position;
+      assessment.focus = current().focus;
+    }
+    s.lastReview = Date.now();
+  }
+  function save(altered = false) {
+    if (closed || exporting) return;
+    if (altered) change++;
+    remember();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 220);
+    $("localSave").textContent = "Lagrer …";
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    remember();
+    const revision = change;
     storage = storage.then(async (saved) => {
       try {
         if (saved) await saveMeta(s);
         else await storeImported(s);
+        durable = Math.max(durable, revision);
+        if (!saveTimer && durable === change) $("localSave").textContent = "Lagret i denne nettleseren";
         return true;
       } catch {
+        $("localSave").textContent = "Lagring mislyktes. Last ned lærerprosjektet.";
         status(
-          "Den lokale kladden kunne ikke lagres. Last ned øktfilen for å beholde endringene.",
+          "Den lokale kladden kunne ikke lagres. Lagre en prosjektfil for å beholde endringene.",
         );
         return false;
       }
     });
-  }
-  function target() {
-    const anchor = noteAnchor || { person: current().focus, t: position };
-    $("noteTarget").textContent =
-      person(anchor.person).name + " · " + clock(anchor.t);
   }
   function display() {
     const shot = current(),
@@ -103,11 +148,12 @@ export function openReview(s, { persist, status, onExit }) {
       $("trackCaption").textContent =
         p.name + " · mikrofon" + (p.interrupted ? " · avbrutt spor" : "");
     }
-    target();
+    if (!editing) panel?.showTime();
+    waves.update(position, p.id);
   }
   function render(force = false) {
     const shot = current();
-    stage.sync(position, playing, force, shot);
+    stage.sync(position, playing, force, shot, speed);
     stage.draw(position, shot, !playing && position === 0);
     display();
   }
@@ -116,18 +162,18 @@ export function openReview(s, { persist, status, onExit }) {
     cancelAnimationFrame(frame);
     stage.hold();
     display();
+    save();
   }
   function seek(t) {
     if (exporting) return;
-    peek = null;
     position = clamp(t, 0, s.duration);
-    origin = performance.now() - position * 1000;
+    origin = performance.now() - position * 1000 / speed;
     render(true);
+    save();
   }
   function tick() {
     if (!playing || closed) return;
-    position = Math.min(s.duration, (performance.now() - origin) / 1000);
-    if (peek && shotAt(edit.cuts, position).t > peek.t) peek = null;
+    position = Math.min(s.duration, (performance.now() - origin) * speed / 1000);
     render();
     if (position >= s.duration) pause();
     else frame = requestAnimationFrame(tick);
@@ -144,7 +190,7 @@ export function openReview(s, { persist, status, onExit }) {
       await stage.prepare(position);
       if (closed || exporting) return;
       playing = true;
-      origin = performance.now() - position * 1000;
+      origin = performance.now() - position * 1000 / speed;
       tick();
     } catch (e) {
       status(e.message);
@@ -173,10 +219,9 @@ export function openReview(s, { persist, status, onExit }) {
         const del = el("button", "subtle", "Fjern bytte");
         del.onclick = () => {
           edit.cuts.splice(i, 1);
-          peek = null;
           editList();
           render();
-          save();
+          save(true);
         };
         row.append(del);
       }
@@ -185,16 +230,23 @@ export function openReview(s, { persist, status, onExit }) {
     $("cuts").replaceChildren(...rows);
   }
   function commit(shot) {
+    if (!editing) {
+      assessment.shot = shot;
+      if (assessment.focus !== shot.focus) panel.show(shot.focus);
+      assessment.focus = shot.focus;
+      save(true);
+      render();
+      return;
+    }
     const t = Math.min(s.duration, Math.floor(position * 1000) / 1000);
     const last = shotAt(edit.cuts, t);
     shot.t = t - last.t < 0.045 ? last.t : t;
     edit.cuts = edit.cuts.filter((c) => c.t !== shot.t);
     edit.cuts.push(shot);
     edit.cuts.sort((a, b) => a.t - b.t);
-    peek = null;
     editList();
     render();
-    save();
+    save(true);
   }
   function bringForward(shot, id) {
     shot.focus = id;
@@ -211,7 +263,7 @@ export function openReview(s, { persist, status, onExit }) {
     ...s.people.map((p) => {
       const b = el("button");
       b.append(icon("mic"), p.name);
-      b.title = "Hør " + p.name;
+      b.title = "Hør " + p.name + " (" + (s.people.indexOf(p) + 1) + ")";
       b.dataset.id = p.id;
       b.onclick = () => selectSpeaker(p.id);
       return b;
@@ -221,7 +273,7 @@ export function openReview(s, { persist, status, onExit }) {
   $("sharedBoard").onchange = (event) => {
     s.boardMode = event.target.checked ? "shared" : "individual";
     render();
-    save();
+    save(true);
   };
   const boardTools = [
     ["pen", "Penn"],
@@ -259,7 +311,7 @@ export function openReview(s, { persist, status, onExit }) {
         );
         updateButton();
         render();
-        save();
+        save(true);
       }
       all.onclick = () => {
         const enabled = !inputs.some((input) => input.checked);
@@ -333,7 +385,7 @@ export function openReview(s, { persist, status, onExit }) {
   canvas.onpointerup = () => {
     if (boardDrag) {
       boardDrag = null;
-      save();
+      save(true);
     }
     if (drag) {
       const { shot } = drag;
@@ -375,7 +427,7 @@ export function openReview(s, { persist, status, onExit }) {
       box.x = clamp(box.x + (0.02 * dx) / (1 - box.size), 0, 1);
       box.y = clamp(box.y + (0.02 * dy) / (1 - box.size), 0, 1);
       render();
-      save();
+      save(true);
       return;
     }
     pause();
@@ -398,7 +450,7 @@ export function openReview(s, { persist, status, onExit }) {
         del.onclick = () => {
           edit.clips.splice(i, 1);
           ranges();
-          save();
+          save(true);
         };
         li.append(jump, del);
         return li;
@@ -412,19 +464,19 @@ export function openReview(s, { persist, status, onExit }) {
     edit.start = position;
     if (edit.end < position) edit.end = s.duration;
     ranges();
-    save();
+    save(true);
   };
   $("markOut").onclick = () => {
     edit.end = position;
     if (edit.start > position) edit.start = 0;
     ranges();
-    save();
+    save(true);
   };
   $("resetRange").onclick = () => {
     edit.start = 0;
     edit.end = s.duration;
     ranges();
-    save();
+    save(true);
   };
   $("addClip").onclick = () => {
     if (edit.end - edit.start < 0.1) {
@@ -433,10 +485,10 @@ export function openReview(s, { persist, status, onExit }) {
     }
     edit.clips.push({ start: edit.start, end: edit.end });
     ranges();
-    save();
+    save(true);
   };
   $("exportFilm").onclick = async () => {
-    if (exporting || opening) return;
+    if (!editing || exporting || opening) return;
     const selected = edit.clips.length
       ? edit.clips
       : [{ start: edit.start, end: edit.end }];
@@ -445,7 +497,6 @@ export function openReview(s, { persist, status, onExit }) {
       return;
     }
     pause();
-    peek = null;
     const before = position;
     exporting = new AbortController();
     const controls = [
@@ -482,48 +533,90 @@ export function openReview(s, { persist, status, onExit }) {
     }
   };
   $("cancelFilm").onclick = () => exporting?.abort();
-  function notes() {
-    $("notes").replaceChildren(
-      ...[...s.notes]
-        .sort((a, b) => a.t - b.t)
-        .map((n) => {
-          const row = el("div", "note-row"),
-            jump = el(
-              "button",
-              "subtle",
-              clock(n.t) + " · " + person(n.person).name,
-            );
-          jump.onclick = () => {
-            seek(n.t);
-            peek = structuredClone(current());
-            bringForward(peek, n.person);
-            render();
-          };
-          row.append(jump, el("p", "", n.text));
-          return row;
-        }),
-    );
-  }
-  $("note").value = "";
-  $("note").oninput = () => {
-    if (!$("note").value.trim()) noteAnchor = null;
-    else noteAnchor ||= { t: position, person: current().focus };
-    target();
+  panel = assessmentPanel(s, {
+    save() {
+      save(true);
+      // Write submitted observations, bookmarks and rating changes immediately.
+      // Text input still coalesces consecutive keystrokes.
+      if (!document.activeElement?.matches("textarea")) flush();
+    },
+    time: () => position,
+    jump(n) {
+      seek(n.t - 5);
+      selectSpeaker(n.person);
+    },
+  });
+  $("speed").replaceChildren(...speeds.map(rate =>
+    new Option(rate.toLocaleString("nb-NO") + "×", String(rate))));
+  $("speed").onchange = () => {
+    speed = assessment.speed = Number($("speed").value);
+    seek(position);
   };
-  $("noteForm").onsubmit = (e) => {
-    e.preventDefault();
-    const text = $("note").value.trim();
-    if (!text) return;
-    s.notes.push({
-      ...(noteAnchor || { t: position, person: current().focus }),
-      text,
-    });
-    noteAnchor = null;
-    $("note").value = "";
-    notes();
-    target();
+  function setMode(next, initial = false) {
+    if (editing !== next) {
+      if (!initial) pause();
+      position = next ? s.project.filmPosition ?? position : assessment.position;
+    }
+    editing = next;
+    layout = editing ? edit.layout : assessment.layout;
+    speed = editing ? 1 : assessment.speed;
+    $("speed").value = String(speed);
+    $("speed").hidden = editing;
+    $("assessMode").setAttribute("aria-pressed", String(!editing));
+    $("editMode").setAttribute("aria-pressed", String(editing));
+    $("assessment").hidden = $("reviewProgress").hidden = editing;
+    $("screenNotes").hidden = $("noteMarkers").hidden = editing;
+    $("editHint").hidden = !editing;
+    $("speakerHeading").textContent = editing ? "Mikrofon i filmen" : "Velg elev";
+    for (const details of $("review").querySelectorAll(".review-tools")) details.hidden = !editing;
+    if (editing) $("exportFilm").closest("details").open = true;
+    player.setMode(editing);
     save();
-  };
+    lastShot = null;
+    render(true);
+  }
+  $("assessMode").onclick = () => setMode(false);
+  $("editMode").onclick = () => setMode(true);
+  function keydown(e) {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+      $("projectDialog").open || exporting || closed || e.target.closest("textarea,input,select,[contenteditable]")) return;
+    const key = e.key.toLowerCase();
+    if (key === " " && e.target.closest("button,a,summary")) return;
+    const actions = { " ": "play", arrowleft: "rewind", arrowright: "forward", f: "fullscreen" };
+    if (Object.hasOwn(actions, key)) {
+      e.preventDefault();
+      if (!e.repeat || key.startsWith("arrow")) $(actions[key]).click();
+    } else if (/^[1-4]$/.test(key) && !e.repeat) {
+      $("trackList").children[Number(key) - 1]?.click();
+    } else if (!editing && !e.repeat) {
+      if (key === "n" || key === "b") {
+        e.preventDefault();
+        if ($("reviewPlayer").classList.contains("expanded") &&
+            !$("reviewPlayer").classList.contains("notes-open")) $("screenNotes").click();
+        if (key === "b") $("bookmarkNow").click();
+        else panel.newNote();
+      } else if (["+", "-"].includes(key)) {
+        $("speed").selectedIndex = clamp(speeds.indexOf(speed) + (key === "+" ? 1 : -1), 0, speeds.length - 1);
+        $("speed").onchange();
+      }
+    }
+  }
+  document.addEventListener("keydown", keydown, { signal: events.signal });
+  function checkpoint() {
+    if (closed || exporting) return;
+    flush();
+  }
+  window.addEventListener("beforeunload", event => {
+    if (closed || change <= durable) return;
+    checkpoint();
+    event.preventDefault();
+    event.returnValue = "";
+  }, { signal: events.signal });
+  window.addEventListener("pagehide", checkpoint, { signal: events.signal });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) checkpoint();
+  }, { signal: events.signal });
+  const autosave = setInterval(() => { if (playing && !editing) save(); }, 5000);
   $("messageLog").hidden = !s.messages?.length;
   $("messageLog")
     .querySelector("div")
@@ -534,34 +627,66 @@ export function openReview(s, { persist, status, onExit }) {
         return b;
       }),
     );
-  $("saveArchive").onclick = async () => {
-    const button = $("saveArchive");
-    button.disabled = true;
+  const dialog = $("projectDialog"), projectName = $("projectName");
+  const safeName = text => text.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").trim().replace(/\.kafeprosjekt$/i, "");
+  $("saveArchive").onclick = () => {
+    if (exporting || closed) return;
+    pause();
+    const videos = s.people.filter(p => p.blob?.size);
+    const bytes = [...videos, ...s.images].reduce((total, item) => total + (item.blob?.size || 0), 0);
+    $("projectSummary").textContent = videos.length + " opptak · " + clock(s.duration) +
+      " · ca. " + Math.max(1, Math.round(bytes / 1e6)) + " MB" +
+      (videos.length < s.people.length ? " · " + (s.people.length - videos.length) + " mangler opptak" : "");
+    $("projectStatus").textContent = "";
+    const date = new Date(s.created).toLocaleDateString("sv-SE");
+    projectName.value = safeName(s.title) + " - " + date;
+    dialog.showModal();
+  };
+  const downloading = $("downloadProject");
+  dialog.oncancel = e => { if (downloading.disabled) e.preventDefault(); };
+  $("cancelProject").onclick = () => dialog.close();
+  $("projectForm").onsubmit = async event => {
+    event.preventDefault();
+    if (downloading.disabled) return;
+    const filename = safeName(projectName.value);
+    if (!filename) {
+      $("projectStatus").textContent = "Skriv et filnavn.";
+      return projectName.focus();
+    }
+    downloading.disabled = $("cancelProject").disabled = projectName.disabled = true;
+    $("projectStatus").textContent = "Samler originalopptak og beregner kontrollsum …";
+    const revision = change;
+    flush();
     try {
-      downloadBlob(
-        await encodeCheckedSession(s),
-        s.title.replace(/[\\/:*?"<>|]/g, "-") + ".kafe",
-      );
-      status("Øktfilen er klar med kameraer, tavler, filmklipp og notater.");
+      const [file] = await Promise.all([encodeProject(s), storage]);
+      downloadBlob(file, filename + ".kafeprosjekt");
+      durable = Math.max(durable, revision);
+      dialog.close();
+      status("Nedlasting startet. Åpne filen via «Åpne lærerprosjekt» i Kafédialog. Den inneholder private vurderinger.");
     } catch (e) {
-      status(e.message);
+      $("projectStatus").textContent = "Kunne ikke lagre prosjektet. " + e.message;
     } finally {
-      button.disabled = false;
+      downloading.disabled = $("cancelProject").disabled = projectName.disabled = false;
     }
   };
-  $("exitReview").onclick = async () => {
-    if (
-      $("note").value.trim() &&
-      !confirm("Forlate økten uten å legge til notatet du skriver?")
-    )
-      return;
-    closed = true;
-    player.close();
+  async function exit(next) {
+    if (closed || exporting || $("review").inert) return;
     pause();
+    $("review").inert = true;
+    flush();
+    const saved = await storage;
+    $("review").inert = false;
+    if (!saved && !confirm("Det siste arbeidet kunne ikke lagres. Gå ut likevel?")) return;
+    closed = true;
+    clearInterval(autosave);
+    events.abort();
+    waves.close();
+    player.close();
     stage.close();
-    await storage;
-    onExit();
-  };
+    onExit(next);
+  }
+  $("exitReview").onclick = () => exit(false);
+  $("nextDesk").onclick = () => exit(true);
   $("reviewTitle").textContent = s.title;
   $("reviewTask").textContent = s.task || "";
   $("reviewTask").hidden = !s.task;
@@ -587,6 +712,5 @@ export function openReview(s, { persist, status, onExit }) {
   $("trackMessage").textContent = "";
   editList();
   ranges();
-  notes();
-  render();
+  setMode(!!resumeFilm, true);
 }
