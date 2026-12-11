@@ -1,5 +1,5 @@
 import { validAssessment } from "./kafe-vurdering.js?v=fag1";
-import { maxMarks, validMark } from "./kafe-ink.js?v=regn2";
+import { maxMarks, validMark } from "./kafe-ink.js?v=regn4";
 import { validShot } from "./kafe-cut.js?v=sky2";
 import { validLayout } from "./kafe-layout.js?v=tavle1";
 import { validGain } from "./kafe-gain.js?v=tavle1";

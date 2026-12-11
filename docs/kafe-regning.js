@@ -1,4 +1,4 @@
-import { parseFormula } from "./kafe-formel.js?v=regn3";
+import { parseFormula } from "./kafe-formel.js?v=regn4";
 
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
@@ -11,6 +11,8 @@ const formulaId = s => typeof s === "string" && /^[a-f0-9-]{36}$/.test(s);
 const gap = 3;
 export function validMath(m) {
   if (![m.x, m.y, m.w].every(Number.isInteger) || m.x < 0 || m.w < 2 || m.x + m.w > 1000) return false;
+  if (m.removed !== undefined && (m.strike !== true || m.removed !== true)) return false;
+  if (m.grouped !== undefined && (!m.formula || m.grouped !== true)) return false;
   if (m.strike === true) return m.formula === undefined && m.y >= 25 && m.y <= 975 &&
     (m.target === undefined || (formulaId(m.target) && Number.isInteger(m.part) && m.part >= 0 && m.part < 40 &&
       Number.isInteger(m.factor) && m.factor >= 0 && m.factor < 72 && (m.line === 0 || m.line === 1) && validText(m.value)));
@@ -20,7 +22,7 @@ export function validMath(m) {
         !Array.isArray(m.widths) || m.widths.length > 40 ||
         !m.widths.every(w => Number.isInteger(w) && w >= 10 && w <= 1000) ||
         m.widths.reduce((n, w) => n + gap + w, -gap) !== m.w) return false;
-    try { return parseFormula(m.source).length === m.widths.length; }
+    try { return parseFormula(m.source, false, !!m.grouped).length === m.widths.length; }
     catch { return false; }
   }
   return m.strike === undefined && rows.includes(m.y) && operators.includes(m.sign) &&
@@ -39,22 +41,32 @@ export function mathText(s) {
       [...(a || b)].map(c => superscript[c]).join(""));
 }
 
-// A product splits at explicit multiplication outside parentheses only.
-// Never offer e.g. the 3 in 2 + 3 as an independent factor to cancel.
-export function factors(s) {
+// Split a product only at the outer level. In particular, (a+b)(c-d)
+// is two factors, while neither term inside either sum can be crossed out.
+export function factors(s, implicit = true) {
   let level = 0, start = 0;
   const ranges = [];
+  function append(end) {
+    const part = s.slice(start, end), text = part.trim();
+    if (!text) return false;
+    ranges.push({ start: start + part.indexOf(text), text });
+    return true;
+  }
   for (let i = 0; i <= s.length; i++) {
-    if (s[i] === "(") level++;
+    if (s[i] === "(") {
+      if (implicit && !level && /(?:\)|^[+−-]?\d+(?:[.,]\d+)?)$/.test(s.slice(start, i).trim())) {
+        append(i);
+        start = i;
+      }
+      level++;
+    }
     if (s[i] === ")") level--;
     if (level < 0) return [];
     if (level) continue;
     if ((/[+−-]/.test(s.charAt(i)) && s.slice(start, i).trim()) ||
         /[=÷:<>±≈≠≤≥]/.test(s.charAt(i))) return [];
     if (i === s.length || /[·×*]/.test(s[i])) {
-      const part = s.slice(start, i), text = part.trim();
-      if (!text) return [];
-      ranges.push({ start: start + part.indexOf(text), text });
+      if (!append(i)) return [];
       start = i + 1;
     }
   }
@@ -170,14 +182,15 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
     throw Error("For lite plass. Fortsett på en ny linje.");
   return {
     kind: "math", formula: edit?.formula ?? (preview ? "draft" : crypto.randomUUID()),
-    ...(after && { after }), source, widths, x, y: row, w, color: edit?.color ?? color,
+    ...(after && { after }), grouped: true, source, widths, x, y: row, w, color: edit?.color ?? color,
   };
 }
 
 const parsed = new WeakMap();
 function parts(m) {
   if (!parsed.has(m)) {
-    const cells = parseFormula(m.source, true);
+    // Earlier recordings measured the printed width without outer parentheses.
+    const cells = parseFormula(m.source, true, !!m.grouped);
     parsed.set(m, cells.map(({ upper, lower, top, bottom }, part) => ({
       kind: "math", sign: "", upper: mathText(upper), lower: mathText(lower),
       top, bottom, y: m.y, color: m.color, w: m.widths[part], part, group: m,
@@ -219,8 +232,10 @@ export function layoutMath(ctx, marks) {
       const block = blocks.get(m.target);
       const part = block && place(block)[m.part];
       if (!part) continue;
-      const hit = strikesFor(ctx, part).find(f =>
-        f.line === m.line && f.factor === m.factor && f.value === m.value);
+      const matches = f => f.line === m.line && f.factor === m.factor && f.value === m.value;
+      // Keep strokes in old recordings that spanned two adjacent factors.
+      const hit = strikesFor(ctx, part).find(matches)
+        ?? (!block.grouped && strikesFor(ctx, part, false).find(matches));
       if (hit) strikes.push(hit);
     } else out.push(m);
   }
@@ -234,17 +249,29 @@ export function fixedTerms(ctx, marks) {
     .map(({ x, y, w, sign, upper, lower, color }) => ({ kind: "math", x, y, w, sign, upper, lower, color }));
 }
 
-function strikesFor(ctx, m) {
+// A strike follows the factor when the formula moves. Printed teacher
+// backgrounds are fixed, so those use the recorded position instead.
+export function strikeKey(m) {
+  return m.target ? [m.target, m.part, m.line, m.factor, m.value].join(":") : [m.x, m.y, m.w].join(":");
+}
+
+function strikesFor(ctx, m, implicit = true) {
   const result = [];
   ctx.save();
   ctx.font = font;
   for (const [i, line] of geometry(ctx, m).lines.entries()) {
-    for (const [index, f] of factors(line.text).entries()) {
+    const ranges = factors(line.text, implicit);
+    for (const [index, f] of ranges.entries()) {
       const before = line.text.slice(0, f.start);
       const start = line.x + ctx.measureText(before).width * line.ratio;
       const width = ctx.measureText(f.text).width * line.ratio;
-      result.push({ kind: "math", strike: true, x: Math.round(start - 2),
-        y: Math.round(line.y * 1000 / height), w: Math.round(width + 4), color: "#c63731",
+      const end = f.start + f.text.length;
+      // Leave a small gap between adjoining factors, including the round
+      // caps of the two strokes.
+      const left = index && ranges[index - 1].start + ranges[index - 1].text.length === f.start ? 3 : -2;
+      const right = ranges[index + 1]?.start === end ? -3 : 2;
+      result.push({ kind: "math", strike: true, x: Math.round(start + left),
+        y: Math.round(line.y * 1000 / height), w: Math.max(2, Math.round(width + right - left)), color: "#c63731",
         ...(m.group && { target: m.group.formula, part: m.part, line: i, factor: index, value: f.text }),
       });
     }
@@ -256,9 +283,10 @@ function strikesFor(ctx, m) {
 export function factorAt(ctx, marks, x, y) {
   for (const m of [...marks].reverse()) {
     if (m.kind !== "math" || m.strike || x < m.x - 4 || x > m.x + m.w + 4) continue;
-    const hit = strikesFor(ctx, m).find(f => Math.abs(y - f.y) < 38 &&
-      x >= f.x - 3 && x <= f.x + f.w + 3);
-    if (hit) return hit;
+    const hits = strikesFor(ctx, m).filter(f => Math.abs(y - f.y) < 38);
+    const distance = f => Math.max(0, f.x - x, x - f.x - f.w);
+    const hit = hits.sort((a, b) => distance(a) - distance(b))[0];
+    if (hit && distance(hit) <= 3) return hit;
   }
 }
 

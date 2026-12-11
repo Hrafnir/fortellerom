@@ -1,7 +1,7 @@
 import { sheetCalculator } from "./kafe-regneark.js";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=regn2";
+import { listSessions } from "./kafe-store.js?v=regn4";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
 import { setupRubric } from "./klasse-fag.js?v=fag1";
 import { monitorClass } from "./klasse-bordstatus.js?v=2";
@@ -23,7 +23,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=regn2#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=regn4#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];

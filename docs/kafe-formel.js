@@ -7,12 +7,14 @@ function range(text, start, end) {
   return [start, end];
 }
 
-function atom(text, start, end) {
-  // Parentheses used to group a product for "/" don't need to be drawn
-  // around the whole numerator. Keep inner parentheses around its factors.
+function atom(text, start, end, preserveSums) {
+  // Strip the grouping around a product such as (2*6). A sum such as
+  // (x-4) needs its parentheses to stay a single selectable factor.
   if (text[start] === "(" && text[end - 1] === ")") {
     let depth = 0;
     for (let i = start; i < end; i++) {
+      if (preserveSums && depth === 1 && /[+−-]/.test(text[i]) && text[i - 1] !== "^" &&
+          text.slice(start + 1, i).trim()) return [start, end];
       if (text[i] === "(") depth++;
       if (text[i] === ")" && --depth === 0)
         return i === end - 1 ? range(text, start + 1, end - 1) : [start, end];
@@ -21,7 +23,7 @@ function atom(text, start, end) {
   return [start, end];
 }
 
-export function parseFormula(text, preview = false) {
+export function parseFormula(text, preview = false, preserveSums = true) {
   if (!text.trim()) throw Error("Skriv et regnestykke først.");
   if (text.length > 160 || /[\u0000-\u001f\u007f]/.test(text))
     throw Error("Bruk inntil 160 tegn på én linje.");
@@ -73,7 +75,7 @@ export function parseFormula(text, preview = false) {
     if (empty && !preview) throw Error("Skriv en nevner etter /.");
     plain(numerator.a);
     const end = empty ? tokens[i].b : denominator.b;
-    cell(atom(text, numerator.a, numerator.b), empty ? [end, end] : atom(text, first.a, end));
+    cell(atom(text, numerator.a, numerator.b, preserveSums), empty ? [end, end] : atom(text, first.a, end, preserveSums));
     from = end;
   }
   plain(text.length);

@@ -7,7 +7,7 @@ import {
   restore,
   listSessions,
   deleteSession,
-} from "./kafe-store.js?v=regn2";
+} from "./kafe-store.js?v=regn4";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 

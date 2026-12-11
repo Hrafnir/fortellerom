@@ -1,4 +1,4 @@
-import { validMath } from "./kafe-regning.js?v=regn2";
+import { strikeKey, validMath } from "./kafe-regning.js?v=regn4";
 
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
@@ -64,12 +64,15 @@ export function visibleMarks(marks, image, time, tools) {
   const { past, laser } = markHistory(marks, image, time);
   // Keep the last edit in its own place in the timeline. Before recording
   // all timestamps can be zero, so insertion order still matters.
+  // Toggling a factor is a separate event. Keep older strokes in history
+  // for playback and undo, but only show the latest state in this layer.
   const latest = new Map();
+  const key = m => m.strike ? strikeKey(m) : m.formula;
   for (const m of past) {
-    if (m.kind === "math" && m.formula) latest.set(m.formula, m);
+    if (m.kind === "math" && key(m)) latest.set(key(m), m);
   }
   const visible = latest.size
-    ? past.filter(m => m.kind !== "math" || !m.formula || latest.get(m.formula) === m)
+    ? past.filter(m => m.kind !== "math" || !key(m) || (!m.removed && latest.get(key(m)) === m))
     : past;
   if (laser && time < laser.t + laserLifetime) visible.push(laser);
   return tools ? visible.filter((m) => tools[m.kind] !== false) : visible;

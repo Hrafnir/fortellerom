@@ -1,8 +1,8 @@
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js";
-import { factorAt, layoutMath, makeFormula, rows, selectionAt, validMath } from "./kafe-regning.js?v=regn3";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js";
+import { factorAt, layoutMath, makeFormula, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=regn4";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=regn4";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo }) {
   const panel = el("div", "math-panel");
@@ -20,15 +20,20 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     'aria-description="Skriv på tavlen. Pil opp og ned bytter mellom teller og nevner. Enter lagrer." ' +
     'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
   cursor.hidden = true;
-  ctx.canvas.after(cursor);
+  const target = el("div", "math-factor");
+  target.hidden = true;
+  ctx.canvas.after(cursor, target);
   const input = cursor.querySelector("input"), info = panel.querySelector(".math-info");
   const submit = panel.querySelector(".math-commit"), cancel = panel.querySelector(".math-cancel");
   const linebreak = panel.querySelector(".math-linebreak"), last = panel.querySelector(".math-last");
   const write = el("button", "", "Regn"), strike = el("button", "", "Stryk");
-  write.type = strike.type = "button";
+  const removeLast = el("button", "math-unstrike", "Angre stryking");
+  removeLast.hidden = true;
+  removeLast.title = "Fjern din siste synlige stryking på denne tavlen";
+  write.type = strike.type = removeLast.type = "button";
   const drafts = new Map();
   let current, mode, sheet, row = rows[0], left, edit, suspended;
-  let raw = [], visible = [], hitAreas = [];
+  let raw = [], visible = [], hitAreas = [], myStrikes = [];
   let lines = [], preferred, dragAnchor, saving = false;
   const editing = () => !!edit;
   const pending = () => !!input.value.trim() || editing();
@@ -61,11 +66,12 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     symbols.append(b);
   }
   const calc = calculator(text => { setMode("math"); insert(text); });
-  tools.prepend(write, strike, panel);
+  tools.prepend(write, strike, removeLast, panel);
   const tips = el("details", "math-tips");
   tips.innerHTML = '<summary>Regnetips og nedlasting</summary>' +
     '<p><strong>Brøk</strong> · Klikk på tavlen og skriv 1/2 + 2/3 =. Trykk Enter for å sette inn. Bruk ÷ når du vil vise et delingstegn.</p>' +
     '<p><strong>Flere faktorer</strong> · Skriv 12/18 = (2*6)/(3*6). Velg «Stryk» og trykk på hver sekser. Fortsett med «Regn».</p>' +
+    '<p><strong>Stryk en parentes</strong> · Skriv (x-4)/(x+2)(x-4). Velg «Stryk» og trykk på (x−4) i telleren og i nevneren. Trykk igjen for å fjerne en strek, eller velg «Angre stryking» for å fjerne din siste.</p>' +
     '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
     '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
     '<p><strong>Ligninger</strong> · Skriv f.eks. 2x + 3 = 11. Bruk ^ for potenser og Skift + Enter for å fortsette på neste linje.</p>' +
@@ -105,7 +111,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       if (sheet) drafts.set(current, state());
       restore(drafts.get(id));
       calc.open = false;
-      visible = hitAreas = raw = [];
+      visible = hitAreas = raw = myStrikes = [];
     }
     sheet = config;
     current = id;
@@ -113,17 +119,18 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (!sheet) tips.open = false;
     calc.hidden = !sheet?.calculator;
     if (calc.hidden) calc.open = false;
-    panel.hidden = cursor.hidden = true;
+    removeLast.hidden = panel.hidden = cursor.hidden = true;
   }
   function switchMode(value) {
     mode = value;
+    target.hidden = true;
     panel.hidden = !sheet || mode !== "math";
     cursor.hidden = panel.hidden || tools.inert;
     ctx.canvas.classList.toggle("math-writing", !cursor.hidden);
     write.setAttribute("aria-pressed", mode === "math");
     strike.setAttribute("aria-pressed", mode === "strike");
     if (mode === "math") hint.textContent = "← → flytter markøren. ↑ ↓ bytter mellom teller og nevner. Dobbeltklikk for å velge et tall.";
-    if (mode === "strike") hint.textContent = "Trykk på én faktor om gangen. Velg «Regn» for å fortsette.";
+    if (mode === "strike") hint.textContent = "Trykk på en faktor for å stryke den. Trykk igjen for å fjerne streken.";
     paint();
   }
 
@@ -296,6 +303,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     raw = marks;
     visible = [...sheet.terms, ...placed.filter(m => m.kind === "math")];
     hitAreas = visible;
+    const drawn = new Set(visible.filter(m => m.strike).map(strikeKey));
+    myStrikes = raw.filter(m => m.kind === "math" && m.strike && mine(m) && drawn.has(strikeKey(m)));
+    removeLast.hidden = mode !== "strike" && !myStrikes.length;
+    removeLast.disabled = !myStrikes.length || editing();
     lines = [];
     if (mode !== "math" || saving) return;
     last.hidden = pending() || !lastFormula();
@@ -342,12 +353,42 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     const cell = hit(x, y);
     return !cell || (cell.group && (mine(cell.group) || !raw.includes(cell.group)));
   }
+  function hover(x, y) {
+    const factor = x == null ? null : factorAt(ctx, visible, x, y);
+    target.hidden = !factor;
+    ctx.canvas.style.cursor = factor ? "pointer" : "";
+    if (!factor) return;
+    target.style.left = factor.x / 10 + "%";
+    target.style.top = factor.y / 10 + "%";
+    target.style.width = factor.w / 10 + "%";
+  }
+  function removeStrike(mark) {
+    if (mark && add({ ...mark, removed: true }))
+      hint.textContent = "Streken er fjernet. Velg «Angre» for å hente den tilbake.";
+  }
+  removeLast.onclick = () => removeStrike(myStrikes.at(-1));
+
+  function toggleStrike(x, y) {
+    const factor = factorAt(ctx, visible, x, y);
+    const key = factor && strikeKey(factor);
+    // An older recording may have one long stroke over several factors.
+    const existing = visible.find(m => m.strike && strikeKey(m) === key)
+      ?? visible.find(m => m.strike && Math.abs(y - m.y) < 38 && x >= m.x && x <= m.x + m.w);
+    if (existing) {
+      const own = myStrikes.find(m => strikeKey(m) === strikeKey(existing));
+      if (own) removeStrike(own);
+      else hint.textContent = "En annen elev har strøket denne faktoren. Du kan bare fjerne egne streker.";
+    } else if (!factor) {
+      hint.textContent = "Trykk på en hel faktor. Sett parentes rundt summer og differanser, f.eks. (x−4).";
+    } else if (add(factor)) {
+      hint.textContent = "Faktoren er strøket. Trykk igjen for å fjerne streken, eller velg «Regn» for å fortsette.";
+    }
+  }
+
   function point(x, y, extend) {
     dragAnchor = undefined;
     if (mode === "strike") {
-      const factor = factorAt(ctx, visible, x, y);
-      if (!factor) hint.textContent = "Trykk på en faktor. Skill faktorer med · eller * og sett parentes rundt summer.";
-      else if (add(factor)) hint.textContent = "Faktoren er strøket. Trykk på en til eller velg «Regn».";
+      toggleStrike(x, y);
       return;
     }
     const cell = hit(x, y);
@@ -398,8 +439,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     paint();
   }
   function deactivate() {
-    cursor.hidden = true;
+    cursor.hidden = target.hidden = true;
     ctx.canvas.classList.remove("math-writing");
   }
-  return { select, switchMode, point, canEdit, drag, selectToken, deactivate, preview, editing, finish };
+  return { select, switchMode, point, hover, canEdit, drag, selectToken, deactivate, preview, editing, finish };
 }

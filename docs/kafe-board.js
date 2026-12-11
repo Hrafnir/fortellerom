@@ -1,6 +1,6 @@
-import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn3";
+import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn4";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=regn2";
+import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=regn4";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -318,7 +318,12 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   canvas.ondblclick = (e) => {
     if (active && mode === "math") math.selectToken(...point(e));
   };
+  canvas.onpointerleave = () => { if (mode === "strike") math.hover(); };
   canvas.onpointermove = (e) => {
+    if (active && mode === "strike" && e.pointerType !== "touch") {
+      math.hover(...point(e));
+      return;
+    }
     if (active && mode === "math") {
       const [x, y] = point(e);
       canvas.style.cursor = math.canEdit(x, y) ? "text" : "default";

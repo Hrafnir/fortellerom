@@ -56,6 +56,15 @@
 .math-line .math-info { flex: 1 1 12rem; }
 .picture-stage:has(.math-input) { position: relative; }
 .picture-stage canvas.math-writing { cursor: text; }
+.math-factor {
+  position: absolute;
+  height: 7.2%;
+  transform: translateY(-50%);
+  border: 1px solid #268471;
+  border-radius: 4px;
+  background: #3fa8911c;
+  pointer-events: none;
+}
 .picture-stage:has(.math-input:focus-within) { border-color: #268471; box-shadow: 0 0 0 2px #26847125; }
 .math-input {
   position: absolute;

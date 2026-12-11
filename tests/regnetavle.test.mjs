@@ -5,7 +5,7 @@ import { parseFormula } from "../docs/kafe-formel.js";
 import { caretLines, caretPosition, clickPosition, verticalPosition } from "../docs/kafe-markor.js";
 import {
   factors, mathText, nextTerm, factorAt, validMath,
-  makeFormula, layoutMath, selectionAt, fixedTerms,
+  makeFormula, layoutMath, selectionAt, fixedTerms, strikeKey,
 } from "../docs/kafe-regning.js";
 import { teacherSheet, readSheets, taskImage } from "../docs/kafe-regneark.js";
 import { packBoard, readBoard } from "../docs/kafe-bord.js";
@@ -138,7 +138,7 @@ test("type or paste a whole line, with optional spaces, and select the printed t
 
 test("fractions preserve grouped sums, signs and algebra, and keep incomplete input local", () => {
   assert.deepEqual(parseFormula("(x+1)/(x-1) = 2x/-3").map(m => [m.upper, m.lower]),
-    [["x+1", "x-1"], ["=", ""], ["2x", "-3"]]);
+    [["(x+1)", "(x-1)"], ["=", ""], ["2x", "-3"]]);
   assert.equal(parseFormula("1/", true)[0].lower, "□");
   for (const text of ["1/", "/2", "1//2", "1/2/3", "1/(2+3", "1/()", "1/+2", "a".repeat(161)])
     assert.throws(() => parseFormula(text));
@@ -245,4 +245,73 @@ test("typeset symbols and algebra retain every source offset and stay inside the
     assert.ok(line.xs.every((x, i) => !i || x > line.xs[i - 1]));
     assert.equal(line.xs.at(-1) - line.xs[0], pen.measureText(mathText(text)).width);
   }
+});
+
+test("one pair of parentheses is enough and adjacent factors are independent strike targets", () => {
+  const step = formula("(x-4)/(x+2)(x-4) =");
+  const cells = layoutMath(pen, [step]);
+  assert.equal(cells[0].upper, "(x−4)");
+  assert.equal(cells[0].lower, "(x+2)(x−4)");
+  const numerator = factorAt(pen, cells, 113, 60);
+  const left = factorAt(pen, cells, 76, 140);
+  const right = factorAt(pen, cells, 151, 140);
+  assert.deepEqual([numerator.value, left.value, right.value], ["(x−4)", "(x+2)", "(x−4)"]);
+  assert.equal(new Set([numerator, left, right].map(strikeKey)).size, 3);
+  assert.ok(left.x + left.w < right.x);
+  assert.equal(factorAt(pen, cells, left.x + left.w, 140).value, "(x+2)");
+  assert.equal(factorAt(pen, cells, right.x, 140).value, "(x−4)");
+  assert.deepEqual(factors("(x+2) (x−4)").map(f => f.start), [0, 6]);
+  assert.deepEqual(factors("2(x−4)·(x+2)").map(f => f.text), ["2", "(x−4)", "(x+2)"]);
+  assert.deepEqual(factors("(a+(b−c))(x−4)").map(f => f.text), ["(a+(b−c))", "(x−4)"]);
+  assert.deepEqual(factors("2(x−4)+3"), []);
+  assert.deepEqual(factors("sin(x)").map(f => f.text), ["sin(x)"]);
+  assert.equal(parseFormula("((x-4))/((x+2)(x-4))")[0].upper, "(x-4)");
+  const prepared = fixedTerms(pen, [step]);
+  const printed = factorAt(pen, prepared, 151, 140);
+  assert.equal(printed.w, right.w);
+  assert.equal(printed.target, undefined);
+  assert.notEqual(strikeKey(printed), strikeKey(factorAt(pen, prepared, 76, 140)));
+});
+
+test("remove just one earlier stroke, retain later work, and replay undo and redo after a local save", async () => {
+  const first = formula("(x-4)/(x+2)(x-4) =");
+  const cells = layoutMath(pen, [first]);
+  const strike = (x, y, t) => ({ ...factorAt(pen, cells, x, y), image: "a", t });
+  const left = strike(70, 140, 1), top = strike(120, 60, 2), right = strike(151, 140, 3);
+  const answer = formula("1/(x+2)", [first, left, top, right]);
+  const remove = { ...left, removed: true, t: 5 };
+  const undo = { kind: "undo", image: "a", t: 6 }, redo = { kind: "redo", image: "a", t: 7 };
+  const drawings = [first, left, top, right, answer, remove, undo, redo];
+  assert.equal(validMath({ ...remove, removed: "yes" }), false);
+  assert.equal(validMath({ ...first, removed: true }), false);
+  const session = newSession("Stryking");
+  session.duration = 9;
+  session.images = [{ id: "a", title: "Regnetavle 1", blob: jpeg }];
+  session.people = [{ id: "p", name: "A", offset: 0, end: 9, history: [{ t: 0, image: "a" }],
+    drawings, blob: new Blob(["test"], { type: "video/webm" }) }];
+  const saved = (await decodeSession(await encodeCheckedSession(session))).people[0].drawings;
+  const at = t => visibleMarks(saved, "a", t);
+  assert.deepEqual(at(4.9), [first, left, top, right, answer]);
+  assert.deepEqual(at(5), [first, top, right, answer]);
+  assert.deepEqual(at(6), at(4.9));
+  assert.deepEqual(at(7), at(5));
+  assert.deepEqual(visibleMarks([...saved, { ...left, t: 8 }], "a", 8).at(-1), { ...left, t: 8 });
+  assert.deepEqual(visibleMarks([left, { ...left, t: 2 }, remove], "a", 5), []);
+  assert.deepEqual(visibleMarks([left], "a", 9), [left]);
+  assert.deepEqual(visibleMarks([remove], "a", 9), []);
+  const active = layoutMath(pen, at(7)).filter(m => m.strike);
+  assert.deepEqual(active.map(m => m.value), ["(x−4)", "(x−4)"]);
+});
+
+test("previous recordings retain their printed sums and the original long strike", () => {
+  const step = formula("(x-4)/(x+2)(x-4)");
+  delete step.grouped;
+  const old = { kind: "math", strike: true, x: 34, y: 139, w: 164, target: step.formula,
+    part: 0, line: 1, factor: 0, value: "(x+2)(x−4)", color: "#c63731", image: "a", t: 1 };
+  const before = layoutMath(pen, [step, old]);
+  assert.equal(before[0].upper, "x−4");
+  assert.equal(before[1].value, old.value);
+  const after = visibleMarks([step, old, { ...old, removed: true, t: 2 }], "a", 2);
+  assert.deepEqual(after, [step]);
+  assert.equal(factorAt(pen, layoutMath(pen, after), 151, 139).value, "(x−4)");
 });
