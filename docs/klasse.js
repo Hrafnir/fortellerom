@@ -1,4 +1,6 @@
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=fag1";
+import { sheetPicker } from "./klasse-regnetavle.js";
+import { taskImage } from "./kafe-regneark.js";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=regn1";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -13,11 +15,10 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js?v=sky2";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=2";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=regn1";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
-import { prepareImage } from "./kafe-room.js";
 const $ = (id) => document.getElementById(id),
   message = (t) => ($("message").textContent = t);
 const hash = new URLSearchParams(location.hash.slice(1));
@@ -82,9 +83,11 @@ function picturePicker(input, title) {
   count.setAttribute("role", "status");
   list.setAttribute("aria-label", title);
   const updateCount = () => {
-    const n = selected.size;
-    count.textContent =
-      n === 0
+    const boards = sheets().length;
+    const n = selected.size + boards;
+    count.textContent = boards
+      ? n + " vedlegg"
+      : n === 0
         ? "Ingen bilder valgt"
         : n === 1
           ? "1 bilde valgt"
@@ -114,12 +117,17 @@ function picturePicker(input, title) {
     input.value = "";
     updateCount();
   };
-  actions.append(add, count);
+  actions.append(add);
   box.append(el("span", "picture-label", title), actions, list);
+  const sheets = sheetPicker(box, actions, list, () => {
+    updateCount();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   updateCount();
-  return () => Array.from(selected.values());
+  actions.append(count);
+  return () => [...sheets(), ...selected.values()];
 }
-const commonPictures = picturePicker($("commonPics"), "Felles oppgavebilder");
+const commonPictures = picturePicker($("commonPics"), "Bilder og tavler til alle");
 const fields = Array.from({ length: 10 }, (_, i) => {
   const box = el("fieldset", "group-plan"),
     seats = el("div", "seat-list"),
@@ -134,7 +142,7 @@ const fields = Array.from({ length: 10 }, (_, i) => {
   const taskField = field("Oppgave", task),
     picField = el("div", "picture-picker");
   picField.append(pics);
-  const pictures = picturePicker(pics, "Oppgavebilder");
+  const pictures = picturePicker(pics, "Bilder og tavler");
   box.append(el("legend", "", "Bord " + (i + 1)), seats, taskField, picField);
   $("groupPlans").append(box);
   return { seats, task, pictures, taskField, picField };
@@ -420,7 +428,7 @@ $("plan").onsubmit = (e) => {
         message("Klargjør bilde " + (images.size + 1) + " av " + total + " …");
         let image;
         try {
-          image = await prepareImage(file);
+          image = await taskImage(file);
         } catch {
           throw Error(
             "Kunne ikke åpne «" +

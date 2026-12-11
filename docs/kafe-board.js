@@ -1,5 +1,6 @@
+import { drawMath, grid } from "./kafe-regning.js";
 import { el } from "./view.js";
-import { laserLifetime, maxMarks, visibleMarks } from "./kafe-ink.js";
+import { laserLifetime, maxMarks, visibleMarks } from "./kafe-ink.js?v=regn1";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -40,11 +41,12 @@ function laserPoint(ctx, mark, time, w, h) {
   ctx.restore();
 }
 
-export function drawBoardLayers(ctx, img, layers, id, time) {
+export function drawBoardLayers(ctx, img, layers, id, time, overlay) {
   const { width: w, height: h } = ctx.canvas;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   if (img) contain(ctx, img, 0, 0, w, h);
+  else if (id === "math-draft") grid(ctx);
   const visible = layers
     .flatMap(({ drawings, tools }) => visibleMarks(drawings, id, time, tools))
     .sort((a, b) => a.t - b.t);
@@ -52,6 +54,10 @@ export function drawBoardLayers(ctx, img, layers, id, time) {
   for (const m of visible) {
     if (m.kind === "laser") {
       lasers.push(m);
+      continue;
+    }
+    if (m.kind === "math") {
+      drawMath(ctx, m);
       continue;
     }
     ctx.fillStyle = ctx.strokeStyle = m.color;
@@ -83,10 +89,11 @@ export function drawBoardLayers(ctx, img, layers, id, time) {
     }
     ctx.stroke();
   }
+  overlay?.(visible);
   for (const m of lasers) laserPoint(ctx, m, time, w, h);
   return lasers.length > 0;
 }
-export function makeBoard(container, tools, { time, onMark, status }) {
+export function makeBoard(container, tools, { time, onMark, status, mathEditor, draft }) {
   const canvas = el("canvas"),
     ctx = canvas.getContext("2d"),
     pen = el("button", "", "Penn"),
@@ -98,8 +105,8 @@ export function makeBoard(container, tools, { time, onMark, status }) {
     hint = el("span", "board-help"),
     peerChoices = el("fieldset", "board-peers"),
     peerNames = el("div", "board-peer-names");
-  canvas.width = 960;
-  canvas.height = 540;
+  canvas.width = mathEditor ? 1440 : 960;
+  canvas.height = mathEditor ? 810 : 540;
   canvas.setAttribute("aria-label", "Tavle for tegning og tekst");
   input.placeholder = "Skriv tekst og trykk på tavlen";
   input.maxLength = 120;
@@ -133,13 +140,34 @@ export function makeBoard(container, tools, { time, onMark, status }) {
     animation,
     wakeup,
     active = false;
+  if (draft) {
+    marks.push(...draft);
+    laser.hidden = true;
+  }
+  const math = mathEditor?.({
+    ctx, tools, color, hint, setMode, paint,
+    add: mark => add({ ...mark, image, t: time() }),
+    async capture() {
+      const source = picture;
+      if (source) await source.decode();
+      if (source !== picture) return;
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const layers = peers.filter(p => !muted.has(p.id));
+      drawBoardLayers(copy.getContext("2d"), picture, [...layers, { drawings: marks }], image, time());
+      return new Promise(resolve => copy.toBlob(resolve, "image/png"));
+    },
+  });
+  math?.select(null, null);
+  color.oninput = paint;
   function paint() {
     cancelAnimationFrame(animation);
     clearTimeout(wakeup);
     const now = active ? time() : Infinity;
     const layers = peers.filter((p) => !muted.has(p.id));
     layers.push({ drawings: stroke ? [...marks, stroke] : marks });
-    const glowing = drawBoardLayers(ctx, picture, layers, image, now);
+    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? math?.preview : null);
     if (glowing && active) animation = requestAnimationFrame(paint);
     else if (active) {
       // A peer's clock can be slightly ahead of this browser.
@@ -201,10 +229,12 @@ export function makeBoard(container, tools, { time, onMark, status }) {
         text: "Skriv teksten og trykk der den skal stå.",
         laser: "Trykk der du vil peke. Lyspunktet forsvinner av seg selv.",
       }[mode];
+    math?.switchMode(mode);
     if (mode === "text") input.focus();
   }
   function setActive(value) {
     active = value;
+    tools.inert = !active;
     for (const b of [pen, textTool, laser, undo, input, color])
       b.disabled = !value;
     if (active) setMode(mode);
@@ -219,11 +249,12 @@ export function makeBoard(container, tools, { time, onMark, status }) {
   function add(mark) {
     if (marks.length >= maxMarks) {
       status("Tavlen er full for denne økten.");
-      return;
+      return false;
     }
     marks.push(mark);
     onMark(mark);
     paint();
+    return true;
   }
   function end() {
     if (!stroke) return;
@@ -236,6 +267,10 @@ export function makeBoard(container, tools, { time, onMark, status }) {
     if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
     const [x, y] = point(e),
       t = time();
+    if (mode === "math" || mode === "strike") {
+      math.point(x, y);
+      return;
+    }
     if (mode === "laser") {
       add({ kind: "laser", image, t, x, y });
       return;
@@ -292,13 +327,32 @@ export function makeBoard(container, tools, { time, onMark, status }) {
   paint();
   return {
     setPeers,
-    setImage(id, url) {
+    snapshot() {
+      if (math?.pending() && !math.commit()) throw Error("Fullfør regnestykket eller tøm feltene før du lagrer.");
+      drawBoard(ctx, picture, marks, image, Infinity);
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext("2d").drawImage(canvas, 0, 0);
+      const visible = visibleMarks(marks, image, Infinity);
+      paint();
+      return { canvas: copy, marks: visible, terms: visible.filter(m => m.kind === "math" && !m.strike) };
+    },
+    setImage(id, url, sheet) {
       end();
+      const changed = image !== id;
       image = id;
       picture = url ? new Image() : null;
       if (picture) {
         picture.onload = paint;
         picture.src = url;
+      }
+      if (math) {
+        math.select(id, sheet);
+        tools.classList.toggle("math-tools", !!sheet);
+        if (sheet && changed) setMode("math");
+        else if (!sheet && (mode === "math" || mode === "strike")) setMode("pen");
+        else setMode(mode);
       }
       paint();
     },

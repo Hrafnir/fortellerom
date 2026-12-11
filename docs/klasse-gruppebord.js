@@ -2,7 +2,7 @@ import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
 import { createCloudTransport } from "./kafe-skyrom.js?v=2";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { createGroupBoard } from "./kafe-gruppetavle.js?v=2";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=regn1";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,

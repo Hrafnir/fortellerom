@@ -7,11 +7,11 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=fag1";
+} from "./kafe-store.js?v=regn1";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
 import { setupPlayer } from "./kafe-player.js?v=2";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=2";
+import { makeStage } from "./kafe-stage.js?v=regn1";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -279,6 +279,7 @@ export function openReview(s, { persist, status, onExit }) {
     ["pen", "Penn"],
     ["text", "Tekst"],
     ["laser", "Laserpeker"],
+    ["math", "Regnestykker"],
   ];
   $("boardFilters").replaceChildren(
     ...s.people.map((p) => {
@@ -406,11 +407,6 @@ export function openReview(s, { persist, status, onExit }) {
   };
   canvas.onkeydown = (e) => {
     if (exporting) return;
-    if (e.key === " ") {
-      e.preventDefault();
-      if (!e.repeat) $("play").click();
-      return;
-    }
     if (layout.mode !== "free") return;
     const dirs = {
       ArrowLeft: [-1, 0],
@@ -579,10 +575,19 @@ export function openReview(s, { persist, status, onExit }) {
   $("editMode").onclick = () => setMode(true);
   function keydown(e) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
-      $("projectDialog").open || exporting || closed || e.target.closest("textarea,input,select,[contenteditable]")) return;
+      document.querySelector("dialog[open]") || exporting || closed || $("review").inert ||
+      e.target.isContentEditable || e.target.closest("textarea,[role=textbox]")) return;
     const key = e.key.toLowerCase();
-    if (key === " " && e.target.closest("button,a,summary")) return;
-    const actions = { " ": "play", arrowleft: "rewind", arrowright: "forward", f: "fullscreen" };
+    // Focus stays on the last rating, microphone or timeline after clicking.
+    // Suppress its native Space action as well as page scrolling.
+    if (key === " " || e.code === "Space") {
+      if (e.target.matches("input:not([type=range]):not([type=button])")) return;
+      e.preventDefault();
+      if (!e.repeat) $("play").click();
+      return;
+    }
+    if (e.target.closest("input,select")) return;
+    const actions = { arrowleft: "rewind", arrowright: "forward", f: "fullscreen" };
     if (Object.hasOwn(actions, key)) {
       e.preventDefault();
       if (!e.repeat || key.startsWith("arrow")) $(actions[key]).click();

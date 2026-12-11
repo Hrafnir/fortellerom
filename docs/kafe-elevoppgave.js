@@ -61,9 +61,11 @@ export function showPrompt(prompt, plan) {
       : "Bilder og tavle";
   prompt.textContent =
     plan.task ||
-    (plan.images.length
-      ? "Velg et bilde fra læreren eller bruk den blanke tavlen."
-      : "Velg bilder til samtalen, eller bruk den blanke tavlen.");
+    (plan.images.some(i => i.sheet)
+      ? "Åpne regnetavlen fra læreren. Legg inn ett regnetrinn om gangen og forklar hva dere gjør."
+      : plan.images.length
+        ? "Velg et bilde fra læreren eller bruk den blanke tavlen."
+        : "Velg bilder til samtalen, eller bruk den blanke tavlen.");
 }
 
 export function updateTask(plan, { task, images }, session, time) {

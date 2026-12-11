@@ -1,3 +1,5 @@
+import { mathEditor } from "./kafe-regneverktoy.js";
+import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
@@ -6,21 +8,21 @@ import {
   selectPicture,
   openCamera,
   cameraHelp,
-} from "./klasse-elevvisning.js?v=tavle1";
+} from "./klasse-elevvisning.js?v=regn1";
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard, drawBoard } from "./kafe-board.js";
-import { imageAt } from "./kafe-store.js?v=2";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=2";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=2";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=regn1";
+import { imageAt } from "./kafe-store.js?v=regn1";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=regn1";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=regn1";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
-import { fetchTask } from "./kafe-oppgaver.js?v=sky3";
+import { fetchTask } from "./kafe-oppgaver.js?v=regn1";
 import {
   watchTask,
   showPrompt,
   updateTask,
   recordingImages,
-} from "./kafe-elevoppgave.js?v=sky3";
+} from "./kafe-elevoppgave.js?v=regn1";
 import { readBoard } from "./kafe-bord.js?v=sky2";
 import { createStartCode, readStartCode } from "./kafe-startkode.js?v=sky2";
 import {
@@ -31,7 +33,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=2";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=regn1";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -69,10 +71,18 @@ let images = [],
 const ownPages = [];
 const ownBackgrounds = () => [...ownImages, ...ownPages];
 
-async function createPage(button) {
+function mathSheet(id) {
+  const prepared = plan.images.find(i => i.id === id)?.sheet;
+  if (!prepared && !pupilSheet(id)) return;
+  return { terms: prepared?.terms || [], calculator: !local || plan.images.some(i => i.sheet?.calculator) };
+}
+
+async function createPage(button, math = false) {
   button.disabled = true;
   try {
-    const page = await newPage(images);
+    const page = math
+      ? await newSheet(images.filter(i => mathSheet(i.id)).length + 1)
+      : await newPage(images);
     if (recorder && recorder.state !== "recording") return;
     ownPages.push(page);
     if (groupDesk) {
@@ -100,15 +110,16 @@ function renderGallery(items, shared) {
     }
   }
   images = [...available.values()];
-  const photos = images.filter((item) => !isPage(item));
-  for (const item of photos) {
+  const sheets = images.filter(item => mathSheet(item.id));
+  const photos = images.filter(item => !isPage(item) && !mathSheet(item.id));
+  for (const item of [...photos, ...sheets]) {
     item.url ||= URL.createObjectURL(item.blob);
   }
   pictureChoices(
     photos,
     shared ? (id) => groupDesk.select(id) : choose,
     shared ? (id) => groupDesk.hide(id, true) : undefined,
-    { items: pages, create: createPage },
+    { items: [...pages, ...sheets], create: createPage, math: button => createPage(button, true) },
   );
   const restore = $("hiddenPictures");
   if (restore) {
@@ -341,11 +352,12 @@ const help = (msg) => {
 };
 function practiceBoard() {
   return makeBoard($("picture"), $("boardTools"), {
-    time: () => (boardEpoch === undefined ? elapsed() : boardTime()),
+    mathEditor,
+    time: () => boardEpoch === undefined ? (recorder ? elapsed() : 0) : boardTime(),
     onMark: (mark) => {
       if (recorder?.state === "recording")
         person.drawings.push(recordedMark(mark));
-      else if (groupDesk && !recorder) beforeStart.push(mark);
+      else if (!recorder) beforeStart.push(mark);
       groupDesk?.mark(mark);
     },
     status: help,
@@ -355,11 +367,17 @@ let board = practiceBoard();
 function choose(id) {
   const changed = selected !== id;
   selected = id;
+  const sheet = mathSheet(id);
   selectPicture(
     board,
     images.find((i) => i.id === id),
-    id,
+    id, sheet,
   );
+  if (!groupDesk && !recorder) {
+    $("boardTools").hidden = !sheet;
+    if (sheet) board.start();
+    else board.stop();
+  }
   if (changed && recorder?.state === "recording")
     person.history.push({ t: elapsed(), image: id });
 }
@@ -497,6 +515,10 @@ $("join").onsubmit = async (e) => {
         plan = downloaded.board;
         $("joinHelp").textContent = plan.title + " · " + plan.task;
       }
+      await readSheets(plan);
+    } else if (entry.get("regn") === "1") {
+      plan.task = "Prøv å forkorte 12/18. Vis faktoriseringen før du stryker like faktorer. Du kan prøve tavlen uten kamera.";
+      plan.images = [await newSheet(1)];
     } else {
       const response = await fetch("./assets/geiranger.jpg");
       if (!response.ok)
@@ -538,8 +560,8 @@ function showRollCall(count) {
   $("roundImageCount").hidden = !plan.images.length;
   $("roundImageCount").textContent =
     plan.images.length === 1
-      ? "1 oppgavebilde"
-      : plan.images.length + " oppgavebilder";
+      ? "1 vedlegg"
+      : plan.images.length + " vedlegg";
   $("roundCount").value = String(count);
   $("roundBack").hidden = boardEpoch !== undefined;
 }
@@ -584,12 +606,14 @@ function receiveTask(next) {
     updateTask(plan, next, copy.session, elapsed());
   else updateTask(plan, next);
   showPrompt($("prompt"), plan);
-  if (groupDesk) groupDesk.setBaseImages(plan.images);
-  else showBoardImages(images.length || recorder ? selected : undefined);
+  if (groupDesk) {
+    groupDesk.setBaseImages(plan.images);
+    if (pupilSheet(selected)) choose(selected);
+  } else showBoardImages(images.length || recorder ? selected : undefined);
 }
 
 function followTeacher() {
-  stopTaskUpdates ??= watchTask(cloudRoom, fetchTask, receiveTask, {
+  stopTaskUpdates ??= watchTask(cloudRoom, (...args) => fetchTask(...args).then(readSheets), receiveTask, {
     feedback: $("taskFeedback"),
     status: $("taskStatus"),
     retry: $("retryTask"),
@@ -689,7 +713,9 @@ function enterDesk() {
         ? "Alle ved bordet skal velge «Ta opp hver for oss». " +
           (framing ? "" : "Klargjør kamera og mikrofon. ") +
           "Når alle er klare, trykker hver elev «Start mitt opptak» på samme signal."
-        : "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
+        : entry.get("regn") === "1"
+          ? "Regnetavlen er klar. Kamera og mikrofon trengs bare hvis du vil prøve å ta opp."
+          : "Velg Tillat når nettleseren spør om kamera og mikrofon. Du starter opptaket selv.",
   );
   (framing ? $("practiceStart") : $("camera")).focus();
 }
@@ -902,8 +928,8 @@ function startRecording(shared) {
     recorder.start(1000);
     started = performance.now();
     meter?.record(person, started);
-    if (boardEpoch !== undefined) {
-      boardStart = (started - boardEpoch) / 1000;
+    if (boardEpoch !== undefined || beforeStart.length) {
+      if (boardEpoch !== undefined) boardStart = (started - boardEpoch) / 1000;
       const ids = new Set([null, ...images.map((item) => item.id)]);
       for (const mark of beforeStart) {
         if (!ids.has(mark.image) || mark.kind === "laser") continue;

@@ -16,7 +16,26 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ## Kafédialog 2.0
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=fag1) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=2) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=2)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=regn1) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=regn1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=regn1)
+
+### Regnetavle
+
+[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=regn1). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
+
+**For læreren**
+
+- Velg **Ny økt → Oppgave → + Regnetavle**. Du kan også legge til tavler under hvert bord når du velger ulike oppgaver. Skriv oppgaven på tavlen eller legg ved en tom tavle. Legg til så mange tavler du trenger.
+- **Tillat kalkulator** er av som standard. Velger du det, får elevene kalkulator på regnetavlene i oppgaven, også på nye regnetavler de oppretter selv. Prøvesiden har alltid kalkulator. Valget styrer bare den innebygde kalkulatoren.
+- Kontroller oppgaven under **Del**. Forberedte tavler og kalkulatorvalget følger med når du bruker privat innlevering eller deler en lokal bordfil. Korte, lokale koder alene har ingen oppgavedeling. Elevene kan fortsatt opprette regnetavler.
+- Lærerens utgangspunkt ligger fast under elevenes arbeid. Du kan se regnetrinnene i avspillingen og styre hvilke elevers regnestykker som vises under **Rediger film → Bildebytter og tavlebidrag**.
+
+**For elevene**
+
+1. Velg lærerens regnetavle eller **+ Regnetavle**. Bruk **Brøk** til å skrive 12 i telleren. Trykk `/`, skriv 18 i nevneren og trykk `=`. Skriv deretter `2*6` over `3*6` og velg **Sett inn**.
+2. Velg **Stryk** og trykk på begge sekserne. Velg **Regn** og sett inn 2 over 3. Bruk **Angre** for å ta bort ditt siste bidrag. Bare det som er satt inn deles og tas med i opptaket.
+3. Velg **Uttrykk** for en ligning, for eksempel `2x + 3 = 11`. Trykk Enter etter hvert trinn. Skriv `x^2` for x². Velg regnetegnet foran neste ledd i menyen ved siden av **Uttrykk**. Du kan kombinere uttrykk og brøker på samme linje.
+4. Velg **Ny linje**, eller trykk der du vil skrive på tavlen. Hver tavle har fem linjer. Ved samtidig arbeid kan dere velge hver deres linje. Bruk penn og laserpeker for å forklare. **Regnetips og nedlasting** lar deg lagre tavlen som PNG.
+5. Hvis læreren har åpnet kalkulatoren, kan du blant annet regne med desimalkomma, prosent, potenser, kvadratrøtter og trigonometri. **DEG** betyr grader og **RAD** radianer. **Sett inn svar** kopierer resultatet til feltet du skrev i. Du viser selv framgangsmåten og vurderer om svaret er riktig.
 
 ### Velg fag og vurderingskriterier
 
@@ -29,14 +48,14 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 ### Vurder og del et redigerbart lærerprosjekt
 
 1. Velg **Åpne opptak eller prosjekt**. Velg klasse-ZIP, mappe eller elevfiler. Velg bord, runde og hvilke opptak du vil ha med.
-2. I **Vurdering** kan du bytte mikrofon, justere lyden og endre avspillingshastigheten. Velg **Lydspor** for å hoppe til et tidspunkt i et elevspor. Eldre opptak har ikke alltid lydkurver.
+2. Trykk **mellomrom** for å spille av eller pause, også etter å ha valgt elev eller vurderingsnivå. I et tekstfelt skriver tasten et vanlig mellomrom. I **Vurdering** kan du bytte mikrofon, justere lyden og endre avspillingshastigheten. Velg **Lydspor** for å hoppe til et tidspunkt i et elevspor. Eldre opptak har ikke alltid lydkurver.
 3. Skriv et notat eller lag et bokmerke. Notatet knyttes til eleven og tidspunktet da du begynte å skrive. Trykk på tidspunktet for å høre de fem foregående sekundene. Kladder følger eleven selv når du bytter mikrofon. Bruk **Kriterier**, **Tilbakemelding** og **Ferdig vurdert** for hver elev.
 4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
 5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
-6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=regn1#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
 7. Nettleseren lagrer arbeidet lokalt. Lagre en ny prosjektfil etter videre redigering. Del bare med kolleger som skal ha innsyn, via skolens godkjente løsning. Prosjektfilen har kontrollsum, men er ikke passordbeskyttet. Kopier redigeres hver for seg. Hvis du trenger en ferdig film uten vurderinger, bruk **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
-[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
@@ -60,7 +79,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn1#samle)
 
 ### Automatisk innlevering med Supabase
 
@@ -128,7 +147,7 @@ Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med 
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
-[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle)
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn1#samle)
 
 ### Tidligere klasseøkter på ChatGPT Sites
 

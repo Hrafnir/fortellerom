@@ -6,7 +6,7 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
 import { el, icon } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=bord1";
+import { setupDelivery } from "./klasse-levering.js?v=regn1";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";

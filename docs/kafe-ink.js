@@ -1,3 +1,5 @@
+import { validMath } from "./kafe-regning.js";
+
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
@@ -12,6 +14,7 @@ export function validMark(m, images) {
   if (m.kind === "undo") return true;
   if (m.kind === "laser") return coord(m.x) && coord(m.y);
   if (!/^#[a-f0-9]{6}$/i.test(m.color)) return false;
+  if (m.kind === "math") return validMath(m);
   if (m.kind === "text")
     return (
       coord(m.x) &&

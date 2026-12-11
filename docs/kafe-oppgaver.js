@@ -1,4 +1,4 @@
-import { prepareImage } from "./kafe-room.js";
+import { taskImage } from "./kafe-regneark.js";
 import { base, checksum, partSize, request, retry, teacherCall } from "./kafe-sky.js?v=sky3";
 
 // The wire format deliberately excludes pupil names, local paths and File objects.
@@ -13,7 +13,7 @@ export async function publishTasks(key, set, tasks, progress = () => {}) {
     for (const file of files) {
       if (!prepared.has(file)) {
         progress("Klargjør bilde " + (prepared.size + 1) + " …");
-        const { title, blob } = await prepareImage(file);
+        const { title, blob } = await taskImage(file);
         if (!blob?.size || blob.size > partSize)
           throw Error("Velg et mindre bilde og prøv igjen.");
         const sha = await checksum(await blob.arrayBuffer());

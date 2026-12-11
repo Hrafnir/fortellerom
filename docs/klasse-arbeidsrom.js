@@ -1,6 +1,7 @@
+import { sheetCalculator } from "./kafe-regneark.js";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=2";
+import { listSessions } from "./kafe-store.js?v=regn1";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
 import { setupRubric } from "./klasse-fag.js?v=fag1";
 import { monitorClass } from "./klasse-bordstatus.js?v=2";
@@ -22,7 +23,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=fag1#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=regn1#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];
@@ -152,6 +153,9 @@ export function setupWorkspace(rooms, planner, fields) {
       for (const t of (common() ? prepared.slice(0, 1) : prepared)) {
         const item = el("article", "preview-task");
         item.append(el("strong", "", common() ? "Oppgave til alle" : "Bord " + t.number), el("p", "", t.task));
+        const calculator = t.files.map(sheetCalculator).find(value => value !== undefined);
+        if (calculator !== undefined)
+          item.append(el("p", "quiet", "Regnetavle · Kalkulator " + (calculator ? "på" : "av")));
         for (const file of t.files) {
           const img = el("img");
           img.alt = img.title = file.name;

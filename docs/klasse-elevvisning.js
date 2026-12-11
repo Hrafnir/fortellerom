@@ -92,6 +92,15 @@ export function pictureChoices(images, choose, hide, pages) {
     add.title = "Åpne en tom tavle. Tegningene på de andre tavlene blir liggende.";
     add.onclick = () => pages.create(add);
     tabs.append(add);
+    if (pages.math) {
+      const math = document.createElement("button");
+      math.type = "button";
+      math.className = "new-board new-math";
+      math.textContent = "Regnetavle";
+      math.title = "Regn med brøker, ligninger og uttrykk på en ny rutet tavle.";
+      math.onclick = () => pages.math(math);
+      tabs.append(math);
+    }
     fragment.append(tabs);
   } else fragment.append(choiceButton({ id: "", title: "Blank tavle" }));
   for (const item of images) {
@@ -120,8 +129,8 @@ export function pictureChoices(images, choose, hide, pages) {
   $("choices").replaceChildren(fragment);
 }
 
-export function selectPicture(board, image, id) {
-  board.setImage(id, image?.url);
+export function selectPicture(board, image, id, sheet) {
+  board.setImage(id, image?.url, sheet);
   for (const b of $("choices").querySelectorAll("button[data-image]"))
     b.setAttribute("aria-pressed", String((b.dataset.image || null) === id));
 }
