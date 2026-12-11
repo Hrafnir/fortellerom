@@ -50,33 +50,70 @@
   order: 3;
 }
 .math-tools button[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
-.math-line, .math-bottom, .math-symbols { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.math-bottom { justify-content: space-between; margin-top: 5px; }
-.math-bottom .math-last { padding: 2px 6px; min-height: 28px; text-decoration: underline; color: var(--accent); }
+.math-line, .math-symbols { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.math-line .math-last { padding: 2px 6px; min-height: 28px; text-decoration: underline; color: var(--accent); }
 .math-tools .math-editing { background: #e6f4ed; border-color: #2b846f; }
-.math-line .math-commit { min-height: 42px; }
-.math-line .math-cancel, .math-line .math-linebreak { min-height: 42px; }
+.math-line .math-info { flex: 1 1 12rem; }
+.picture-stage:has(.math-input) { position: relative; }
+.picture-stage canvas.math-writing { cursor: text; }
+.picture-stage:has(.math-input:focus-within) { border-color: #268471; box-shadow: 0 0 0 2px #26847125; }
 .math-input {
-  flex: 1 1 140px;
-  border: 1px solid #9ebcaf;
-  background: white;
-  padding: 0;
-  min-width: 0;
-  border-radius: 8px;
+  position: absolute;
+  height: 6.2%;
+  width: 2px;
+  transform: translate(-1px, -50%);
+  pointer-events: none;
+  scroll-margin-block: 48px;
 }
-.math-tools .math-input input {
-  border: none;
-  text-align: left;
+.math-input input {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  padding: 6px 12px;
-  border-radius: 8px;
-  min-height: 40px;
-  font: 1.28rem/1.15 "Cambria Math", "Times New Roman", serif;
-  background: white;
-  color: #173931;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  font-size: 16px;
 }
-.math-tools .math-input input:focus { background: white; outline: 2px solid var(--accent); }
-.math-tools .math-input input::placeholder { font: 500 .94rem system-ui,sans-serif; color: #60766f; }
+.math-input.math-empty:not(:focus-within)::before {
+  content: "Klikk her og skriv et regnestykke";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  color: #647d80;
+  font-size: clamp(.8rem, 1.3vw, 1rem);
+}
+.math-input:not(.has-selection, .math-raw)::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 2px;
+  background: #157a64;
+  opacity: .55;
+}
+.math-input:focus-within:not(.has-selection, .math-raw)::after {
+  opacity: 1;
+  animation: math-blink 1.2s step-end infinite;
+}
+@keyframes math-blink { 70% { opacity: .18; } }
+@media (prefers-reduced-motion: reduce) {
+  .math-input:focus-within:not(.has-selection, .math-raw)::after { animation: none; }
+}
+.math-input.math-raw { width: min(33%, 21rem); height: 9%; min-height: 24px; pointer-events: auto; }
+.math-input.math-raw input {
+  opacity: 1;
+  background: #fff;
+  border: 1px solid #b87a24;
+  border-radius: 5px;
+  outline: none;
+  padding: 0 4px;
+  color: var(--ink);
+  font-family: "Cambria Math", "Times New Roman", serif;
+}
 .math-symbols button:first-child { flex: 2.2; min-width: 62px; white-space: nowrap; color: var(--accent); }
 .math-symbols { margin-top: 8px; gap: 4px; }
 .math-symbols button { padding: 2px 5px; min-width: 29px; min-height: 30px; font-size: 1.04rem; font-weight: 600; flex: 1; }
@@ -94,7 +131,7 @@
 .calc-use { margin-top: 7px; width: 100%; }
 @media(max-width:700px) {
   .sheet-dialog { padding: 12px; width: 98vw; }
-  .math-panel .math-input { flex-basis: 100%; order: 1; }
+  .math-panel .math-info { flex-basis: 100%; }
   .math-line .math-commit, .math-line .math-linebreak, .math-line .math-cancel { order: 2; flex: 1; }
   .math-symbols button { min-width: 27px; }
   .math-tools button { padding-inline: 7px; }

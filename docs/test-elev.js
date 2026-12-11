@@ -1,4 +1,4 @@
-import { mathEditor } from "./kafe-regneverktoy.js?v=regn2";
+import { mathEditor } from "./kafe-regneverktoy.js?v=regn3";
 import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
@@ -11,7 +11,7 @@ import {
 } from "./klasse-elevvisning.js?v=regn1";
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=regn2";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=regn3";
 import { imageAt } from "./kafe-store.js?v=regn2";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=regn2";
 import { pupilDelivery } from "./kafe-elevlevering.js?v=regn2";

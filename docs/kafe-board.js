@@ -1,4 +1,4 @@
-import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn2";
+import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn3";
 import { el } from "./view.js";
 import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=regn2";
 
@@ -252,7 +252,10 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     for (const b of [pen, textTool, laser, undo, input, color])
       b.disabled = !value;
     if (active) setMode(mode);
-    else hint.textContent = "Tavlen åpnes når opptaket starter.";
+    else {
+      math?.deactivate();
+      hint.textContent = "Tavlen åpnes når opptaket starter.";
+    }
   }
   function point(e) {
     const r = canvas.getBoundingClientRect();
@@ -283,7 +286,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       t = time();
     if (mode === "math" || mode === "strike") {
       e.preventDefault();
-      math.point(x, y);
+      if (math.point(x, y, e.shiftKey)) canvas.setPointerCapture(e.pointerId);
       return;
     }
     if (mode === "laser") {
@@ -312,8 +315,16 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     canvas.setPointerCapture(pointer);
     paint();
   };
+  canvas.ondblclick = (e) => {
+    if (active && mode === "math") math.selectToken(...point(e));
+  };
   canvas.onpointermove = (e) => {
-    if (mode === "math") canvas.style.cursor = math.canEdit(...point(e)) ? "text" : "";
+    if (active && mode === "math") {
+      const [x, y] = point(e);
+      canvas.style.cursor = math.canEdit(x, y) ? "text" : "default";
+      if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) math.drag(x, y);
+      return;
+    }
     if (!stroke || pointer !== e.pointerId) return;
     const [x, y] = point(e),
       last = stroke.points.at(-1);

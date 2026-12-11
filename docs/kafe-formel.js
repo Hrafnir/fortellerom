@@ -49,9 +49,9 @@ export function parseFormula(text, preview = false) {
   function cell(top, bottom) {
     const upper = text.slice(...top);
     const lower = bottom ? text.slice(...bottom) : "";
-    if (!upper || (bottom && !lower && !preview)) throw Error("Skriv både teller og nevner.");
+    if (!preview && (!upper || (bottom && !lower))) throw Error("Skriv både teller og nevner.");
     if (upper.length > 72 || lower.length > 72) throw Error("Del opp regnestykket i kortere deler.");
-    cells.push({ upper, lower: bottom && !lower ? "□" : lower, top, bottom });
+    cells.push({ upper: upper || "□", lower: bottom && !lower ? "□" : lower, top, bottom });
   }
   function plain(end) {
     const span = range(text, from, end);
@@ -59,18 +59,21 @@ export function parseFormula(text, preview = false) {
   }
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i].op !== "/") continue;
-    const numerator = tokens[i - 1];
-    if (!numerator || numerator.op || numerator.a < from)
-      throw Error("Skriv en teller før /. Bruk ÷ for vanlig deling.");
+    // While editing, keep an empty slot where a number was just deleted.
+    // The strict parser still requires both parts before a mark is shared.
+    let numerator = tokens[i - 1];
+    if (!numerator || numerator.op || numerator.a < from) {
+      if (!preview) throw Error("Skriv en teller før /. Bruk ÷ for vanlig deling.");
+      numerator = { a: tokens[i].a, b: tokens[i].a };
+    }
     const first = tokens[i + 1];
     const negative = first?.op === "-" || first?.op === "−";
     const denominator = tokens[i + (negative ? 2 : 1)];
-    if (!denominator || denominator.op) {
-      if (!preview || denominator) throw Error("Skriv en nevner etter /.");
-    }
+    const empty = !denominator || denominator.op;
+    if (empty && !preview) throw Error("Skriv en nevner etter /.");
     plain(numerator.a);
-    const end = denominator?.b ?? text.length;
-    cell(atom(text, numerator.a, numerator.b), atom(text, first?.a ?? end, end));
+    const end = empty ? tokens[i].b : denominator.b;
+    cell(atom(text, numerator.a, numerator.b), empty ? [end, end] : atom(text, first.a, end));
     from = end;
   }
   plain(text.length);

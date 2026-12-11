@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "../docs/kafe-kalkulator.js";
 import { parseFormula } from "../docs/kafe-formel.js";
+import { caretLines, caretPosition, clickPosition, verticalPosition } from "../docs/kafe-markor.js";
 import {
   factors, mathText, nextTerm, factorAt, validMath,
   makeFormula, layoutMath, selectionAt, fixedTerms,
@@ -194,4 +195,54 @@ test("revisions, undo and redo survive export, seeking and a hidden pupil layer"
   assert.deepEqual(visibleMarks([start], "a", 4), [start]);
   const other = { ...formula("5"), t: 3.5 };
   assert.deepEqual(visibleMarks([...track.slice(0, 4), other, redo], "a", 4), [start, answer, other]);
+});
+
+function stops(text, prior = []) {
+  const draft = formula(text, prior, undefined, { preview: true, left: prior.length ? undefined : 206 });
+  return caretLines(pen, layoutMath(pen, [...prior, draft]).filter(m => m.group === draft), text);
+}
+
+test("a click and vertical arrows map to the same column of the fraction on a positioned line", () => {
+  const lines = stops("12/34 + 5/67 =");
+  const cursor = clickPosition(lines, 234, 140);
+  assert.equal(cursor.at, 4);
+  const up = verticalPosition(lines, cursor, -1);
+  assert.equal(up.at, 1);
+  assert.equal(up.x, cursor.x);
+  assert.equal(verticalPosition(lines, up, 1).at, 4);
+  assert.equal(verticalPosition(lines, cursor, 1), undefined);
+  assert.equal(verticalPosition(lines, caretPosition(lines, 8), 1).at, 10);
+  assert.equal(verticalPosition(lines, caretPosition(lines, 6), 1), undefined);
+});
+
+test("keyboard navigation keeps compact fractions and a clicked operator distinct", () => {
+  const lines = stops("1/2+2/3=");
+  const numerator = caretPosition(lines, 4);
+  assert.ok(numerator.y < 100);
+  assert.equal(verticalPosition(lines, numerator, 1).at, 6);
+  const sign = lines.find(l => l.start === 3);
+  assert.equal(caretPosition(lines, 4, sign).y, 100);
+  assert.ok(caretPosition(lines, 3).y > 100);
+  const generated = stops("3/4", [formula("2/4")]);
+  assert.equal(generated[0].start, 0);
+  assert.equal(caretPosition(generated, 3).at, 3);
+});
+
+test("empty fraction slots remain editable without making an incomplete expression valid", () => {
+  for (const [text, index, lower] of [["1/+2/3", 2, true], ["1/2+/3", 4, false], ["/5", 0, false], ["5/", 2, true]]) {
+    const pos = caretPosition(stops(text), index);
+    assert.equal(pos.at, index);
+    assert.equal(pos.line.xs.length, 1);
+    assert.equal(pos.y > 100, lower);
+    assert.throws(() => parseFormula(text));
+  }
+});
+
+test("typeset symbols and algebra retain every source offset and stay inside the printed text", () => {
+  for (const text of ["x^2 + y^2", "sqrt(9) <= pi", "a^(n+1) >= 5", "x^-2 != 0"]) {
+    const [line] = stops(text);
+    assert.equal(line.xs.length, text.length + 1);
+    assert.ok(line.xs.every((x, i) => !i || x > line.xs[i - 1]));
+    assert.equal(line.xs.at(-1) - line.xs[0], pen.measureText(mathText(text)).width);
+  }
 });

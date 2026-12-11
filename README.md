@@ -16,11 +16,11 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ## Kafédialog 2.0
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=regn2) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=regn2) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=regn2)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=regn3) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=regn3) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=regn3)
 
 ### Regnetavle
 
-[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=regn2). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
+[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=regn3). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
 
 **For læreren**
 
@@ -31,11 +31,11 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 **For elevene**
 
-1. Velg lærerens regnetavle eller **+ Regnetavle** og trykk **Regn**. Skriv hele `1/2 + 2/3 =` i feltet. Brøkene vises mens du skriver. Trykk **Enter** for å dele med gruppen, eller skriv svaret på samme linje før du trykker Enter.
-2. Trykk på et tall eller tegn i et av dine egne regnestykker. Det du trykket på markeres i feltet. Rett feilen og trykk **Enter** for å lagre eller **Esc** for å avbryte. **Endre siste** eller pil opp i et tomt felt henter det siste regnestykket ditt. **Angre** og **Gjør om** gjelder dine egne bidrag. Bare lagrede trinn deles. I opptaket ser læreren det første forsøket fram til rettelsen.
+1. Velg lærerens regnetavle eller **+ Regnetavle**. Med **Regn** valgt kan du klikke på en ledig plass på tavlen og skrive `1/2 + 2/3 =` direkte der. Brøkene vises mens du skriver. **Enter** deler trinnet med gruppen. Du kan også skrive svaret før du trykker Enter.
+2. Klikk mellom tegnene i ditt eget regnestykke. Bruk **← →** mellom tegn og **↑ ↓** mellom teller og nevner. Dobbeltklikk på et tall for å erstatte det, eller marker med musen eller **Skift + piltast**. Trykk **Enter** for å lagre eller **Esc** for å avbryte. Du kan gå mellom ferdige trinn på samme linje med **← →**. **Endre siste** henter siste regnestykke. **Angre** og **Gjør om** gjelder dine egne bidrag. Markøren og kladden er private. I opptaket vises det første forsøket fram til rettelsen.
 3. Skriv `12/18 = (2*6)/(3*6)` og trykk Enter. Velg **Stryk** og trykk på begge sekserne. Velg **Regn** og fortsett med `= 2/3`. Bruk parenteser rundt hele telleren eller nevneren når de består av flere ledd. Bruk `÷` for vanlig deling.
 4. Skriv en ligning, for eksempel `2x + 3 = 11`. Trykk Enter etter hvert trinn. Skriv `x^2` for x². Bruk **Ny linje**, **Skift + Enter** eller trykk på en ledig plass på tavlen. Hver tavle har fem linjer. Dere kan jobbe på hver deres linje og bruke penn og laserpeker for å forklare. Velg **Regnetips og nedlasting** for å lagre tavlen som PNG.
-5. Hvis læreren har åpnet kalkulatoren, kan du blant annet regne med desimalkomma, prosent, potenser, kvadratrøtter og trigonometri. **DEG** betyr grader og **RAD** radianer. **Sett inn svar** kopierer resultatet til feltet du skrev i. Du viser selv framgangsmåten og vurderer om svaret er riktig.
+5. Hvis læreren har åpnet kalkulatoren, kan du blant annet regne med desimalkomma, prosent, potenser, kvadratrøtter og trigonometri. **DEG** betyr grader og **RAD** radianer. **Sett inn svar** legger resultatet der markøren står på tavlen. Du viser selv framgangsmåten og vurderer om svaret er riktig.
 
 ### Velg fag og vurderingskriterier
 

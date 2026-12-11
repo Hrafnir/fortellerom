@@ -1,20 +1,27 @@
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js";
-import { factorAt, layoutMath, makeFormula, rows, selectionAt, validMath } from "./kafe-regning.js?v=regn2";
+import { factorAt, layoutMath, makeFormula, rows, selectionAt, validMath } from "./kafe-regning.js?v=regn3";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo }) {
   const panel = el("div", "math-panel");
   panel.innerHTML = '<div class="math-line">' +
-    '<div class="math-input"><input type="text" aria-label="Regnestykke" maxlength="160" enterkeyhint="done" ' +
-    'autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Skriv f.eks. 1/2 + 2/3 ="></div>' +
-    '<button type="button" class="primary math-commit">Sett inn</button>' +
+    '<span class="math-info" role="status"></span>' +
+    '<button type="button" class="math-last subtle" hidden>Endre siste</button>' +
     '<button type="button" class="math-linebreak">Ny linje</button>' +
-    '<button type="button" class="math-cancel" hidden>Avbryt</button></div>' +
-    '<div class="math-symbols" role="group" aria-label="Matematiske tegn"></div>' +
-    '<div class="math-bottom"><span class="math-info" role="status"></span>' +
-    '<button type="button" class="math-last subtle" hidden>Endre siste</button></div>';
-  const input = panel.querySelector("input"), info = panel.querySelector(".math-info");
+    '<button type="button" class="math-cancel" hidden>Avbryt</button>' +
+    '<button type="button" class="primary math-commit">Sett inn</button></div>' +
+    '<div class="math-symbols" role="group" aria-label="Matematiske tegn"></div>';
+  // A native input at the caret handles composition, clipboard, selection
+  // and mobile keyboards. Only the formatted maths is painted on the board.
+  const cursor = el("div", "math-input");
+  cursor.innerHTML = '<input type="text" aria-label="Regnestykke" maxlength="160" enterkeyhint="done" ' +
+    'aria-description="Skriv på tavlen. Pil opp og ned bytter mellom teller og nevner. Enter lagrer." ' +
+    'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
+  cursor.hidden = true;
+  ctx.canvas.after(cursor);
+  const input = cursor.querySelector("input"), info = panel.querySelector(".math-info");
   const submit = panel.querySelector(".math-commit"), cancel = panel.querySelector(".math-cancel");
   const linebreak = panel.querySelector(".math-linebreak"), last = panel.querySelector(".math-last");
   const write = el("button", "", "Regn"), strike = el("button", "", "Stryk");
@@ -22,16 +29,17 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   const drafts = new Map();
   let current, mode, sheet, row = rows[0], left, edit, suspended;
   let raw = [], visible = [], hitAreas = [];
+  let lines = [], preferred, dragAnchor, saving = false;
   const editing = () => !!edit;
   const pending = () => !!input.value.trim() || editing();
   const focus = () => {
     input.focus({ preventScroll: true });
-    panel.scrollIntoView({ block: "nearest" });
+    cursor.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
   const report = message => {
     if (info.textContent !== message) info.textContent = message;
   };
-  write.onclick = () => { setMode("math"); input.focus(); };
+  write.onclick = () => { setMode("math"); focus(); };
   strike.onclick = () => {
     if (mode === "math" && pending() && !finish()) return;
     setMode("strike");
@@ -40,8 +48,9 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   function insert(text) {
     if (input.value.length - input.selectionEnd + input.selectionStart + text.length > input.maxLength) return;
     input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
-    focus();
+    preferred = undefined;
     paint();
+    focus();
   }
   const symbols = panel.querySelector(".math-symbols");
   for (const key of ["/", "+", "−", "·", "÷", "=", "(", ")", "x", "²", "^", "√", "π", "%", "±", "≤", "≥", "⇒", "⇔"]) {
@@ -55,9 +64,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   tools.prepend(write, strike, panel);
   const tips = el("details", "math-tips");
   tips.innerHTML = '<summary>Regnetips og nedlasting</summary>' +
-    '<p><strong>Brøk</strong> · Skriv 1/2 + 2/3 = i ett felt og trykk Enter. Bruk ÷ når du vil vise et delingstegn.</p>' +
+    '<p><strong>Brøk</strong> · Klikk på tavlen og skriv 1/2 + 2/3 =. Trykk Enter for å sette inn. Bruk ÷ når du vil vise et delingstegn.</p>' +
     '<p><strong>Flere faktorer</strong> · Skriv 12/18 = (2*6)/(3*6). Velg «Stryk» og trykk på hver sekser. Fortsett med «Regn».</p>' +
-    '<p><strong>Rett en feil</strong> · Trykk på en teller, en nevner eller et annet ledd du selv har satt inn. Rett i feltet og trykk Enter. Esc avbryter. Pil opp henter siste innsetting når feltet er tomt.</p>' +
+    '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
+    '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
     '<p><strong>Ligninger</strong> · Skriv f.eks. 2x + 3 = 11. Bruk ^ for potenser og Skift + Enter for å fortsette på neste linje.</p>' +
     '<button type="button">Last ned tavlen som bilde</button>';
   const saveImage = tips.querySelector("button");
@@ -78,10 +88,13 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   tools.append(calc, tips);
 
   function state() {
-    return { text: input.value, row, left, edit, suspended };
+    return { text: input.value, row, left, edit, suspended, preferred,
+      selection: [input.selectionStart, input.selectionEnd, input.selectionDirection] };
   }
   function restore(draft) {
     input.value = draft?.text ?? "";
+    if (draft?.selection) input.setSelectionRange(...draft.selection);
+    preferred = draft?.preferred;
     row = draft?.row ?? rows[0];
     left = draft?.left;
     edit = draft?.edit;
@@ -100,14 +113,16 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (!sheet) tips.open = false;
     calc.hidden = !sheet?.calculator;
     if (calc.hidden) calc.open = false;
-    panel.hidden = true;
+    panel.hidden = cursor.hidden = true;
   }
   function switchMode(value) {
     mode = value;
     panel.hidden = !sheet || mode !== "math";
+    cursor.hidden = panel.hidden || tools.inert;
+    ctx.canvas.classList.toggle("math-writing", !cursor.hidden);
     write.setAttribute("aria-pressed", mode === "math");
     strike.setAttribute("aria-pressed", mode === "strike");
-    if (mode === "math") hint.textContent = "Bruk / for brøk og ÷ for deling. Skift + Enter gir ny linje.";
+    if (mode === "math") hint.textContent = "← → flytter markøren. ↑ ↓ bytter mellom teller og nevner. Dobbeltklikk for å velge et tall.";
     if (mode === "strike") hint.textContent = "Trykk på én faktor om gangen. Velg «Regn» for å fortsette.";
     paint();
   }
@@ -133,6 +148,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     focus();
     if (span) input.setSelectionRange(...span);
     else input.select();
+    paint();
   }
   function exitEdit() {
     if (suspended) restore(suspended);
@@ -157,7 +173,9 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     try {
       if (!edit || input.value.trim() !== edit.source) {
         const { formula } = compose(false);
-        if (!add(formula)) return false;
+        saving = true;
+        try { if (!add(formula)) return false; }
+        finally { saving = false; }
       }
       exitEdit();
       return true;
@@ -184,27 +202,78 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
   submit.onclick = commit;
   linebreak.onclick = nextLine;
-  input.oninput = () => paint();
+  const activeEnd = () => input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd;
+  const anchor = () => input.selectionDirection === "backward" ? input.selectionEnd : input.selectionStart;
+  function move(pos, from = pos.at) {
+    preferred = { part: pos.line.part, side: pos.line.side };
+    input.setSelectionRange(Math.min(from, pos.at), Math.max(from, pos.at), from > pos.at ? "backward" : "forward");
+    paint();
+  }
+  // Separate presses of Enter create separate timeline events. Cross a
+  // boundary only if doing so cannot discard or publish a pending edit.
+  function adjacentStep(key) {
+    if (input.selectionStart !== input.selectionEnd || (edit ? input.value !== edit.source : input.value)) return false;
+    const previous = key === "ArrowLeft";
+    if (previous ? activeEnd() !== 0 : activeEnd() !== input.value.length) return false;
+    const x = insertionX();
+    const nearby = visible.filter(m => m.y === row && m.group && m.group !== edit && mine(m.group)
+      && (previous ? m.x < x : m.x > x));
+    nearby.sort((a, b) => previous ? b.x - a.x : a.x - b.x);
+    const next = nearby[0]?.group;
+    if (next) {
+      const at = previous ? next.source.length : 0;
+      startEdit(next, [at, at]);
+      return true;
+    }
+    if (edit && !previous) {
+      exitEdit();
+      return true;
+    }
+    return false;
+  }
+  input.oninput = () => { preferred = undefined; paint(); };
+  const refresh = () => { if (!cursor.hidden && document.activeElement === input) paint(); };
+  input.addEventListener("selectionchange", refresh);
+  input.onselect = refresh;
+  input.onkeyup = e => { if (e.key.startsWith("Arrow") || ["Home", "End"].includes(e.key)) refresh(); };
   input.onkeydown = e => {
     if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       if (e.shiftKey) nextLine();
       else commit();
-    } else if (e.key === "Escape" && edit) {
+    } else if (e.key === "Escape" && (pending() || input.value)) {
       e.preventDefault();
       e.stopPropagation();
       exitEdit();
-    } else if (!pending() && e.key === "ArrowUp") {
-      e.preventDefault();
-      startEdit(lastFormula());
     } else if (!pending() && (e.ctrlKey || e.metaKey) && ["z", "y"].includes(e.key.toLowerCase())) {
       e.preventDefault();
       if (e.shiftKey || e.key.toLowerCase() === "y") redo();
       else undo();
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const step = e.key === "ArrowUp" ? -1 : 1;
+      const pos = caretPosition(lines, activeEnd(), preferred);
+      const other = pos && verticalPosition(lines, pos, step);
+      if (other) move(other, e.shiftKey ? anchor() : other.at);
+      else if (!pending() && step < 0 && lastFormula()) startEdit(lastFormula());
+      else if (!pending() && rows.includes(row + step * 200)) {
+        row += step * 200;
+        left = undefined;
+        paint();
+      }
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      preferred = undefined;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && adjacentStep(e.key)) e.preventDefault();
     }
   };
 
+  function showCaret(x, y, rawText = false) {
+    cursor.classList.toggle("math-raw", rawText);
+    cursor.classList.toggle("has-selection", input.selectionStart !== input.selectionEnd);
+    cursor.style.left = Math.min(rawText ? 660 : 992, Math.max(4, x)) / 10 + "%";
+    cursor.style.top = y / 10 + "%";
+  }
   function outline(x, y, w, dashed) {
     ctx.save();
     ctx.scale(ctx.canvas.width / 1000, ctx.canvas.height / 1000);
@@ -218,42 +287,51 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     ctx.stroke();
     ctx.restore();
   }
+  function insertionX() {
+    if (edit) return visible.find(m => m.group === edit)?.x ?? edit.x;
+    return left ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
+  }
   function preview(marks, placed) {
     if (!sheet) return;
     raw = marks;
     visible = [...sheet.terms, ...placed.filter(m => m.kind === "math")];
     hitAreas = visible;
-    if (mode !== "math") return;
-    last.hidden = !!edit || !lastFormula();
-    cancel.hidden = !edit;
+    lines = [];
+    if (mode !== "math" || saving) return;
+    last.hidden = pending() || !lastFormula();
+    cancel.hidden = !pending();
     linebreak.hidden = !!edit;
     submit.disabled = !input.value.trim();
     const title = edit ? "Lagre endring" : "Sett inn";
     if (submit.textContent !== title) submit.textContent = title;
     panel.classList.toggle("math-editing", !!edit);
-    if (pending()) {
-      try {
-        const { formula, layout } = compose(true);
-        hitAreas = [...sheet.terms, ...layout.filter(m => m.kind === "math")];
-        const first = hitAreas.find(m => m.group === formula);
-        // add() paints the saved revision before it returns to commit().
-        if (!first) return;
-        report(edit ? "Retter på linje " + (row / 200 + .5) + " · Enter lagrer, Esc avbryter."
-          : "Forhåndsvisning · Trykk Enter for å sette inn.");
-        return { layout, outline: () => outline(first.x, row, formula.w, !edit) };
-      } catch (e) {
-        report(e.message);
-        if (edit) {
-          const first = visible.find(m => m.group === edit);
-          if (first) return { outline: () => outline(first.x, row, edit.w, false) };
-        }
-      }
-    } else {
-      const x = left ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
-      if (x > 964) { report("Linjen er full. Velg en ny linje."); return; }
-      const tip = last.hidden ? "Trykk Enter for å sette inn." : "Trykk på et tall eller tegn på tavlen for å rette det.";
-      report("Linje " + (rows.indexOf(row) + 1) + " · " + tip);
-      return { outline: () => outline(x, row, 23, true) };
+    cursor.classList.toggle("math-empty", !pending() && row === rows[0] && left == null && !visible.length);
+    if (!pending()) {
+      const x = insertionX();
+      showCaret(x + 6, row);
+      if (x > 964) report("Linjen er full. Velg en ny linje.");
+      else report(last.hidden ? "Klikk på tavlen og skriv f.eks. 1/2 + 2/3 =" : "Klikk på tavlen for å skrive eller rette.");
+      return;
+    }
+    try {
+      const { formula, layout } = compose(true);
+      hitAreas = [...sheet.terms, ...layout.filter(m => m.kind === "math")];
+      const active = hitAreas.filter(m => m.group === formula);
+      lines = caretLines(ctx, active, input.value);
+      const pos = caretPosition(lines, activeEnd(), preferred);
+      if (!pos) throw Error("Fullfør regnestykket på tavlen.");
+      showCaret(pos.x, pos.y);
+      report(edit ? "Enter lagrer endringen. Esc avbryter." : "Trykk Enter for å sette inn.");
+      return { layout, outline: () => {
+        outline(active[0].x, row, formula.w, !edit);
+        highlight(ctx, lines, input.selectionStart, input.selectionEnd);
+      } };
+    } catch (e) {
+      // Keep the native text visible in place while a fraction or parenthesis
+      // is temporarily invalid. Never publish a partial expression.
+      showCaret(insertionX(), row, true);
+      report(e.message);
+      if (edit) return { layout: layoutMath(ctx, raw.filter(m => m !== edit)) };
     }
   }
 
@@ -261,10 +339,11 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     return hitAreas.find(m => !m.strike && Math.abs(m.y - y) < 86 && x >= m.x - 1 && x <= m.x + m.w + 1);
   }
   function canEdit(x, y) {
-    const group = hit(x, y)?.group;
-    return !!group && (mine(group) || !raw.includes(group));
+    const cell = hit(x, y);
+    return !cell || (cell.group && (mine(cell.group) || !raw.includes(cell.group)));
   }
-  function point(x, y) {
+  function point(x, y, extend) {
+    dragAnchor = undefined;
     if (mode === "strike") {
       const factor = factorAt(ctx, visible, x, y);
       if (!factor) hint.textContent = "Trykk på en faktor. Skill faktorer med · eller * og sett parentes rundt summer.";
@@ -272,27 +351,55 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       return;
     }
     const cell = hit(x, y);
-    if (cell?.group && canEdit(x, y)) {
-      const span = selectionAt(ctx, cell, x, y);
-      if (mine(cell.group)) startEdit(cell.group, span);
-      else {
-        // This is the local preview, which is not on the shared timeline yet.
-        focus();
-        const offset = cell.group.source.length - input.value.trimEnd().length;
-        input.setSelectionRange(...span.map(n => Math.max(0, n - offset)));
+    if (cell && !canEdit(x, y)) {
+      report("Du kan bare rette egne regnestykker. Velg et ledig sted.");
+      return;
+    }
+    if (cell?.group) {
+      if (mine(cell.group)) {
+        startEdit(cell.group);
+        if (edit !== cell.group) return;
+        extend = false;
       }
+      const pos = clickPosition(lines, x, y, cell.part);
+      if (!pos) return;
+      dragAnchor = extend ? anchor() : pos.at;
+      move(pos, dragAnchor);
+      focus();
+      return true;
+    }
+
+    if (edit && edit.source === input.value) exitEdit();
+    if (pending()) {
+      // A click outside the draft must not move or share it by accident.
+      report("Trykk Enter for å lagre eller Esc for å avbryte først.");
+      focus();
       return;
     }
-    if (edit) {
-      report("Lagre eller avbryt endringen før du bytter plass.");
-      return;
-    }
-    row = rows[Math.min(4, Math.floor(y / 200))];
-    const occupied = visible.some(m => !m.strike && m.y === row && x <= m.x + m.w + 16);
-    left = occupied ? undefined : Math.max(12, x);
+    row = rows[Math.min(rows.length - 1, Math.floor(y / 200))];
+    left = Math.max(4, Math.min(944, x - 6));
+    preferred = undefined;
     paint();
-    if (cell) report("Du kan bare rette egne regnestykker. Du kan fortsette på samme linje.");
     focus();
   }
-  return { select, switchMode, point, canEdit, preview, editing, finish };
+  function drag(x, y) {
+    if (dragAnchor == null) return;
+    const cell = hit(x, y);
+    const part = cell?.group && !raw.includes(cell.group) ? cell.part : undefined;
+    const pos = clickPosition(lines, x, y, part);
+    if (pos) move(pos, dragAnchor);
+  }
+  function selectToken(x, y) {
+    const cell = hit(x, y);
+    if (!cell?.group || raw.includes(cell.group)) return;
+    const span = selectionAt(ctx, cell, x, y);
+    const offset = cell.group.source.length - input.value.trimEnd().length;
+    input.setSelectionRange(...span.map(n => Math.max(0, n - offset)));
+    paint();
+  }
+  function deactivate() {
+    cursor.hidden = true;
+    ctx.canvas.classList.remove("math-writing");
+  }
+  return { select, switchMode, point, canEdit, drag, selectToken, deactivate, preview, editing, finish };
 }

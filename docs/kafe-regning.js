@@ -1,4 +1,4 @@
-import { parseFormula } from "./kafe-formel.js";
+import { parseFormula } from "./kafe-formel.js?v=regn3";
 
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
@@ -101,6 +101,30 @@ function geometry(ctx, m) {
   };
   const lines = m.lower ? [line(m.upper, -23), line(m.lower, 22)] : [line(m.upper, 0)];
   return { left, y, lines };
+}
+
+// Keep the caret on the same baselines and font metrics as drawMath.
+// When several keystrokes produce one glyph (pi, <=, x^2), distribute
+// the intermediate text positions within that glyph.
+export function writingLines(ctx, cell) {
+  ctx.save();
+  ctx.font = font;
+  const result = geometry(ctx, cell).lines.map((line, side) => {
+    const [start, end] = side ? cell.bottom : cell.top;
+    const raw = cell.group.source.slice(start, end);
+    const xs = [line.x];
+    for (let i = 1; i <= raw.length; i++) {
+      const prefix = raw.slice(0, i);
+      const printed = mathText(prefix) + prefix.slice(prefix.trimEnd().length);
+      if (!line.text.startsWith(printed)) continue;
+      const x = line.x + ctx.measureText(printed).width * line.ratio;
+      const previous = xs.at(-1), count = i - xs.length + 1;
+      for (let j = 1; j <= count; j++) xs.push(previous + (x - previous) * j / count);
+    }
+    return { part: cell.part, fraction: !!cell.lower, side, y: line.y * 1000 / height, start, xs };
+  });
+  ctx.restore();
+  return result;
 }
 
 // Hit-test the original tokens against their typeset positions. This works
