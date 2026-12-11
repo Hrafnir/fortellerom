@@ -6,7 +6,7 @@ import {
   encodeCheckedSession,
   decodeSession,
 } from "../docs/kafe-store.js";
-import { packBoard, readBoard } from "../docs/kafe-bord.js";
+import { localBoards, packBoard, readBoard } from "../docs/kafe-bord.js";
 import { collectTracks } from "../docs/kafe-samle.js";
 import { createStartCode, readStartCode } from "../docs/kafe-startkode.js";
 
@@ -42,8 +42,15 @@ function pupil(name, created, offset, mark) {
   s.notes = [{ person: name, t: offset + 8, text: "Eksempel" }];
   return s;
 }
-test("local round codes bind the boarding file, round and number present", () => {
-  for (const count of [1, 2, 3]) {
+test("local round codes keep the old one-to-three codes and support four pupils", () => {
+  assert.equal(createStartCode("bord").count, 3);
+  for (const [code, count] of [
+    ["222-22BL", 1],
+    ["222-23Q7", 2],
+    ["222-24Y2", 3],
+  ])
+    assert.equal(readStartCode("test-bord-1", code).count, count);
+  for (const count of [1, 2, 3, 4]) {
     const round = createStartCode("test-bord-1", count);
     assert.deepEqual(
       readStartCode("test-bord-1", round.code.toLowerCase().replace("-", " ")),
@@ -56,9 +63,33 @@ test("local round codes bind the boarding file, round and number present", () =>
     assert.equal(readStartCode("test-bord-1", typo), null);
   }
   assert.throws(() => createStartCode("bord", 0));
+  assert.throws(() => createStartCode("bord", 5));
   const a = readStartCode("a", createStartCode("a", 2).code);
   assert.notEqual(readStartCode("b", a.code)?.group, a.group);
   assert.ok(createStartCode("a".repeat(100), 3).group.length <= 100);
+});
+test("four-seat board files retain the chosen size even without a roster", async () => {
+  const options = {
+    title: "Kafé",
+    format: "auto",
+    resolution: 480,
+    groupSize: 4,
+    groups: [
+      { names: ["A", "B", "C", "D"], task: "Snakk sammen", images: [] },
+      { names: [], task: "Drøft", images: [] },
+    ],
+  };
+  const boards = localBoards(options, new Map());
+  for (const [i, { plan, images }] of boards.entries()) {
+    const copy = await readBoard(packBoard(plan, images));
+    assert.equal(copy.groupSize, 4);
+    assert.deepEqual(copy.names, options.groups[i].names);
+  }
+  const { plan } = boards[0];
+  await assert.rejects(readBoard(packBoard({ ...plan, groupSize: 5 }, [])));
+  await assert.rejects(
+    readBoard(packBoard({ ...plan, names: [...plan.names, "E"] }, [])),
+  );
 });
 test("checked pupil files detect changed media and sync metadata and still support legacy files", async () => {
   const s = pupil("Eva", 1000, 0, 6);

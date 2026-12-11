@@ -1,5 +1,5 @@
-import { encodeCheckedSession, saveMeta } from "./kafe-store.js";
-import { readConversationCode } from "./kafe-samtalekode.js";
+import { encodeCheckedSession, saveMeta } from "./kafe-store.js?v=sky2";
+import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);

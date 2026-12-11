@@ -12,7 +12,7 @@ node supabase/create-teacher.mjs kollega1
 
 1. Kjør SQL-setningen fra terminalen i riktig prosjekts SQL Editor. Den registrerer et SHA-256-avtrykk. Behold en oversikt over hvem hvert avtrykk tilhører.
 2. Overfør filen `privat/Kafedialog-kollega1.txt` til læreren via en godkjent, privat kanal. Nøkkelfiler skal holdes utenfor Git, delte mapper og elevlenker.
-3. Læreren velger filen på lærersiden og trykker **Koble til**. Nettleseren lagrer nøkkelen i fanens økt, eller mer varig hvis læreren krysser av for dette. Logg ut på delte maskiner.
+3. Læreren velger filen på lærersiden og trykker **Koble til**. Nettleseren husker nøkkelen og kobler til automatisk som standard. Alle som har tilgang til nettleserprofilen kan da få tilgang til lærerens klasser. Fjern krysset for å bruke bare én fane på en delt maskin. Velg **Logg ut og glem nøkkelen** før du forlater maskinen.
 
 Ved tap eller mistanke om misbruk, sperr nøkkelen i SQL Editor med riktig avtrykk. Allerede utstedte nedlastingslenker kan gjelde i opptil ti minutter. Klassene utløper fortsatt automatisk. En ny nøkkel får egne klasser.
 
@@ -22,7 +22,7 @@ update kafe_private.teachers set active = false where key_hash = '<avtrykk>';
 
 ## Installasjon i et nytt Supabase-prosjekt
 
-Rebus Platform er allerede satt opp. Opprettelsesskriptet er beregnet på en ny installasjon.
+Rebus Platform er allerede satt opp. For en eldre installasjon med tre plasser, kjør [utvidelsen til fire](kafedialog-fire-plasser.sql) før du oppdaterer funksjonen. Opprettelsesskriptet er beregnet på en ny installasjon.
 
 1. Kontroller at Realtime Broadcast er tilgjengelig, at filgrensen tillater deler på 5 MiB, og at eksisterende Storage-regler ikke gir tilgang på tvers av bøtter.
 2. Kjør [kafedialog.sql](kafedialog.sql) én gang. Det oppretter det interne skjemaet `kafe_private`, den private bøtten `kafedialog-elevfiler` og utvidelsene pg_cron og pg_net. Hold skjemaet utenfor Data API.
@@ -32,7 +32,7 @@ Rebus Platform er allerede satt opp. Opprettelsesskriptet er beregnet på en ny 
 
 ## Lagring og sletting
 
-- Kodeparet gir tilgang til bordet og mulighet til å levere. Del det kun med riktig gruppe. Opptil ti bord med tre deltakere støttes. Hvert bord kan sende inntil ni ulike filer på inntil 1 GiB hver. En gjenopptatt opplasting med samme fil-ID teller én gang.
+- Kodeparet gir tilgang til bordet og mulighet til å levere. Del det kun med riktig gruppe. Opptil ti bord med fire deltakere støttes. Tre er standard. Hvert bord kan sende inntil ni ulike filer på inntil 1 GiB hver. En gjenopptatt opplasting med samme fil-ID teller én gang.
 - Elevens lokale kopi kan inneholde navn, lyd, bilde, tegninger og tidsstempler. Nettleserdata kan bli ryddet. Be eleven beholde den nedlastede filen til læreren har kontrollert innleveringen.
 - Ved nedlasting kontrollerer klienten størrelsen og SHA-256-avtrykket for hver del. Nye innleveringer krever ny nedlasting. En uferdig opplasting sperrer for kvittering i 15 minutter etter siste aktivitet. Se etter manglende elever før sletting.
 - Kvittering stenger økten og starter sletting av hele klassens filer via Storage API og tilhørende øktdata i databasen. Utløp er sju døgn etter at kodene ble laget. Jobben kjører hvert femte minutt og forsøker avbrutte slettinger på nytt. Lokale kopier og leverandørens ordinære sikkerhetskopier har egne rutiner.

@@ -146,6 +146,30 @@ test("encrypted cloud board connects three pupils without WebRTC, isolates table
   assert.equal(sockets.size, 0);
 });
 
+test("four cloud pupils see each other's board and wait for all four votes", async (t) => {
+  const { join } = broker(t);
+  const pupils = ["A", "B", "C", "D"].map((name) => join(name));
+  await until(() => pupils.every((p) => p.state?.members.length === 4));
+  for (const p of pupils) {
+    assert.equal(p.state.count, 4);
+    p.room.broadcast({ image: p.room.id });
+  }
+  await until(() => pupils.every((p) => p.board.length === 3));
+  for (const p of pupils) {
+    assert.deepEqual(
+      new Set(p.board.map(([id]) => id)),
+      new Set(pupils.filter((other) => other !== p).map((q) => q.room.id)),
+    );
+  }
+  for (const p of pupils.slice(0, 3)) p.room.setReady(true);
+  await until(() =>
+    pupils.every((p) => p.state.members.filter((m) => m.ready).length === 3),
+  );
+  assert.ok(pupils.every((p) => p.state.phase === "waiting"));
+  pupils[3].room.setReady(true);
+  await until(() => pupils.every((p) => p.state.phase === "countdown"));
+});
+
 test("a coordinator reconnect resets votes and restores the shared board", async (t) => {
   const { join } = broker(t);
   const group = [join("Første"), join("Andre"), join("Tredje")];

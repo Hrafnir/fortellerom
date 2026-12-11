@@ -30,12 +30,12 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
 
 ### Automatisk innlevering med Supabase
 
-1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
-2. La **Automatisk innlevering for nye samtaler** stå på. Velg antall bord, videokvalitet og **Automatisk med kodene**. Velg **Lag samtalekoder** eller lag kodene etter elevfordeling. Del elevlenken, klassekoden og riktig gruppekode. Bare nye kodesett som er merket **Privat innlevering og lokal kopi** sender opptak til Supabase.
+1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Som standard husker nettleseren nøkkelen og kobler til Supabase automatisk neste gang. Fjern krysset på en delt maskin og bruk **Logg ut og glem nøkkelen** etterpå. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
+2. La **Automatisk innlevering for nye samtaler** stå på. Velg antall bord, tre eller fire elever per bord, videokvalitet og **Automatisk med kodene**. Velg **Lag Supabase-koder** eller lag kodene etter elevfordeling. Del elevlenken, klassekoden og riktig bordkode. Bare nye kodesett som er merket **Privat innlevering og lokal kopi** sender opptak til Supabase.
 3. Elevene følger stegene for felles start nedenfor. Når en elev stopper, lagrer nettleseren elevfilen lokalt og starter en nedlasting. La fanen stå åpen til innleveringen er bekreftet. Etter et nettbrudd kan eleven velge **Prøv å levere på nytt** ved den lokale kopien i samme nettleser. Hvis bordet aldri fikk kontakt, kan eleven ta opp lokalt og gi læreren filen manuelt.
 4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Bruk helst Chrome eller Edge på en maskin med plass til både ZIP-filen og de utpakkede opptakene. Pakk ut arkivet, åpne **Samle elevfiler** og velg alle `.kafe`-filene. Kontroller at alle som deltok er med før du krysser av og velger **Bekreft og slett fra serveren**. Nye innleveringer krever ny nedlasting. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
 5. Sju dager etter at kodene ble opprettet stenger innleveringen automatisk. En jobb kontrollerer utløpte økter hvert femte minutt og prøver igjen ved feil. Fristen står på lærersiden. Lag kodene tett på undervisningen.
@@ -46,17 +46,19 @@ Automatisk tilkobling ved privat innlevering bruker HTTPS og WebSocket mot Supab
 
 ### Enkel samtale med elevenes egne bilder
 
-1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **gruppekode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
-2. Elevene skriver først klassekoden, deretter gruppekoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De velger **Automatisk med kodene** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til tre.
+1. Velg antall bord og elever per bord på lærersiden. Tre elever er standard. Velg **Lag Supabase-koder** for privat innlevering eller **Lag lokale koder** for lokal lagring. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **bordkode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Elevene trenger ingen konto.
+2. Elevene skriver først klassekoden, deretter bordkoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De velger **Automatisk med kodene** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til fire.
 3. Én elev kan velge en PNG før innmelding eller bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde på den elevens skjerm, også når andre velger det igjen. Under galleriet kan eleven vise bildet igjen.
 4. Hver elev klargjør kamera og mikrofon og trykker **Felles start** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
 5. Hver elev avslutter sitt eget opptak. Ved lokal innlevering deler eleven den nedlastede `.kafe`-filen med læreren. Åpne **Samle elevfiler** og velg filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
+
+På [elevsiden for Supabase](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) kan elevene kun bruke koder for privat innlevering. En lokal kode kan ikke flyttes til Supabase. Opprett nye koder etter innlogging. Hvis automatisk innlogging feiler, kan læreren prøve på nytt eller velge en lokal økt.
 
 I økter uten privat innlevering bruker automatisk tilkobling PeerJS til å finne bordet. Navn, bilder og tegninger sendes over en kryptert WebRTC-forbindelse mellom deltakerne. Kamera og lyd tas opp lokalt. Hvis skolen blokkerer romtjenesten, kan alle velge **Direkte på samme nett**. Én elev velger **Jeg inviterer**, gir en invitasjonsfil til hver medelev og åpner svarfilene de får tilbake. Maskinene må kunne kontakte hverandre på lokalnettet. **Ta opp hver for oss** gir separat opptak hvis skolen også sperrer lokale forbindelser.
 
 Hvis elevene ser sitt eget bord, sjekk navnene under **Gruppen din**. Når tre maskiner har funnet hverandre, står det **3 av 3 elever har kontakt med hverandre**. Ved feil eller lang ventetid viser elevsiden andre måter å fortsette på. **Kopier status til læreren** gir en kort melding uten elevnavn eller gruppekode. Elevene kan bytte til separat opptak fra bordet og beholde kamera og valgte bilder. På lærersiden kan du velge **Tilkobling i elevlenkene** og dele lenken på nytt med de samme kodene.
 
-Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag samtalekoder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
+Hvis du vil bruke klasselisten og tilfeldig elevfordeling, åpner du **Fordel elever eller forbered oppgaver og bilder** og velger **Lag Supabase-koder til elevfordelingen** eller **Lag lokale koder til elevfordelingen**. De oppførte navnene vises ved riktig bord hos læreren. En fraværende elev blokkerer ikke de andres opptak.
 
 ### Flere måter å forberede en økt på
 
@@ -72,7 +74,7 @@ Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filve
 
 ### Del oppgaven med en oppgavekode på GitHub Pages
 
-1. Lag oppgaven på lærersiden og velg **Lag oppgavekoder**. Læreren får én kode og elevlenke per bord samt en ZIP med krypterte oppgavefiler. Den delbare pakken inneholder oppgavetekst, bilder og opptaksinnstillinger. Klasselisten blir på lærerens maskin.
+1. Lag oppgaven på lærersiden og velg **Lag lokale oppgavekoder (12 tegn)**. Læreren får én kode og elevlenke per bord samt en ZIP med krypterte oppgavefiler. Den delbare pakken inneholder oppgavetekst, bilder og opptaksinnstillinger. Klasselisten blir på lærerens maskin.
 2. Pakk ut ZIP-filen og legg `.bin`-filene i `docs/gruppefiler/` på publiseringsgrenen. Lærersiden lenker til riktig mappe på GitHub. Dette steget krever skrivetilgang til repoet. Behold kodeoversikten lokalt. GitHub publiserer filene når endringen er lagret. [Slik lastes filer opp på GitHub](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
 3. Velg **Sjekk publisering** på lærersiden. Når filene er tilgjengelige, del **elevlenken og koden** med bordet. Alle som får koden kan hente det bordets oppgave. Ved felles start åpner koden bordet med oppgave og bilder. Hver elev leverer en lokal `.kafe`-fil.
 

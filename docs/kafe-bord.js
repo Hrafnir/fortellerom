@@ -48,9 +48,10 @@ export async function readBoard(file) {
     !label(board.group, 100) ||
     !label(board.title, 120) ||
     !label(board.task, 3000) ||
+    (board.groupSize !== undefined && ![3, 4].includes(board.groupSize)) ||
     (board.names !== undefined &&
       (!Array.isArray(board.names) ||
-        board.names.length > 3 ||
+        board.names.length > 4 ||
         !board.names.every((n) => label(n, 60)))) ||
     ![360, 480, 720].includes(board.resolution) ||
     !["auto", "mp4", "webm"].includes(board.format) ||
@@ -77,13 +78,17 @@ export async function readBoard(file) {
   if (pos !== file.size) invalid();
   return board;
 }
-export function localBoards({ title, resolution, format, groups }, blobs) {
+export function localBoards(
+  { title, resolution, format, groups, groupSize },
+  blobs,
+) {
   return groups.map((g, index) => ({
     plan: {
       group: crypto.randomUUID(),
       title: (title + " · Bord " + (index + 1)).slice(0, 120),
       task: g.task,
       names: g.names.map((n) => n.slice(0, 60)),
+      ...(groupSize === 4 && { groupSize }),
       resolution,
       format,
     },

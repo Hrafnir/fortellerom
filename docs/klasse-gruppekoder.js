@@ -1,5 +1,5 @@
-import { publishableBoard } from "./kafe-gruppepakke.js";
-import { readBoard } from "./kafe-bord.js";
+import { publishableBoard } from "./kafe-gruppepakke.js?v=sky2";
+import { readBoard } from "./kafe-bord.js?v=sky2";
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";

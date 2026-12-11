@@ -1,18 +1,19 @@
-import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js";
+import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
   createBoardArchive,
   downloadBoardArchive,
-} from "./kafe-bord.js";
+} from "./kafe-bord.js?v=sky2";
 import {
   makeGroupPublication,
   publicationFromFiles,
   groupCodePanel,
-} from "./klasse-gruppekoder.js";
+} from "./klasse-gruppekoder.js?v=sky2";
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
-import { seatPlanner } from "./klasse-plassering.js";
-import { setupConversationCodes } from "./klasse-samtalekoder.js";
+import { seatPlanner } from "./klasse-plassering.js?v=sky2";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=sky2";
+import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
 import { prepareImage } from "./kafe-room.js";
@@ -136,7 +137,7 @@ const fields = Array.from({ length: 10 }, (_, i) => {
   $("groupPlans").append(box);
   return { seats, task, pictures, taskField, picField };
 });
-const planner = seatPlanner(fields.map((g) => g.seats));
+const planner = seatPlanner(fields.map((g) => g.seats), { allowFour: !serverMode });
 function layout(isCommon) {
   common = isCommon;
   $("commonFields").hidden = !common;
@@ -153,12 +154,14 @@ $("common").onclick = () => layout(true);
 $("different").onclick = () => layout(false);
 layout(true);
 $("minutes").oninput = () => {
+  const capacity = fields.length * planner.size;
   $("estimate").textContent =
-    "Beregnet opptaksplass for 30 elever · " +
+    "Beregnet opptaksplass for " + capacity + " elever · " +
     sizeText(
       estimate(
         Math.max(0, Number($("minutes").value) || 0),
         $("resolution").value,
+        capacity,
       ),
     ) +
     " ved " +
@@ -166,6 +169,8 @@ $("minutes").oninput = () => {
     "p. Faktisk størrelse varierer.";
 };
 $("resolution").onchange = $("minutes").oninput;
+$("seatingSize").addEventListener("change", $("minutes").oninput);
+$("conversationSize")?.addEventListener("change", $("minutes").oninput);
 $("minutes").oninput();
 function mode(student) {
   $("teacher").hidden = student;
@@ -239,13 +244,8 @@ $("back").onclick = () => {
   resetDashboard();
   list().catch((e) => message(e.message));
 };
-function localPupilURL(code) {
-  const url = new URL("./test-elev.html?lokal", location.href);
-  const method = $("conversationMethod").value;
-  if (method === "direct") url.searchParams.set("modus", "direkte");
-  if (method === "local") url.searchParams.set("modus", "separat");
-  if (code) url.hash = "gruppe=" + code;
-  return url.href;
+function localPupilURL(code, cloud = false) {
+  return pupilLink(location.href, $("conversationMethod").value, code, cloud);
 }
 $("conversationSetup").hidden = serverMode || invited;
 $("quickAssigned").hidden = serverMode;
@@ -254,20 +254,41 @@ if (serverMode || location.hash === "#elevfordeling" || location.hash === "#forb
 if (!serverMode && !invited) {
   const method = $("conversationMethod");
   const pref = "fortellerom-elevtilkobling";
+  let cloud = false;
   function updatePupilLinks() {
     for (const link of document.querySelectorAll("a[data-pupil-link]"))
-      link.href = localPupilURL(link.dataset.pupilLink);
+      link.href = localPupilURL(
+        link.dataset.pupilLink,
+        cloud && !link.closest("#preparedSetup"),
+      );
+    $("studentTab").onclick = () => location.href = localPupilURL(null, cloud);
+    $("connectionName").textContent =
+      method.value === "auto"
+        ? cloud ? "Felles start og tavle via Supabase" : "Felles start og tavle via PeerJS"
+        : method.value === "direct" ? "Direkte tilkobling med invitasjonsfiler" : "Hver elev starter sitt eget opptak";
   }
-  try {
-    const saved = localStorage.getItem(pref);
-    if (saved === "direct" || saved === "local") method.value = saved;
-  } catch {}
-  updatePupilLinks();
   method.onchange = () => {
     updatePupilLinks();
+    if (cloud) return;
     try { localStorage.setItem(pref, method.value); } catch {}
   };
-  setupConversationCodes(localPupilURL, () => planner.groups());
+  setupConversationCodes(localPupilURL, () => planner.groups(), (isCloud) => {
+    cloud = isCloud;
+    method.value = "auto";
+    if (!cloud) {
+      try {
+        const saved = localStorage.getItem(pref);
+        if (saved === "direct" || saved === "local") method.value = saved;
+      } catch {}
+    }
+    $("quickAssigned").classList.toggle("primary", cloud);
+    $("quickAssigned").textContent = cloud
+      ? "Lag Supabase-koder til elevfordelingen"
+      : "Lag lokale koder til elevfordelingen";
+    $("makeGroupCodes").classList.toggle("primary", !cloud);
+    $("assignedDelivery").hidden = !cloud;
+    updatePupilLinks();
+  });
 }
 let selectedPublication, lastBoardDownload;
 const showPublication =
@@ -354,6 +375,7 @@ $("plan").onsubmit = (e) => {
       total = selections.reduce((sum, files) => sum + files.length, 0);
     const plan = {
       title: $("classTitle").value.trim(),
+      ...(local && { groupSize: planner.size }),
       resolution: Number($("resolution").value),
       format: $("format").value,
       groups: fields.map((g, index) => ({

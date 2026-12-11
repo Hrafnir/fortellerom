@@ -1,18 +1,65 @@
 const tableCount = 10;
-const tableSize = 3;
-const capacity = tableCount * tableSize;
 
-export function emptySeats() {
+function capacityFor(tableSize) {
+  if (![3, 4].includes(tableSize)) throw Error("Velg tre eller fire plasser.");
+  return tableCount * tableSize;
+}
+
+export function emptySeats(tableSize = 3) {
+  const capacity = capacityFor(tableSize);
   return Array.from({ length: capacity }, () => ({ name: "", locked: false }));
 }
 
-function cleanNames(rows) {
+// Keep every surviving seat at its table. Only occupants of a removed fourth
+// seat may need another spot, and they stay at the same table where possible.
+export function resizeSeats(seats, tableSize) {
+  const previous = seats.length / tableCount;
+  const result = emptySeats(tableSize);
+  const overflow = [];
+  for (const [i, seat] of seats.entries()) {
+    if (!seat.name) continue;
+    const table = Math.floor(i / previous);
+    const position = i % previous;
+    const start = table * tableSize;
+    if (position < tableSize) {
+      result[start + position] = { ...seat };
+      continue;
+    }
+    if (seat.locked)
+      throw Error(
+        "Plass 4 ved bord " +
+          (table + 1) +
+          " er låst. Lås opp før du velger tre plasser.",
+      );
+    const available = result
+      .slice(start, start + tableSize)
+      .find((s) => !s.name);
+    if (available) available.name = seat.name;
+    else overflow.push(seat.name);
+  }
+  for (const name of overflow) {
+    const available = result.find((s) => !s.name);
+    if (!available)
+      throw Error(
+        "Flere enn 30 elever er plassert. Reduser klasselisten og fordel på nytt før du velger tre plasser.",
+      );
+    available.name = name;
+  }
+  return result;
+}
+
+function cleanNames(rows, tableSize) {
+  const capacity = capacityFor(tableSize);
   const names = rows
     .map((row) => row.trim().replace(/\s+/gu, " "))
     .filter(Boolean);
   if (names.length > capacity)
     throw Error(
-      "Det er plass til 30 elever. Fjern noen navn fra klasselisten.",
+      "Det er plass til " +
+        capacity +
+        " elever med " +
+        tableSize +
+        " plasser per bord.",
     );
   const tooLong = names.find((name) => name.length > 60);
   if (tooLong)
@@ -24,11 +71,11 @@ function cleanNames(rows) {
   return names;
 }
 
-export function parseRoster(text) {
-  return cleanNames(text.split(/\r\n|[\r\n]/u));
+export function parseRoster(text, tableSize = 3) {
+  return cleanNames(text.split(/\r\n|[\r\n]/u), tableSize);
 }
 
-function tableTargets(seats, total) {
+function tableTargets(seats, total, tableSize) {
   const counts = Array(tableCount).fill(0);
   seats.forEach(({ locked }, i) => {
     if (locked) counts[Math.floor(i / tableSize)]++;
@@ -60,9 +107,10 @@ export function distribute(
   names,
   { randomize = true, random = Math.random } = {},
 ) {
-  const pool = cleanNames(names);
+  const tableSize = seats.length / tableCount;
+  const pool = cleanNames(names, tableSize);
   const total = pool.length;
-  const result = emptySeats();
+  const result = emptySeats(tableSize);
   seats.forEach((seat, i) => {
     if (!seat.locked || !seat.name) return;
     const index = pool.indexOf(seat.name.trim().replace(/\s+/gu, " "));
@@ -84,7 +132,7 @@ export function distribute(
     }
   }
 
-  const targets = tableTargets(result, total);
+  const targets = tableTargets(result, total, tableSize);
   let next = 0;
   for (let table = 0; table < tableCount; table++) {
     const start = table * tableSize;

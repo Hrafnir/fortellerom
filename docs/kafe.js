@@ -5,21 +5,21 @@ import {
   roundLabel,
   sourceMetadata,
   addPreviousTracks,
-} from "./kafe-samle.js";
-import { copyLibrary } from "./kafe-elevfil.js";
+} from "./kafe-samle.js?v=sky2";
+import { copyLibrary } from "./kafe-elevfil.js?v=sky2";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js";
 import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js";
+import { openReview } from "./kafe-review.js?v=sky2";
 import {
   listSessions,
   restore,
   decodeSession,
   storeImported,
   deleteSession,
-} from "./kafe-store.js";
+} from "./kafe-store.js?v=sky2";
 
 const $ = (id) => document.getElementById(id);
 let room = null;

@@ -2,13 +2,12 @@ import {
   distribute,
   emptySeats,
   parseRoster,
+  resizeSeats,
   swapSeats,
-} from "./klasse-fordeling.js";
+} from "./klasse-fordeling.js?v=sky2";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
-const boardNumber = (i) => Math.floor(i / 3) + 1;
-const seatNumber = (i) => (i % 3) + 1;
 const normalName = (s) => s.trim().replace(/\s+/gu, " ");
 
 // Change one occurrence so two pupils with the same name remain separate.
@@ -24,18 +23,25 @@ function updateList(text, oldName, name) {
   return rows.join("\n");
 }
 
-export function seatPlanner(tables) {
+export function seatPlanner(tables, { allowFour = true } = {}) {
   const roster = $("names"),
+    sizeSelect = $("seatingSize"),
+    quickSize = $("conversationSize"),
     dialog = $("moveSeat"),
     tableSelect = $("moveBoard"),
     targetSelect = $("moveTarget");
   const feedback = (text) => {
     $("seatMessage").textContent = text;
   };
-  let seats = emptySeats(),
+  let tableSize = allowFour && quickSize?.value === "4" ? 4 : 3,
+    seats = emptySeats(tableSize),
+    controls = [],
     moving,
     dragged;
-  const controls = seats.map((_, i) => {
+  const boardNumber = (i) => Math.floor(i / tableSize) + 1;
+  const seatNumber = (i) => (i % tableSize) + 1;
+  const readNames = (text) => parseRoster(text, tableSize);
+  function makeControl(_, i) {
     const row = el("div", "seat-row"),
       name = el("input", "seat-name"),
       lock = el("button", "seat-lock"),
@@ -64,7 +70,7 @@ export function seatPlanner(tables) {
       if (!text || !/[\r\n\t]/.test(text)) return;
       e.preventDefault();
       try {
-        const names = parseRoster(text);
+        const names = readNames(text);
         const available = seats
           .map((_, n) => n)
           .filter(
@@ -126,7 +132,7 @@ export function seatPlanner(tables) {
     row.append(name, lock, move);
     tables[boardNumber(i) - 1].append(row);
     return { row, name, lock, move };
-  });
+  }
   function renderSeat(i) {
     const { row, name, lock, move } = controls[i],
       seat = seats[i];
@@ -162,7 +168,7 @@ export function seatPlanner(tables) {
   }
   function apply(randomize) {
     try {
-      const names = parseRoster(roster.value);
+      const names = readNames(roster.value);
       seats = distribute(seats, names, { randomize });
       roster.value = names.join("\n");
       controls.forEach((_, i) => renderSeat(i));
@@ -182,7 +188,7 @@ export function seatPlanner(tables) {
     }
   }
   function listMatchesSeats() {
-    const names = parseRoster(roster.value).sort();
+    const names = readNames(roster.value).sort();
     const placed = seats
       .map((s) => s.name)
       .filter(Boolean)
@@ -213,8 +219,8 @@ export function seatPlanner(tables) {
     tables.forEach((_, t) => {
       const option = new Option("Bord " + (t + 1), String(t));
       option.disabled = seats
-        .slice(t * 3, t * 3 + 3)
-        .every((s, n) => s.locked || t * 3 + n === i);
+        .slice(t * tableSize, (t + 1) * tableSize)
+        .every((s, n) => s.locked || t * tableSize + n === i);
       tableSelect.add(option);
     });
     setTargets();
@@ -225,9 +231,9 @@ export function seatPlanner(tables) {
     targetSelect.replaceChildren(new Option("Velg plass", ""));
     targetSelect.disabled = !tableSelect.value;
     if (tableSelect.value) {
-      const start = Number(tableSelect.value) * 3;
+      const start = Number(tableSelect.value) * tableSize;
       let firstEmpty;
-      for (let n = start; n < start + 3; n++) {
+      for (let n = start; n < start + tableSize; n++) {
         const seat = seats[n];
         const option = new Option(
           "Plass " +
@@ -284,8 +290,48 @@ export function seatPlanner(tables) {
         : first,
     );
   }
-  controls.forEach((_, i) => renderSeat(i));
+  function rebuild() {
+    dragged = moving = undefined;
+    if (dialog.open) dialog.close();
+    for (const table of tables) table.replaceChildren();
+    controls = seats.map(makeControl);
+    controls.forEach((_, i) => renderSeat(i));
+  }
+  function changeSize(event) {
+    const next = Number(event.target.value);
+    if (allowFour && next !== tableSize) {
+      try {
+        const previous = seats;
+        seats = resizeSeats(previous, next);
+        const movedFourth =
+          next === 3 && previous.some((s, i) => i % 4 === 3 && s.name);
+        tableSize = next;
+        rebuild();
+        roster.oninput();
+        if (movedFourth && !$("seatMessage").textContent)
+          feedback(
+            "Elevene på plass 4 har fått ledige plasser. Sjekk fordelingen før du deler kodene.",
+          );
+      } catch (error) {
+        feedback(error.message);
+        if (event.target === quickSize) {
+          $("preparedSetup").open = true;
+          $("seatMessage").scrollIntoView({ block: "center" });
+        }
+      }
+    }
+    sizeSelect.value = String(tableSize);
+    if (quickSize) quickSize.value = String(tableSize);
+  }
+  sizeSelect.parentElement.hidden = !allowFour;
+  sizeSelect.addEventListener("change", changeSize);
+  quickSize?.addEventListener("change", changeSize);
+  sizeSelect.value = String(tableSize);
+  rebuild();
   return {
+    get size() {
+      return tableSize;
+    },
     groups() {
       if (!listMatchesSeats()) {
         const msg =
@@ -296,7 +342,7 @@ export function seatPlanner(tables) {
       }
       return tables.map((_, i) =>
         seats
-          .slice(i * 3, i * 3 + 3)
+          .slice(i * tableSize, (i + 1) * tableSize)
           .map((s) => s.name)
           .filter(Boolean),
       );

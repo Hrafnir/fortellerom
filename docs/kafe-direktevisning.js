@@ -160,7 +160,7 @@ export function directPanel(container, transport) {
       get("back").hidden = true;
       get("input").hidden = get("output").hidden = get("again").hidden = true;
       status("Direktekoblingen er klar.");
-      if (isHost && seats < 2) another("Inviter neste elev");
+      if (isHost && seats < 3) another("Inviter neste elev");
     },
     lost(message, isHost, seats, pairing) {
       get("back").hidden = seats > 0;

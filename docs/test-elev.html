@@ -8,11 +8,11 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://mbdfibkufvpssbemkylq.supabase.co wss://mbdfibkufvpssbemkylq.supabase.co; object-src 'none'; form-action 'none'; base-uri 'none'"
     />
-    <title>Prøv som elev · Fortellerom</title>
+    <title>Kafédialog · Fortellerom</title>
     <link rel="icon" href="./assets/logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
-    <link rel="stylesheet" href="./klasse.css" />
+    <link rel="stylesheet" href="./klasse.css?v=sky2" />
   </head>
   <body>
     <header class="topbar">
@@ -35,7 +35,7 @@
             href="https://hrafnir.github.io/fortellerom/test-elev.html?lokal"
             >Åpne elevsiden</a
           >
-          <a class="mode-link" href="https://hrafnir.github.io/fortellerom/test-elev.html"
+          <a class="mode-link" href="https://hrafnir.github.io/fortellerom/test-elev.html?prove=1"
             >Prøv som elev</a
           >
         </div>
@@ -62,7 +62,7 @@
               autocomplete="off" spellcheck="false" placeholder="––––" />
           </label>
           <label>
-            <span><b aria-hidden="true">2</b> Gruppekode</span>
+            <span><b aria-hidden="true">2</b> Bordkode</span>
             <input id="groupCode" required maxlength="4" autocapitalize="characters"
               autocomplete="off" spellcheck="false" placeholder="––––" />
           </label>
@@ -87,7 +87,7 @@
             <option value="direct">Direkte på samme nett</option>
             <option value="local">Ta opp hver for oss</option>
           </select>
-          <small id="methodHelp">PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.</small>
+          <small id="methodHelp">Skriv inn kodene for å se hvordan dere kobles sammen.</small>
         </label>
         <div id="submissionFallback" class="teacher-banner" hidden>
           <strong>Automatisk innlevering er utilgjengelig</strong>
@@ -100,11 +100,12 @@
           <div class="section-title">
             <div>
               <h2 id="lobbyTitle">Gruppen din</h2>
+              <div id="roomRoute"></div>
               <small id="lobbyCode" hidden></small>
             </div>
             <label>Antall elever ved bordet
               <select id="groupSize">
-                <option value="1">1 elev</option><option value="2">2 elever</option><option value="3">3 elever</option>
+                <option value="1">1 elev</option><option value="2">2 elever</option><option value="3" selected>3 elever</option><option value="4">4 elever</option>
               </select>
             </label>
           </div>
@@ -192,6 +193,7 @@
               <option>1</option>
               <option>2</option>
               <option selected>3</option>
+              <option>4</option>
             </select>
           </label>
           <p>
@@ -263,7 +265,6 @@
       </section>
       <div id="pupilCopies"></div>
     </main>
-    <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script src="./klasse-inngang.js" data-module="./test-elev.js"></script>
+    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=sky2"></script>
   </body>
 </html>

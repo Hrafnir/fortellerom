@@ -8,25 +8,35 @@ import {
 } from "./klasse-elevvisning.js";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
-import { imageAt } from "./kafe-store.js";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
-import { pupilDelivery } from "./kafe-elevlevering.js";
+import { imageAt } from "./kafe-store.js?v=sky2";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=sky2";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=sky2";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js";
-import { readBoard } from "./kafe-bord.js";
-import { createStartCode, readStartCode } from "./kafe-startkode.js";
-import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
-import { readConversationCode } from "./kafe-samtalekode.js";
-import { setupCodePair, readCodePair } from "./klasse-kodefelt.js";
+import { readBoard } from "./kafe-bord.js?v=sky2";
+import { createStartCode, readStartCode } from "./kafe-startkode.js?v=sky2";
+import {
+  fetchGroupBoard,
+  normalizeGroupCode,
+} from "./kafe-gruppepakke.js?v=sky2";
+import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
+import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
+import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=sky2";
 
 import { openFraming } from "./kafe-utsnitt.js";
 import { recordingClock } from "./kafe-opptakstid.js";
 const $ = (id) => document.getElementById(id);
 pupilView({ practice: true });
 const invitation = new URLSearchParams(location.hash.slice(1)).get("gruppe");
+const entry = new URLSearchParams(location.search);
+const privateLink = entry.get("sky") === "1";
 const local =
-  new URLSearchParams(location.search).has("lokal") || invitation !== null;
+  entry.get("prove") !== "1" ||
+  privateLink ||
+  entry.has("lokal") ||
+  invitation !== null;
+if (!local) document.title = "Prøv som elev · Fortellerom";
 const delivery = local ? pupilDelivery(uploadSubmission) : null;
 const copies = copyLibrary($("pupilCopies"), delivery);
 let plan = {
@@ -122,13 +132,15 @@ if (local) {
   document.title = "Kafédialog · Fortellerom";
   document.querySelector("h1").textContent = "Kafédialog";
   $("student").setAttribute("aria-label", "Elevopptak");
-  $("join").querySelector("h2").textContent = "Åpne bordet ditt";
+  $("join").querySelector("h2").textContent = privateLink
+    ? "Åpne bordet ditt · Supabase"
+    : "Åpne bordet ditt";
   $("joinHelp").setAttribute("role", "status");
   $("name").parentElement.before($("localBoardPicker").content.cloneNode(true));
   $("joinPupil").before($("groupConnectionPicker").content);
   // Enter must submit a normal join, never silently choose the offline fallback.
   $("joinPupil").after($("submissionFallback"));
-  const suggestedMethod = new URLSearchParams(location.search).get("modus");
+  const suggestedMethod = entry.get("modus");
   if (suggestedMethod === "direkte") $("joinMethod").value = "direct";
   if (suggestedMethod === "separat") $("joinMethod").value = "local";
   $("joinMethod").onchange = () => {
@@ -144,14 +156,22 @@ if (local) {
       $("joinMethod").value === "local"
         ? "Bilder til tavlen (valgfritt)"
         : "Bilder å dele med gruppen (valgfritt)";
-    $("methodHelp").textContent = {
-      auto: pair?.cloud
+    const automatic =
+      pair?.cloud || privateLink
         ? "Navnet ditt og tavlen deles med gruppen via Supabase. Dere starter sammen."
-        : "PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.",
-      direct: "Bruk samme nett og del en invitasjon og et svar ved bordet.",
-      local:
-        "Hver elev styrer sin egen tavle og starter sitt eget opptak på avtalt signal.",
-    }[$("joinMethod").value];
+        : pair || $("taskPicker").open
+          ? "Lokalt opptak. Dere finner hverandre via PeerJS og deler filene med læreren selv."
+          : "Skriv inn kodene for å se hvordan dere kobles sammen.";
+    $("methodHelp").textContent =
+      privateLink && pair && !pair.cloud
+        ? wrongCodes
+        : {
+            auto: automatic,
+            direct:
+              "Bruk samme nett og del en invitasjon og et svar ved bordet.",
+            local:
+              "Hver elev styrer sin egen tavle og starter sitt eget opptak på avtalt signal.",
+          }[$("joinMethod").value];
   };
   const code = $("code"),
     task = $("taskPicker"),
@@ -166,9 +186,10 @@ if (local) {
     spellcheck: false,
   });
   const choices = $("seatNames");
+  task.hidden = privateLink;
   let filePrompt = "";
   const instructions =
-    "Skriv først klassekoden, så gruppekoden til bordet ditt. Begge har fire tegn.";
+    "Skriv først klassekoden, så bordkoden. Begge har fire tegn.";
   const quickInvite = readConversationCode(invitation);
   const packageInvite = normalizeGroupCode(invitation);
   const invited = quickInvite || packageInvite;
@@ -180,19 +201,21 @@ if (local) {
   }
   $("codePair").addEventListener("input", codesChanged);
   $("codePair").addEventListener("paste", codesChanged);
-  if (packageInvite) {
+  if (packageInvite && !privateLink) {
     code.value = packageInvite.match(/.{3}/g).join("-");
     task.open = true;
   }
   updateEntryMode();
-  if (quickInvite)
+  if (privateLink && invitation !== null && !quickInvite?.cloud)
+    $("joinHelp").textContent = wrongCodes;
+  else if (quickInvite)
     $("joinHelp").textContent =
       "Begge kodene er fylt ut for bord " +
       quickInvite.number +
       ". Skriv navnet ditt og trykk «Bli med».";
   else if (invitation !== null && !packageInvite)
     $("joinHelp").textContent =
-      "Lenken er ugyldig. Be læreren om klassekode og gruppekode.";
+      "Lenken er ugyldig. Be læreren om klassekode og bordkode.";
   if (invited) requestAnimationFrame(() => $("name").focus());
   function updateEntryMode() {
     fetching?.abort();
@@ -212,7 +235,7 @@ if (local) {
     else
       help.textContent = code.value
         ? "Oppgavekoden er fylt ut. Skriv navnet ditt og trykk «Bli med» for å hente oppgaven."
-        : "Skriv oppgavekoden fra læreren eller velg en bordfil. Lukk dette feltet for å bruke klassekode og gruppekode.";
+        : "Skriv oppgavekoden fra læreren eller velg en bordfil. Lukk dette feltet for å bruke klassekode og bordkode.";
   }
   task.ontoggle = updateEntryMode;
   picker.ontoggle = updateEntryMode;
@@ -352,6 +375,7 @@ $("join").onsubmit = async (e) => {
       const fromFile =
         task && $("filePicker").open && $("boardFile").files.length > 0;
       conversation = task ? null : readCodePair();
+      if (privateLink && !conversation?.cloud) throw Error(wrongCodes);
       if (conversation) {
         if (conversation.cloud) {
           const offline =
@@ -367,19 +391,15 @@ $("join").onsubmit = async (e) => {
             $("join").inert = true;
             try {
               const info = await lookupTable(conversation.code);
-              if (
-                !info.classId ||
-                !Number.isFinite(info.expires) ||
-                ![360, 480, 720].includes(info.resolution)
-              )
-                throw Error("Fikk ikke åpnet innleveringen.");
-              cloudRoom = { code: conversation.code, ...info };
+              const room = { ...info, code: conversation.code };
+              checkRoom(conversation, room, privateLink);
+              cloudRoom = room;
             } catch (error) {
               $("submissionInfo").hidden = true;
               $("lookupFailure").textContent =
                 (error.status === 404
                   ? "Sjekk kodene med læreren. Innleveringen kan være stengt. "
-                  : "Sjekk nettet og kodene, og trykk «Prøv igjen». ") +
+                  : "Fikk ikke kontakt med Supabase. Sjekk nettet og trykk «Prøv igjen». ") +
                 "Du kan også gjøre et eget opptak og gi .kafe-filen til læreren. Da deler dere ikke tavle.";
               $("continueOffline").value = conversation.code;
               $("submissionFallback").hidden = false;
@@ -389,6 +409,9 @@ $("join").onsubmit = async (e) => {
             }
           }
         }
+        // The registered size is authoritative for older cloud sessions.
+        if (cloudRoom && [1, 2, 3, 4].includes(cloudRoom.count))
+          conversation.count = cloudRoom.count;
         round = conversation;
         plan = {
           title: "Kafédialog · Bord " + conversation.number,
@@ -450,11 +473,14 @@ $("join").onsubmit = async (e) => {
       local && !$("submissionFallback").hidden ? "Prøv igjen" : "Bli med";
   }
   if (local && !conversation && $("joinMethod").value === "local") {
-    showRollCall(plan.names?.length || 3);
+    showRollCall(plan.names?.length || plan.groupSize || 3);
     return;
   }
   if (local && !conversation)
-    round = { group: plan.group, count: plan.names?.length || 3 };
+    round = {
+      group: plan.group,
+      count: plan.names?.length || plan.groupSize || 3,
+    };
   enterDesk();
 };
 
@@ -546,6 +572,7 @@ function enterDesk() {
     groupDesk = openGroupDesk({
       group: round.group,
       cloudRoom,
+      privateLink,
       code:
         conversation?.code ||
         (!$("code").disabled && downloaded?.code.match(/.{3}/g).join("-")),

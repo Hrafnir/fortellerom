@@ -2,15 +2,16 @@ export const MIN_SIZE = 0.14,
   MAX_SIZE = 0.55;
 export function initialShot(people) {
   const focus = (people.find((p) => p.blob) || people[0]).id;
+  const four = people.length === 4;
   return {
     t: 0,
     focus,
     boardFront: false,
     boxes: people.map((p, i) => ({
       id: p.id,
-      x: 0.025 + (i % 3) * 0.32,
-      y: Math.max(0.02, 0.71 - Math.floor(i / 3) * 0.29),
-      size: 0.265,
+      x: four ? 0.024 + i * 0.244 : 0.025 + (i % 3) * 0.32,
+      y: four ? 0.756 : Math.max(0.02, 0.71 - Math.floor(i / 3) * 0.29),
+      size: four ? 0.22 : 0.265,
     })),
   };
 }

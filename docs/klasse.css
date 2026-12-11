@@ -541,8 +541,27 @@ progress {
   padding-block-start: 0.75rem;
 }
 #teacherAccess {
-  border: 0;
-  padding: 0;
+  border: 1px solid var(--line);
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: #f1f7f4;
+}
+#teacherAccess > summary, #connectionName, #assignedDelivery, #roomRoute {
+  color: var(--accent);
+  font-weight: 650;
+}
+#teacherAccess > summary {
+  cursor: pointer;
+}
+#teacherMode {
+  color: #774212;
+  font-weight: 700;
+}
+#teacherMode.connected {
+  color: var(--accent);
+}
+#conversationClass.local-only {
+  background: #f6efde;
 }
 #teacherAccess:not([open]) summary, #cloudUsage:not([open]) summary {
   margin: 0;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
 import { createGroupRoom } from "../docs/kafe-grupperom.js";
+import { createManualTransport } from "../docs/kafe-direkte.js";
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -16,7 +17,7 @@ function group(t) {
   t.mock.method(performance, "now", () => Date.now() - base);
   let host;
   const guests = new Map();
-  function pupil(name, wire, count = 3) {
+  function pupil(name, wire, count) {
     const p = { starts: [], ticks: [], messages: [], peers: [] };
     p.room = createGroupRoom({
       group: "samtale/test",
@@ -113,6 +114,108 @@ test("every pupil votes, sees five seconds, and starts once at one shared timest
   }
   await g.tick(6000);
   assert.equal(a.starts.length, 1);
+});
+
+test("three is the default, four can vote together, and a fifth is refused", async (t) => {
+  const g = group(t);
+  const a = g.pupil("A", "0"),
+    b = g.pupil("B", "1"),
+    c = g.pupil("C", "2");
+  await flush();
+  assert.equal(a.state.count, 3);
+  assert.equal(b.room.setCount(5), false);
+  assert.equal(b.room.setCount(4), true);
+  await flush();
+  for (const p of [a, b, c]) {
+    assert.equal(p.state.count, 4);
+    p.room.setReady(true);
+  }
+  await flush();
+  await g.tick(5500);
+  assert.equal(a.state.phase, "waiting");
+  const d = g.pupil("D", "3", 4);
+  await flush();
+  assert.equal(d.room.setCount(3), false);
+  const extra = g.pupil("E", "4");
+  await flush();
+  assert.equal(extra.state.connected, false);
+  assert.match(extra.state.status, /fullt/);
+  assert.equal(d.state.members.length, 4);
+  d.room.broadcast({ type: "ink" });
+  d.room.setReady(true);
+  await flush();
+  for (const p of [a, b, c]) {
+    assert.deepEqual(p.messages, [["D", { type: "ink" }]]);
+  }
+  for (const p of [a, b, c, d]) assert.equal(p.state.phase, "countdown");
+  for (let second = 0; second < 5; second++) await g.tick(1000);
+  assert.equal(a.starts[0].count, 4);
+  for (const p of [a, b, c, d]) {
+    assert.deepEqual(p.starts, [a.starts[0]]);
+    assert.deepEqual(p.ticks.slice(0, 5), [5, 4, 3, 2, 1]);
+  }
+  assert.deepEqual(extra.messages, []);
+  assert.deepEqual(extra.starts, []);
+});
+
+test("a fourth arrival at a default table resets earlier votes", async (t) => {
+  const g = group(t);
+  const pupils = [g.pupil("A", "0"), g.pupil("B", "1"), g.pupil("C", "2")];
+  await flush();
+  pupils[0].room.setReady(true);
+  await flush();
+  pupils.push(g.pupil("D", "3"));
+  await flush();
+  for (const p of pupils) {
+    assert.equal(p.state.count, 4);
+    assert.equal(p.state.members.length, 4);
+    assert.ok(p.state.members.every((member) => !member.ready));
+  }
+});
+
+test("manual invitations allow three guests, refuse a fourth and reuse an empty seat", async (t) => {
+  const previous = globalThis.RTCPeerConnection,
+    channels = [];
+  globalThis.RTCPeerConnection = class {
+    iceGatheringState = "complete";
+    createDataChannel(label) {
+      const channel = { label };
+      channels.push(channel);
+      return channel;
+    }
+    createOffer() {
+      return {
+        sdp: "m=application 9 UDP/DTLS/SCTP webrtc-datachannel\na=candidate:test",
+      };
+    }
+    setLocalDescription(desc) {
+      this.localDescription = desc;
+    }
+    close() {}
+  };
+  const opened = [];
+  const transport = createManualTransport({
+    group: "test",
+    onOpen: (host) => assert.equal(host, true),
+    onLink: (id) => opened.push(id),
+    onDrop() {},
+    onStatus() {},
+  });
+  t.after(() => {
+    transport.close();
+    if (previous === undefined) delete globalThis.RTCPeerConnection;
+    else globalThis.RTCPeerConnection = previous;
+  });
+  for (let i = 0; i < 3; i++) {
+    await transport.offer();
+    channels[i].onopen();
+  }
+  assert.deepEqual(opened, ["1", "2", "3"]);
+  await assert.rejects(transport.offer(), /fire/);
+  channels[1].onclose();
+  await transport.offer();
+  channels.at(-1).onopen();
+  assert.equal(opened.at(-1), "2");
 });
 
 test("a guest can change attendance; leaving or withdrawing cancels the countdown", async (t) => {

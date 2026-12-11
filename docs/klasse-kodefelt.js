@@ -1,4 +1,4 @@
-import { isCodePart, readConversationCode } from "./kafe-samtalekode.js";
+import { isCodePart, readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 
 const $ = (id) => document.getElementById(id);
 
@@ -62,7 +62,7 @@ export function setupCodePair(invite, instructions) {
 }
 
 function invalidPartMessage(field) {
-  const label = field.id === "classCode" ? "Klassekoden" : "Gruppekoden";
+  const label = field.id === "classCode" ? "Klassekoden" : "Bordkoden";
   return label + " skal ha fire tegn. Vi bruker ikke 0, 1, I eller O.";
 }
 
@@ -80,7 +80,7 @@ export function readCodePair() {
     second.focus();
     second.select();
     throw Error(
-      "Kodene passer ikke sammen. Sjekk klassekoden først, så gruppekoden.",
+      "Kodene passer ikke sammen. Sjekk klassekoden først, så bordkoden.",
     );
   }
   return conversation;

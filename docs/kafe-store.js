@@ -1,5 +1,5 @@
 import { maxMarks, validMark } from "./kafe-ink.js";
-import { validShot } from "./kafe-cut.js";
+import { validShot } from "./kafe-cut.js?v=sky2";
 const signature = "KAFEROM1";
 const bad = () => {
   throw Error("Øktfilen er skadet eller har et ukjent format.");
@@ -118,7 +118,7 @@ export async function decodeSession(file) {
     !h ||
     h.version !== 1 ||
     (h.group !== undefined && !label(h.group, 100)) ||
-    (h.expectedCount !== undefined && ![1, 2, 3].includes(h.expectedCount)) ||
+    (h.expectedCount !== undefined && ![1, 2, 3, 4].includes(h.expectedCount)) ||
     (h.task !== undefined && !label(h.task, 3000)) ||
     (h.boardMode !== undefined &&
       !["shared", "individual"].includes(h.boardMode)) ||

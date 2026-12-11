@@ -1,4 +1,4 @@
-import { directPanel } from "./kafe-direktevisning.js";
+import { directPanel } from "./kafe-direktevisning.js?v=sky2";
 
 const filePrefix = "KAFEKOBLING1\n";
 const maxNote = 128 * 1024;
@@ -28,7 +28,7 @@ function readNote(text, group, kind) {
         : "Velg svarfilen fra eleven du inviterte.",
     );
   if (note.group !== group)
-    throw Error("Koblingen tilhører et annet bord. Sjekk gruppekoden.");
+    throw Error("Koblingen tilhører et annet bord. Sjekk bordkoden.");
   return note;
 }
 
@@ -57,7 +57,7 @@ async function gather(pc, description) {
   return sdp;
 }
 
-// The host has two direct channels. The common group protocol routes messages
+// The host has up to three direct channels. The common group protocol routes messages
 // between guests, exactly as for the automatically connected transport.
 export function createManualTransport({
   group,
@@ -181,8 +181,8 @@ export function createManualTransport({
   async function offer() {
     chooseRole(true);
     for (const old of links.values()) if (!old.open) release(old);
-    const seat = ["1", "2"].find((id) => !links.get(id)?.open);
-    if (!seat) throw Error("Begge medelevene er allerede tilkoblet.");
+    const seat = ["1", "2", "3"].find((id) => !links.get(id)?.open);
+    if (!seat) throw Error("Alle fire er allerede tilkoblet.");
     const link = makeLink(seat, crypto.randomUUID());
     try {
       attach(link, link.pc.createDataChannel("kafe-gruppe"));

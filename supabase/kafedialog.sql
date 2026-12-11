@@ -23,7 +23,7 @@ create table kafe_private.desks (
   class_id uuid not null references kafe_private.classes on delete cascade,
   code text not null unique,
   num smallint not null check(num between 1 and 10),
-  seats smallint not null check(seats between 0 and 3),
+  seats smallint not null check(seats between 0 and 4),
   secret text not null default encode(extensions.gen_random_bytes(32),'hex'),
   host uuid, lease_until timestamptz,
   primary key (class_id,num)

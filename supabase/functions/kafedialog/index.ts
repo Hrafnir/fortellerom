@@ -116,18 +116,20 @@ async function register(owner: string, p: any) {
   const numbers = new Set();
   const rows = p.tables.map((t: any) => {
     const code = readConversationCode(t?.code);
+    // Older teachers submitted 0 for a table with no preassigned roster.
+    const seats = t?.count ?? 0;
     check(
       code?.cloud &&
         code.code === t.code &&
         code.code.startsWith(p.classCode + "-") &&
         code.resolution === p.resolution &&
         code.number === t.number &&
-        (code.count || 0) === (t.count || 0) &&
+        ((code.count || 0) === seats || (code.count === 4 && seats === 0)) &&
         !numbers.has(t.number),
       "Kontroller kodene og antallet ved bordene.",
     );
     numbers.add(t.number);
-    return { code: t.code, num: t.number, seats: code.count || 0 };
+    return { code: t.code, num: t.number, seats };
   });
   await db.begin(async (sql) => {
     const [row] =
@@ -304,7 +306,7 @@ async function pupil(req: Request, p: any) {
     404,
   );
   if (p.action === "lookup" || p.action === "begin") await limitAttempts(req);
-  const [room] = await db`select c.id,c.resolution,c.expires,d.num,d.secret
+  const [room] = await db`select c.id,c.resolution,c.expires,d.num,d.secret,d.seats
     from kafe_private.desks d join kafe_private.classes c on c.id=d.class_id
     where d.code=${p.code} and c.expires>now() and not c.deleting`;
   check(room, gone, 404);
@@ -312,6 +314,7 @@ async function pupil(req: Request, p: any) {
     return {
       classId: room.id,
       resolution: room.resolution,
+      count: room.seats || 3,
       expires: ms(room.expires),
       roomSecret: room.secret,
     };

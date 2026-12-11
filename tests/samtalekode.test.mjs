@@ -12,7 +12,7 @@ test("a class shares one prefix and every table has a distinct four-character gr
     assert.match(classCode, /^[2-9A-HJ-NP-Z]{4}$/);
     const groups = new Set();
     for (let number = 1; number <= 10; number++) {
-      for (const count of [0, 1, 2, 3]) {
+      for (const count of [0, 1, 2, 3, 4]) {
         const pair = createConversationCode(number, count, classCode);
         const [prefix, group] = pair.split("-");
         assert.equal(prefix, classCode);
@@ -24,11 +24,11 @@ test("a class shares one prefix and every table has a distinct four-character gr
         assert.equal(decoded.group, "samtale/" + prefix + group);
         assert.equal(
           roundLabel({ group: decoded.group + "/session" }),
-          "Klasse " + prefix + " · Gruppe " + group,
+          "Klasse " + prefix + " · Bord " + group,
         );
       }
     }
-    assert.equal(groups.size, 40);
+    assert.equal(groups.size, 50);
   }
   for (const bad of ["", "ABC", "ABCDE", "0O1I", "AB C", null])
     assert.throws(() => createConversationCode(1, 2, bad));
@@ -36,7 +36,7 @@ test("a class shares one prefix and every table has a distinct four-character gr
 
 test("conversation codes carry the table and optional attendance across devices", () => {
   for (let number = 1; number <= 10; number++) {
-    for (const count of [0, 1, 2, 3]) {
+    for (const count of [0, 1, 2, 3, 4]) {
       const code = createConversationCode(number, count);
       const decoded = readConversationCode(
         code.toLowerCase().replace("-", " "),
@@ -51,7 +51,7 @@ test("conversation codes carry the table and optional attendance across devices"
       });
       assert.equal(
         roundLabel(decoded),
-        "Klasse " + code.replace("-", " · Gruppe "),
+        "Klasse " + code.replace("-", " · Bord "),
       );
     }
   }
@@ -94,6 +94,7 @@ test("conversation codes catch a single character error and keep legacy formats 
     "8MRR-L5UR",
   ])
     assert.equal(readConversationCode(old), null);
+  assert.throws(() => createConversationCode(1, 5));
   for (const number of [0, 11, 2.5])
     assert.throws(() => createConversationCode(number));
 });

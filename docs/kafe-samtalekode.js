@@ -63,9 +63,9 @@ export function createConversationCode(
     !Number.isInteger(number) ||
     number < 1 ||
     number > 10 ||
-    ![0, 1, 2, 3].includes(count)
+    ![0, 1, 2, 3, 4].includes(count)
   )
-    throw Error("Velg et bord fra 1 til 10 med opptil tre elever.");
+    throw Error("Velg et bord fra 1 til 10 med opptil fire elever.");
   if (classCode === undefined) classCode = createClassCode(resolution, cloud);
   if (
     !isCodePart(classCode) ||
@@ -73,10 +73,14 @@ export function createConversationCode(
       decode(classCode) % 6 !== mode(resolution, cloud))
   )
     throw Error("Ugyldig klassekode.");
-  // Every table has its own residues modulo 40, so two tables in the
-  // same class can never receive the same group code.
-  const seat = (number - 1) * 4 + count;
-  const group = encode(randomIndex(choices) * variants + seat, 3);
+  // Keep the table, checksum and explicit 1–3 seat codes unchanged.
+  // Split the former unspecified seat slot between 0 and 4. For older
+  // cloud sessions the stored seat count takes precedence at lookup.
+  const seat = (number - 1) * 4 + (count % 4);
+  const nonce = count % 4
+    ? randomIndex(choices)
+    : 2 * randomIndex(Math.floor(choices / 2)) + Number(count === 4);
+  const group = encode(nonce * variants + seat, 3);
   return classCode + "-" + group + check(classCode + group);
 }
 export function readConversationCode(input) {
@@ -93,7 +97,7 @@ export function readConversationCode(input) {
     code: compact.slice(0, 4) + "-" + compact.slice(4),
     group: "samtale/" + compact,
     number: 1 + (Math.floor(value / 4) % 10),
-    count: value % 4 || undefined,
+    count: value % 4 || (Math.floor(value / variants) % 2 ? 4 : undefined),
     resolution: resolutions[settings % 3],
     cloud: settings >= 3,
   };
@@ -101,5 +105,5 @@ export function readConversationCode(input) {
 
 export function conversationLabel(code) {
   const [classCode, groupCode] = code.split("-");
-  return "Klasse " + classCode + " · Gruppe " + groupCode;
+  return "Klasse " + classCode + " · Bord " + groupCode;
 }

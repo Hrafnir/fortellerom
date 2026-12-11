@@ -1,5 +1,8 @@
-import { newSession } from "./kafe-store.js";
-import { conversationLabel, readConversationCode } from "./kafe-samtalekode.js";
+import { newSession } from "./kafe-store.js?v=sky2";
+import {
+  conversationLabel,
+  readConversationCode,
+} from "./kafe-samtalekode.js?v=sky2";
 
 const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const pupilFile = (s) =>

@@ -5,8 +5,8 @@ export const sizeText = (n) =>
   n >= 1e9
     ? (n / 1e9).toLocaleString("nb-NO", { maximumFractionDigits: 2 }) + " GB"
     : (n / 1e6).toLocaleString("nb-NO", { maximumFractionDigits: 1 }) + " MB";
-export const estimate = (minutes, height = 480) =>
-  ((profiles[height].rate + AUDIO_RATE) * 30 * 60 * minutes) / 8;
+export const estimate = (minutes, height = 480, pupils = 30) =>
+  ((profiles[height].rate + AUDIO_RATE) * pupils * 60 * minutes) / 8;
 export const prettyCode = (code) => code.slice(0, 5) + "-" + code.slice(5);
 export async function request(
   path,

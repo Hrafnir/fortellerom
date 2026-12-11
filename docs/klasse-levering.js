@@ -1,9 +1,14 @@
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
 import { downloadSubmission, teacherCall } from "./kafe-sky.js";
 import { sizeText } from "./klasse-api.js";
+import {
+  credential,
+  forgetLogin,
+  saveLogin,
+  savedLogin,
+} from "./klasse-nokkel.js";
 
 const $ = (id) => document.getElementById(id);
-const credential = "fortellerom-kafe-laerernokkel-v1";
 const formatDate = (t) =>
   new Date(t).toLocaleString("nb-NO", {
     dateStyle: "short",
@@ -15,10 +20,10 @@ export function registrationFor(set) {
   return {
     classCode: set.classCode,
     resolution: set.resolution,
-    tables: set.tables.map(({ number, code, names }) => ({
+    tables: set.tables.map(({ number, code, names, count }) => ({
       number,
       code,
-      count: names?.length || 0,
+      count: names?.length || count || 0,
     })),
   };
 }
@@ -145,28 +150,20 @@ function displayUsage(usage) {
     " Andre tjenester og prosjekter deler kvotene og kan redusere det som er igjen.";
 }
 
-function clearKey() {
-  for (const store of ["sessionStorage", "localStorage"])
-    try {
-      window[store].removeItem(credential);
-    } catch {}
-}
-function savedKey() {
-  for (const store of ["sessionStorage", "localStorage"]) {
-    try {
-      const key = window[store].getItem(credential);
-      if (key) return key;
-    } catch {}
-  }
-}
-
-export function setupDelivery({ onClasses, onDeleted }) {
+export function setupDelivery({
+  onClasses,
+  onDeleted,
+  onModeChange,
+  onLoginStart,
+}) {
   let key,
     selected,
     manifest,
     receipt,
     loading = false,
-    busy = false;
+    busy = false,
+    loginPending = false,
+    savedInBrowser = false;
   let generation = 0;
   const status = (text) => ($("deliveryStatus").textContent = text);
   const access = (text) => ($("teacherAccessStatus").textContent = text);
@@ -174,6 +171,12 @@ export function setupDelivery({ onClasses, onDeleted }) {
   function mode() {
     $("teacherAccess").hidden = !!key;
     $("teacherAccount").hidden = !key;
+    $("teacherMode").textContent = enabled()
+      ? "Supabase tilkoblet · Privat innlevering er på"
+      : key
+        ? "Privat innlevering er slått av · Bare lokal lagring"
+        : "Bare lokal lagring · Koble til Supabase før du lager koder for skolen.";
+    $("teacherMode").classList.toggle("connected", enabled());
     $("deliveryMode").textContent = enabled()
       ? "Elevene beholder en lokal kopi. Serverkopiene i Supabase slettes når du kvitterer, eller sju dager etter at du opprettet økten. Bruk bare med skolens godkjenning."
       : "Nye opptak lagres bare hos elevene. Be dem dele filene med deg etterpå.";
@@ -194,6 +197,10 @@ export function setupDelivery({ onClasses, onDeleted }) {
       "quickAssigned",
       "conversationSets",
       "connectTeacher",
+      "rememberTeacher",
+      "retryTeacher",
+      "continueLocal",
+      "recoverLogin",
       "forgetTeacher",
       "refreshUsage",
       "cloudDelivery",
@@ -203,6 +210,8 @@ export function setupDelivery({ onClasses, onDeleted }) {
       "forgetConversation",
     ])
       $(id).disabled = value;
+    $("makeConversationCodes").disabled = $("quickAssigned").disabled =
+      value || loginPending;
     updateButtons();
   }
   const receiptKey = () => "fortellerom-kafe-kvittering/" + selected.classCode;
@@ -264,10 +273,13 @@ export function setupDelivery({ onClasses, onDeleted }) {
         : "");
     $("deliveryExpiry").textContent =
       (n
-        ? "Beregn minst " + sizeText(2 * bytesIn(files)) +
+        ? "Beregn minst " +
+          sizeText(2 * bytesIn(files)) +
           " ledig plass til ZIP-filen og de utpakkede opptakene. "
         : "") +
-      "Serverkopiene slettes automatisk " + formatDate(expires) + ".";
+      "Serverkopiene slettes automatisk " +
+      formatDate(expires) +
+      ".";
     for (const table of selected.tables) {
       const count = files.filter((f) => f.number === table.number).length;
       const expected = table.count || table.names?.length;
@@ -314,31 +326,36 @@ export function setupDelivery({ onClasses, onDeleted }) {
     if (selected) refresh();
   }
 
-  async function login(candidate, restore = false) {
+  async function login(candidate, saved) {
     if (busy) return;
-    if (!/^[a-f0-9]{64}$/.test(candidate)) {
-      access("Sjekk lærernøkkelen. Den skal inneholde 64 tegn.");
-      return;
-    }
+    const remember = saved?.remember ?? $("rememberTeacher").checked;
+    loginPending = true;
+    onLoginStart();
     lock(true);
-    access("Kobler til privat innlevering …");
+    $("loginProblem").hidden = true;
+    $("teacherMode").textContent = "Kobler til Supabase …";
+    access("");
     try {
+      if (!/^[a-f0-9]{64}$/.test(candidate))
+        throw Error("Sjekk lærernøkkelen. Den skal inneholde 64 tegn.");
       const data = await teacherCall(candidate, "list");
+      if (saved && savedLogin()?.key !== candidate)
+        throw Error("Den lagrede nøkkelen er endret. Last siden på nytt.");
+      const scope =
+        !saved || saved.legacy
+          ? saveLogin(candidate, remember)
+          : remember
+            ? "browser"
+            : "tab";
       key = candidate;
-      access("");
-      if (!restore) {
-        clearKey();
-        try {
-          const store = $("rememberTeacher").checked
-            ? localStorage
-            : sessionStorage;
-          store.setItem(credential, key);
-        } catch {
-          access(
-            "Nøkkelen gjelder bare i denne fanen. Ta vare på nøkkelfilen.",
-          );
-        }
-      }
+      savedInBrowser = scope === "browser";
+      loginPending = false;
+      if (!savedInBrowser)
+        access(
+          scope === "page"
+            ? "Nettleseren blokkerer lagring. Koble til på nytt når du laster siden på nytt."
+            : "Nøkkelen gjelder bare i denne fanen. Ta vare på nøkkelfilen.",
+        );
       $("teacherKey").value = $("teacherKeyFile").value = "";
       $("teacherAccess").open = false;
       $("recoverLogin").hidden = true;
@@ -348,11 +365,16 @@ export function setupDelivery({ onClasses, onDeleted }) {
       lock(false);
       onClasses(data.classes);
     } catch (e) {
-      access("Privat innlevering er ikke tilkoblet. " + e.message);
-      if (restore) {
-        $("teacherAccess").open = true;
-        $("recoverLogin").hidden = false;
-      }
+      key = null;
+      savedInBrowser = false;
+      loginPending = true;
+      mode();
+      $("teacherMode").textContent = "Supabase er ikke tilkoblet";
+      access(e.message + " Prøv igjen eller velg lokal lagring.");
+      $("teacherAccess").open = !saved || e.status === 403;
+      $("recoverLogin").hidden = !savedLogin();
+      $("retryTeacher").hidden = !saved;
+      $("loginProblem").hidden = false;
     } finally {
       lock(false);
     }
@@ -374,22 +396,48 @@ export function setupDelivery({ onClasses, onDeleted }) {
   $("teacherKey").oninput = () => {
     $("teacherKeyFile").value = "";
   };
-  $("cloudDelivery").onchange = mode;
-  $("forgetTeacher").onclick = () => {
-    clearKey();
+  $("cloudDelivery").onchange = () => {
+    mode();
+    onModeChange();
+  };
+  function leaveAccount(text) {
     key = null;
-    $("rememberTeacher").checked = false;
-    access(
-      "Du er logget ut. Serverkopiene følger fortsatt fristen for sletting.",
-    );
+    savedInBrowser = loginPending = false;
+    $("teacherKey").value = $("teacherKeyFile").value = "";
+    $("rememberTeacher").checked = true;
+    $("loginProblem").hidden = true;
+    access(text);
+    lock(false);
     mode();
     onClasses([]);
+  }
+  $("forgetTeacher").onclick = $("recoverLogin").onclick = () => {
+    forgetLogin();
+    leaveAccount(
+      "Du er logget ut. Serverkopiene følger fortsatt fristen for sletting.",
+    );
   };
-  $("recoverLogin").onclick = () => {
-    clearKey();
-    $("recoverLogin").hidden = true;
-    access("Den lagrede nøkkelen er fjernet. Du kan lage lokale økter.");
+  $("continueLocal").onclick = () =>
+    leaveAccount("Lokal lagring er valgt for denne økten.");
+  function restore() {
+    const saved = savedLogin();
+    if (saved) login(saved.key, saved);
+    else onModeChange();
+  }
+  $("retryTeacher").onclick = () => {
+    if (savedLogin()) restore();
+    else leaveAccount("Den lagrede nøkkelen er fjernet.");
   };
+  window.addEventListener("storage", (event) => {
+    if (
+      savedInBrowser &&
+      (event.key === credential || event.key === null) &&
+      savedLogin()?.key !== key
+    )
+      leaveAccount(
+        "Lærertilgangen er endret i en annen fane. Last siden på nytt.",
+      );
+  });
   $("refreshUsage").onclick = async () => {
     lock(true);
     try {
@@ -495,10 +543,7 @@ export function setupDelivery({ onClasses, onDeleted }) {
   return {
     enabled,
     select,
-    restore() {
-      const saved = savedKey();
-      if (saved) login(saved, true);
-    },
+    restore,
     async register(set) {
       if (!key) throw Error("Koble til med lærernøkkelen først.");
       lock(true);

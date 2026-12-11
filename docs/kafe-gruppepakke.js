@@ -1,4 +1,4 @@
-import { packBoard, readBoard } from "./kafe-bord.js";
+import { packBoard, readBoard } from "./kafe-bord.js?v=sky2";
 
 const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const utf8 = new TextEncoder();
@@ -110,8 +110,8 @@ export async function publishableBoard(
   input = createGroupCode(),
 ) {
   const { code, id, key } = await keysFor(input);
-  const { group, title, task, resolution, format } = plan;
-  const board = packBoard({ group, title, task, resolution, format }, images);
+  const { group, title, task, resolution, format, groupSize } = plan;
+  const board = packBoard({ group, title, task, resolution, format, groupSize }, images);
   await readBoard(board);
   const header = new Uint8Array(headerSize);
   new DataView(header.buffer).setFloat64(0, board.size);

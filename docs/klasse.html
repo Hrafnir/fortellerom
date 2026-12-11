@@ -8,7 +8,7 @@
     <link rel="icon" href="./assets/logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
-    <link rel="stylesheet" href="./klasse.css" />
+    <link rel="stylesheet" href="./klasse.css?v=sky2" />
   </head>
   <body>
     <header class="topbar">
@@ -51,7 +51,7 @@
         <div class="section-title">
           <div class="actions">
             <a class="mode-link" href="./test-elev.html?lokal" data-pupil-link>Åpne elevsiden</a
-            ><a class="mode-link" href="./test-elev.html">Prøv som elev</a>
+            ><a class="mode-link" href="./test-elev.html?prove=1">Prøv som elev</a>
             <a class="action" id="login" hidden>Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
           </div>
@@ -60,9 +60,10 @@
           <h2>Start en kafédialog</h2>
           <p>
             Hele klassen får samme klassekode. Hvert bord får sin egen
-            gruppekode. Begge kodene har fire tegn.
+            bordkode. Begge kodene har fire tegn.
           </p>
           <div id="teacherDelivery">
+            <p id="teacherMode" role="status"></p>
             <details id="teacherAccess">
               <summary>Aktiver privat innlevering med lærernøkkel</summary>
               <p>
@@ -81,13 +82,12 @@
                   </label>
                 </div>
                 <label class="check">
-                  <input type="checkbox" id="rememberTeacher" />
-                  Husk nøkkelen på denne private maskinen
+                  <input type="checkbox" id="rememberTeacher" checked />
+                  Husk lærernøkkelen i denne nettleseren og koble til automatisk
                 </label>
+                <small>Fjern krysset på en delt maskin. Alle med tilgang til nettleserprofilen kan åpne innleveringene dine.</small>
                 <div class="actions">
                   <button class="primary" id="connectTeacher">Koble til</button>
-                  <button type="button" id="recoverLogin" hidden>Glem lagret nøkkel</button>
-                  <small>Hold nøkkelen privat. Den gir tilgang til alle dine innleveringer.</small>
                 </div>
               </form>
             </details>
@@ -123,9 +123,20 @@
               </details>
             </div>
             <p id="teacherAccessStatus" role="status"></p>
+            <div class="actions" id="loginProblem" hidden>
+              <button type="button" class="primary" id="retryTeacher">Prøv Supabase igjen</button>
+              <button type="button" id="continueLocal">Bruk lokal lagring denne gangen</button>
+              <button type="button" id="recoverLogin" hidden>Glem lagret nøkkel</button>
+            </div>
           </div>
           <form id="conversationForm" class="actions">
             <label>Antall bord<select id="conversationCount"></select></label>
+            <label>Elever per bord
+              <select id="conversationSize">
+                <option value="3" selected>3 elever</option>
+                <option value="4">4 elever</option>
+              </select>
+            </label>
             <label>Opptakskvalitet
               <select id="conversationResolution">
                 <option value="360">360p · liten fil</option>
@@ -141,9 +152,10 @@
               </select>
             </label>
             <button id="makeConversationCodes" class="primary">
-              Lag samtalekoder
+              Lag lokale koder
             </button>
           </form>
+          <p id="connectionName" class="hint" role="status"></p>
           <div class="actions" id="registrationProblem" hidden>
             <button type="button" id="retryRegistration">Prøv å opprette økten igjen</button>
             <button type="button" id="cancelRegistration">Avbryt</button>
@@ -164,7 +176,7 @@
             </div>
             <p>
               Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a>.
-              Elevene skriver først klassekoden, så gruppekoden til bordet sitt.
+              Elevene skriver først klassekoden, så bordkoden.
               Lag nye koder for hver samtale.
             </p>
             <div id="conversationCodes"></div>
@@ -297,6 +309,12 @@
               aria-labelledby="seatingTitle"
             >
               <h2 id="seatingTitle">Fordel elever på bordene</h2>
+              <label>Plasser per bord
+                <select id="seatingSize">
+                  <option value="3" selected>3 elever · opptil 30 i klassen</option>
+                  <option value="4">4 elever · opptil 40 i klassen</option>
+                </select>
+              </label>
               <label for="names">Klasseliste</label>
               <textarea
                 id="names"
@@ -320,12 +338,16 @@
               <p id="seatMessage" role="status"></p>
             </section>
             <div id="groupPlans" class="group-grid"></div>
+            <p id="assignedDelivery" hidden>
+              Bruk samtalekoder til elevfordelingen for felles tavle og privat
+              innlevering i Supabase. Elevene legger selv til bilder ved bordet.
+            </p>
             <button id="quickAssigned" type="button">
-              Lag samtalekoder til elevfordelingen
+              Lag lokale koder til elevfordelingen
             </button>
             <div class="actions">
               <button id="makeGroupCodes" class="primary">
-                Lag oppgavekoder
+                Lag lokale oppgavekoder (12 tegn)
               </button>
               <button id="makeBoards">
                 Last ned bordfiler for lokale opptak
@@ -333,6 +355,7 @@
               <button id="create" hidden>Opprett klasseøkt</button>
             </div>
             <p>
+              Oppgavekoder og bordfiler bruker lokal lagring og PeerJS ved automatisk tilkobling.
               Med oppgavekoder på 12 tegn publiserer du krypterte oppgavefiler på GitHub.
               Det krever skrivetilgang til prosjektet. Du kan også gi hvert bord
               sin .kafebord-fil direkte.
@@ -462,6 +485,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=sky2"></script>
   </body>
 </html>

@@ -110,6 +110,31 @@ test("a large prepared picture is transferred in windows, chosen at every seat a
   assert.equal(b.selected, c.selected);
 });
 
+test("all four seats exchange images and keep three distinct layers of peer contributions", async () => {
+  const t = table();
+  const ids = ["a", "b", "c", "d"];
+  const pupils = ids.map((id) => t.seat(id));
+  for (const [i, id] of ids.entries())
+    for (const peer of ids.slice(0, i)) t.join(id, peer);
+  await t.flush();
+  pupils[3].board.setOwnImages([image("fourth")]);
+  await t.flush();
+  for (const [i, pupil] of pupils.entries()) {
+    assert.equal(pupil.selected, "fourth");
+    pupil.time = 1;
+    pupil.board.mark({ image: "fourth", kind: "laser", t: 1, x: i, y: 12 });
+  }
+  await t.flush();
+  for (const [i, pupil] of pupils.entries()) {
+    assert.equal(pupil.peers.length, 3);
+    for (const peer of pupil.peers) {
+      assert.notEqual(peer.id, ids[i]);
+      assert.equal(peer.drawings.length, 1);
+      assert.equal(peer.drawings[0].x, ids.indexOf(peer.id));
+    }
+  }
+});
+
 test("a later seat gets teacher pictures from the first laptop and the shared marks retain authorship", async () => {
   const t = table(),
     a = t.seat("a"),

@@ -1,6 +1,7 @@
 // All transports use one coordinator for the roster, clock and start vote.
 // Camera and microphone tracks never travel over the board connection.
-const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= 3;
+const maxMembers = 4;
+const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= maxMembers;
 const validId = (id) =>
   typeof id === "string" && id.length > 0 && id.length <= 80;
 
@@ -196,7 +197,7 @@ export function createGroupRoom({
       if (!validId(msg.id) || typeof msg.name !== "string" || !msg.name.trim())
         return;
       if (
-        members.length >= 3 ||
+        members.length >= maxMembers ||
         members.some((p) => p.id === msg.id) ||
         phase === "countdown" ||
         (phase === "started" && !admitted.has(msg.id))
@@ -205,7 +206,7 @@ export function createGroupRoom({
           kind: "refused",
           text:
             phase === "waiting"
-              ? "Dette bordet er fullt. Sjekk gruppekoden."
+              ? "Dette bordet er fullt. Sjekk bordkoden."
               : "Bordet har allerede startet. Be læreren om en ny samtalekode for en ny økt.",
         });
         return;
@@ -255,8 +256,8 @@ export function createGroupRoom({
     if (msg.kind === "roster") {
       if (
         !Array.isArray(msg.members) ||
-        msg.members.length > 3 ||
         !validCount(msg.count) ||
+        msg.members.length > msg.count ||
         !msg.members.every(
           (m) =>
             m &&
@@ -428,8 +429,27 @@ export function createGroupRoom({
       }
     },
   };
-  queueMicrotask(() => {
+  queueMicrotask(async () => {
     if (closed) return;
+    // Only the local WebRTC path needs PeerJS. A school can block the
+    // library and its signaling service without affecting Supabase rooms.
+    if (
+      transport === peerTransport &&
+      !globalThis.Peer &&
+      globalThis.RTCPeerConnection
+    ) {
+      try {
+        await import("./vendor/peerjs-1.5.5.min.js");
+      } catch {
+        if (!closed)
+          handlers.onOffline(
+            "Kunne ikke åpne PeerJS for lokalt opptak. Be læreren om Supabase-koder eller velg en annen tilkobling.",
+            "unsupported",
+          );
+        return;
+      }
+      if (closed) return;
+    }
     if (
       transport === peerTransport &&
       (!globalThis.Peer || !globalThis.RTCPeerConnection)
@@ -454,7 +474,7 @@ export function createGroupRoom({
     id,
     send,
     broadcast(data) {
-      // A cloud channel reaches both classmates in one encrypted broadcast.
+      // A cloud channel reaches all classmates in one encrypted broadcast.
       if (link?.sendBoard && connected && peers.size)
         return link.sendBoard("*", data);
       for (const key of peers) send(key, data);
@@ -494,7 +514,7 @@ function peerTransport({
   onStatus,
 }) {
   const signalError =
-    "Fikk ikke kontakt med romtjenesten (PeerJS). Prøver igjen.";
+    "Disse kodene bruker PeerJS for lokalt opptak. Fikk ikke kontakt. Be læreren om nye Supabase-koder eller velg en annen tilkobling. Prøver igjen.";
   const peerError =
     "Romtjenesten svarte, men forbindelsen mellom elevmaskinene ble ikke klar. Prøver igjen.";
   let target,
@@ -583,7 +603,12 @@ function peerTransport({
         return;
       }
       const wire = host ? conn.peer : "0";
-      if (!current() || channels.has(wire) || (host && channels.size >= 3)) {
+      // Leave room for one handshake so a full table can explicitly refuse it.
+      if (
+        !current() ||
+        channels.has(wire) ||
+        (host && channels.size >= maxMembers)
+      ) {
         conn.close();
         return;
       }
@@ -692,10 +717,7 @@ function peerTransport({
     })
     .catch(() => {
       if (!closed)
-        onOffline(
-          "Nettleseren kunne ikke klargjøre gruppekoden.",
-          "unsupported",
-        );
+        onOffline("Nettleseren kunne ikke klargjøre bordkoden.", "unsupported");
     });
   return {
     send(wire, packet) {

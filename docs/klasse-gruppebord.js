@@ -1,9 +1,13 @@
-import { createGroupRoom } from "./kafe-grupperom.js";
-import { createManualTransport } from "./kafe-direkte.js";
+import { createGroupRoom } from "./kafe-grupperom.js?v=sky2";
+import { createManualTransport } from "./kafe-direkte.js?v=sky2";
 import { createCloudTransport } from "./kafe-skyrom.js";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js";
 import { createGroupBoard } from "./kafe-gruppetavle.js";
-import { conversationLabel } from "./kafe-samtalekode.js";
+import {
+  conversationLabel,
+  readConversationCode,
+} from "./kafe-samtalekode.js?v=sky2";
+import { checkRoom } from "./kafe-tilkobling.js";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +19,7 @@ export function openGroupDesk({
   count,
   method,
   cloudRoom,
+  privateLink = false,
   baseImages,
   ownImages,
   time,
@@ -140,6 +145,21 @@ export function openGroupDesk({
     room?.close();
     room = state = null;
     const direct = method === "direct";
+    const pair = readConversationCode(code);
+    try {
+      checkRoom(pair, cloudRoom, privateLink);
+    } catch (error) {
+      $("groupConnection").textContent = error.message;
+      $("practiceStart").disabled = true;
+      $("groupSize").disabled = true;
+      $("networkHelp").hidden = true;
+      return;
+    }
+    $("roomRoute").textContent = direct
+      ? "Direkte på samme nett"
+      : cloudRoom
+        ? "Felles tavle via Supabase"
+        : "Felles tavle via PeerJS · lokalt opptak";
     $("directConnection").replaceChildren();
     $("groupCountdown").hidden = true;
     $("networkHelp").open = false;
@@ -158,15 +178,16 @@ export function openGroupDesk({
       id,
       name,
       count,
-      ...(!direct && cloudRoom && {
-        transport: (callbacks) =>
-          createCloudTransport(callbacks, {
-            cloudRoom,
-            claimHost,
-            realtimeUrl: REALTIME_URL,
-            publicKey: PUBLIC_KEY,
-          }),
-      }),
+      ...(!direct &&
+        cloudRoom && {
+          transport: (callbacks) =>
+            createCloudTransport(callbacks, {
+              cloudRoom,
+              claimHost,
+              realtimeUrl: REALTIME_URL,
+              publicKey: PUBLIC_KEY,
+            }),
+        }),
       ...(direct && {
         transport: (callbacks) =>
           createManualTransport({

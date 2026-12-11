@@ -1,7 +1,11 @@
 import { clock } from "./project.js";
 import { el } from "./view.js";
-import { encodeCheckedSession, saveMeta, storeImported } from "./kafe-store.js";
-import { initialShot, shotAt } from "./kafe-cut.js";
+import {
+  encodeCheckedSession,
+  saveMeta,
+  storeImported,
+} from "./kafe-store.js?v=sky2";
+import { initialShot, shotAt } from "./kafe-cut.js?v=sky2";
 import { makeStage } from "./kafe-stage.js";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 

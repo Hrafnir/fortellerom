@@ -4,17 +4,63 @@ import {
   distribute,
   emptySeats,
   parseRoster,
+  resizeSeats,
   swapSeats,
 } from "../docs/klasse-fordeling.js";
+import { estimate } from "../docs/klasse-api.js";
 
 const roster = (n) =>
   Array.from({ length: n }, (_, index) => "Elev " + (index + 1));
 const namesAt = (seats) => seats.map((s) => s.name).filter(Boolean);
-const countsAt = (seats) =>
-  Array.from(
+const countsAt = (seats) => {
+  const size = seats.length / 10;
+  return Array.from(
     { length: 10 },
-    (_, i) => namesAt(seats.slice(i * 3, i * 3 + 3)).length,
+    (_, i) => namesAt(seats.slice(i * size, (i + 1) * size)).length,
   );
+};
+
+test("three seats are standard and four seats allow balanced groups up to forty", () => {
+  assert.equal(emptySeats().length, 30);
+  assert.equal(emptySeats(4).length, 40);
+  assert.deepEqual(parseRoster(roster(40).join("\n"), 4), roster(40));
+  assert.throws(() => parseRoster(roster(41).join("\n"), 4), /40/);
+  assert.throws(() => emptySeats(5));
+  for (let n = 1; n <= 40; n++) {
+    const input = roster(n);
+    const ordered = distribute(emptySeats(4), input, { randomize: false });
+    assert.deepEqual(namesAt(ordered), input);
+    const counts = countsAt(ordered).filter(Boolean);
+    assert.equal(counts.length, Math.ceil(n / 4));
+    assert.ok(Math.max(...counts) <= 4);
+    assert.ok(Math.max(...counts) - Math.min(...counts) <= 1);
+    const shuffled = distribute(emptySeats(4), input);
+    assert.deepEqual(namesAt(shuffled).sort(), [...input].sort());
+  }
+  assert.equal(estimate(30, 480, 40), 5526000000);
+  assert.equal(estimate(30, 480), 4144500000);
+});
+
+test("changing seats per table preserves names, locks and table numbers", () => {
+  const original = distribute(emptySeats(), roster(30), { randomize: false });
+  original[29].locked = true;
+  const expanded = resizeSeats(original, 4);
+  assert.deepEqual(countsAt(expanded), Array(10).fill(3));
+  assert.deepEqual(expanded[38], original[29]);
+  assert.deepEqual(resizeSeats(expanded, 3), original);
+  const moved = swapSeats(expanded, 0, 39);
+  moved[39].locked = true;
+  const shuffled = distribute(moved, roster(30));
+  assert.deepEqual(shuffled[39], moved[39]);
+  assert.deepEqual(shuffled[38], moved[38]);
+  assert.throws(() => resizeSeats(shuffled, 3), /bord 10.*låst/);
+  moved[39].locked = false;
+  assert.deepEqual(resizeSeats(moved, 3), original);
+  const full = distribute(emptySeats(4), roster(40));
+  const before = structuredClone(full);
+  assert.throws(() => resizeSeats(full, 3), /30/);
+  assert.deepEqual(full, before);
+});
 
 test("an Excel row becomes one name, including duplicate pupils, blank lines and compound names", () => {
   assert.deepEqual(

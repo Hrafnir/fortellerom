@@ -10,9 +10,11 @@ import {
 } from "../docs/kafe-samle.js";
 import {
   encodeSession,
+  encodeCheckedSession,
   decodeSession,
   newSession,
 } from "../docs/kafe-store.js";
+import { initialShot, shotAt, validShot } from "../docs/kafe-cut.js";
 
 function pupil(id, group, start, syncAt) {
   const s = newSession("Naturfag · Bord 1");
@@ -32,6 +34,54 @@ function pupil(id, group, start, syncAt) {
   return s;
 }
 const file = (s) => new File([encodeSession(s)], s.people[0].name + ".kafe");
+
+test("four checked pupil tracks stay in sync with all four cameras in the exported project", async () => {
+  const sessions = ["A", "B", "C", "D"].map((id, index) => ({
+    ...pupil(id, "felles/fire", 100000 + index * 125),
+    sharedStart: 100000,
+    expectedCount: 4,
+  }));
+  const files = await Promise.all(sessions.map((s) => encodeCheckedSession(s)));
+  const { tables, warnings } = await collectFiles(
+    files.toReversed(),
+    decodeSession,
+  );
+  assert.deepEqual(warnings, []);
+  assert.equal(tables.length, 1);
+  const [{ project, commonStart, warnings: missing }] = tables;
+  assert.ok(commonStart);
+  assert.deepEqual(missing, []);
+  assert.equal(project.expectedCount, 4);
+  assert.deepEqual(
+    project.people.map((p) => p.offset),
+    [0, 0.125, 0.25, 0.375],
+  );
+  const first = initialShot(project.people);
+  assert.ok(validShot(first, project.people));
+  assert.equal(first.boxes.length, 4);
+  for (const [i, box] of first.boxes.entries()) {
+    assert.equal(box.y, first.boxes[0].y);
+    if (i) assert.ok(box.x > first.boxes[i - 1].x + first.boxes[i - 1].size);
+  }
+  const fourth = { ...first, t: 1, focus: "D" };
+  project.edit = {
+    start: 0,
+    end: project.duration,
+    clips: [],
+    cuts: [first, fourth],
+  };
+  const saved = await decodeSession(await encodeCheckedSession(project));
+  assert.equal(shotAt(saved.edit.cuts, 2).focus, "D");
+  assert.equal(await saved.people[3].blob.text(), "D");
+  assert.equal(saved.people[3].history[0].t, 1.375);
+  assert.ok(
+    collectTracks(sessions.slice(0, 3)).warnings.some((s) =>
+      s.includes("3 av 4"),
+    ),
+  );
+  sessions[0].expectedCount = 5;
+  await assert.rejects(decodeSession(file(sessions[0])), /skadet/);
+});
 
 test("files from a shared countdown retain the delay of a late recorder", async () => {
   const a = pupil("A", "felles/runde", 100010);
