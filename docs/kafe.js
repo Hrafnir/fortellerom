@@ -1,17 +1,17 @@
 import { roundLabel } from "./kafe-samle.js?v=sky2";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=bord1";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=tavle1";
 import { copyLibrary } from "./kafe-elevfil.js?v=sky2";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js";
 import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js?v=bord1";
+import { openReview } from "./kafe-review.js?v=tavle1";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=bord1";
+} from "./kafe-store.js?v=tavle1";
 
 const $ = (id) => document.getElementById(id);
 let room = null;

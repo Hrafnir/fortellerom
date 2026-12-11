@@ -1,13 +1,13 @@
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { indexRecordings } from "./kafe-bordoversikt.js?v=bord1";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=tavle1";
 import { openClassZip } from "./kafe-zip.js?v=bord1";
 import {
   collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
 } from "./kafe-samle.js?v=sky2";
 import {
   decodeSession, listSessions, restore, storeImported,
-} from "./kafe-store.js?v=bord1";
+} from "./kafe-store.js?v=tavle1";
 
 const $ = (id) => document.getElementById(id);
 const person = (item) => item.session.people[0];

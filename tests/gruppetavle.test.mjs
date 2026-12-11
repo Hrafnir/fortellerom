@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGroupBoard } from "../docs/kafe-gruppetavle.js";
+import { orderedPages } from "../docs/kafe-elevtavler.js";
+import { visibleMarks } from "../docs/kafe-ink.js";
+import {
+  decodeSession,
+  encodeCheckedSession,
+  imageAt,
+  newSession,
+} from "../docs/kafe-store.js";
 
 function table() {
   const pupils = new Map(),
@@ -70,6 +78,82 @@ function image(id, size = 512) {
     blob: new Blob([bytes], { type: "image/jpeg" }),
   };
 }
+
+test("concurrent blank pages keep separate ink and consistent names, including for late arrivals", async () => {
+  const t = table(),
+    a = t.seat("a"),
+    b = t.seat("b");
+  t.join("a", "b");
+  await t.flush();
+  const page = () => ({
+    ...image("tavle-" + crypto.randomUUID()),
+    title: "Tavle 2",
+  });
+  const left = page(),
+    right = page();
+  a.board.setOwnImages([left]);
+  b.board.setOwnImages([right]);
+  await t.flush();
+  const mark = (image, t) => ({
+    kind: "text",
+    image,
+    t,
+    x: 40,
+    y: 50,
+    color: "#112244",
+    text: "Test " + t,
+  });
+  const history = [null, left.id, right.id, null].map((image, t) => ({
+    image,
+    t,
+  }));
+  for (const { image, t: time } of history) {
+    a.time = b.time = time;
+    a.board.select(image);
+    if (time < 3) a.board.mark(mark(image, time));
+    await t.flush();
+    assert.equal(b.selected, image);
+  }
+  const c = t.seat("c");
+  c.time = 3;
+  t.join("a", "c");
+  t.join("b", "c");
+  await t.flush();
+  const pages = orderedPages(c.images);
+  assert.deepEqual(pages.map((i) => i.title), ["Tavle 2", "Tavle 3"]);
+  for (const pupil of [a, b]) {
+    const ordered = orderedPages([image("foto"), ...pupil.images]);
+    assert.deepEqual(
+      ordered.map((i) => i.id),
+      pages.map((i) => i.id),
+    );
+  }
+  const session = newSession("Flere tavler");
+  session.images = pages;
+  session.duration = 4;
+  session.people = [
+    {
+      id: "a",
+      name: "Test",
+      offset: 0,
+      end: 4,
+      history,
+      drawings: c.peers.find((p) => p.id === "a").drawings,
+      blob: new Blob(["test"], { type: "video/webm" }),
+    },
+  ];
+  const saved = await decodeSession(await encodeCheckedSession(session));
+  const [person] = saved.people;
+  assert.equal(saved.images.length, 2);
+  for (const { image, t } of history) {
+    assert.equal(imageAt(person, t), image);
+    const marks = visibleMarks(person.drawings, image, t);
+    assert.deepEqual(
+      marks.map((m) => m.text),
+      ["Test " + (image === null ? 0 : t)],
+    );
+  }
+});
 
 test("teacher pictures come from the desk, while choices follow the group across revisions", async () => {
   const t = table(), a = t.seat("a"), b = t.seat("b");

@@ -1,5 +1,7 @@
 import { maxMarks, validMark } from "./kafe-ink.js";
 import { validShot } from "./kafe-cut.js?v=sky2";
+import { validLayout } from "./kafe-layout.js?v=tavle1";
+import { validGain } from "./kafe-gain.js?v=tavle1";
 const signature = "KAFEROM1";
 const bad = () => {
   throw Error("Øktfilen er skadet eller har et ukjent format.");
@@ -187,6 +189,7 @@ async function readSession(file, verify) {
       !label(p.name, 60) ||
       !finite(p.offset) ||
       !finite(p.end) ||
+      (p.gainDb !== undefined && !validGain(p.gainDb)) ||
       p.offset > p.end ||
       (p.syncAt != null &&
         (!finite(p.syncAt) ||
@@ -240,6 +243,7 @@ async function readSession(file, verify) {
       offset: p.offset,
       ...(p.syncAt != null && { syncAt: p.syncAt }),
       end: p.end,
+      ...(p.gainDb !== undefined && { gainDb: p.gainDb }),
       interrupted: !!p.interrupted,
       history,
       drawings,
@@ -276,6 +280,7 @@ async function readSession(file, verify) {
   if (
     edit &&
     (!range(edit) ||
+      !validLayout(edit.layout, people, images) ||
       !Array.isArray(edit.clips) ||
       !edit.clips.every(range) ||
       !Array.isArray(edit.cuts) ||

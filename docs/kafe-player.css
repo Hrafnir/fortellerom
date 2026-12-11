@@ -1,0 +1,160 @@
+#reviewPlayer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+#review .review-layout > .card { grid-template-columns: minmax(0, 1fr); }
+.player-bar {
+  display: grid;
+  grid-template-columns: minmax(9.7rem, 0.95fr) minmax(0, 1.4fr) auto auto;
+  align-items: end;
+  gap: 0.55rem;
+}
+.player-bar label, .player-bar select { min-width: 0; }
+.player-bar label { font-size: 0.8rem; gap: 0.25rem; }
+.player-bar select { height: 40px; text-overflow: ellipsis; }
+#reviewPlayer select {
+  padding-right: 1.9rem;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='m2 2 5 5 5-5' stroke='%23446052' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") right 9px center no-repeat;
+}
+.player-bar svg, #adjustGain svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.65;
+  fill: none;
+}
+#reviewPlayer .player-bar button { justify-self: stretch; padding-inline: 0.7rem; }
+#fullscreen { background: var(--ink); color: white; transition: none; }
+#fullscreen:hover { background: #295e50; }
+#adjustSizes[aria-expanded="true"], #adjustGain[aria-expanded="true"], #boardFront[aria-pressed="true"] {
+  background: #e0f1e9;
+  border-color: #74a893;
+}
+#sizePanel, #gainPanel {
+  background: #f0f5ef;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.7rem 0.85rem;
+}
+#gainPanel { color: var(--ink); font-size: 0.9rem; }
+#gainPanel > span { color: var(--muted); font-size: 0.82rem; }
+#gainFields { margin: 0.45rem 0; display: grid; gap: 0.35rem; }
+.gain-row, .gain-row label { display: grid; align-items: center; gap: 0.7rem; }
+.gain-row { grid-template-columns: minmax(0, 1fr) auto; }
+.gain-row label { grid-template-columns: minmax(4rem, 1fr) minmax(3rem, 2fr) 4rem; }
+.gain-row label span:first-child { overflow-wrap: anywhere; }
+.gain-row input { min-width: 0; margin: 0; height: 26px; }
+.gain-row label span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.gain-row.audible label span:first-child::before {
+  content: "";
+  background: #237861;
+  border-radius: 50%;
+  display: inline-block;
+  width: 0.48rem;
+  height: 0.48rem;
+  margin-right: 0.4rem;
+}
+.gain-row button { min-height: 30px; padding: 4px 8px; font-size: 0.8rem; }
+#currentGain { font-size: 0.84rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+#sizeFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.6rem 1rem;
+}
+#sizeFields label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 0.35rem;
+  font-size: 0.84rem;
+}
+#sizeFields label span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#sizeFields label span:last-child {
+  grid-area: 1 / 2;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+#sizeFields input { grid-column: 1 / -1; min-width: 0; margin: 0; height: 24px; }
+#sizePanel .actions { margin-top: 0.45rem; }
+#sizePanel button { padding: 5px 9px; min-height: 32px; font-size: 0.8rem; }
+#sizeHint { color: var(--muted); font-size: 0.8rem; flex: 1 1 12rem; }
+#reviewPlayer:not([data-mode="free"]) canvas { cursor: default; touch-action: auto; }
+#reviewPlayer .screen-space { min-width: 0; display: grid; place-items: center; }
+#reviewPlayer .film-stage { width: 100%; border: none; }
+#reviewPlayer .screen-speaker { display: none; }
+#reviewPlayer #timeline { margin: 0; min-width: 0; }
+#reviewPlayer #trackMessage { margin: 0; }
+#reviewPlayer .transport button { padding-inline: 0.75rem; }
+#reviewPlayer #play { min-width: 5.6rem; }
+body:has(#reviewPlayer.expanded) { overflow: hidden; }
+#reviewPlayer.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0.7rem clamp(0.75rem, 2vw, 2rem);
+  background: #132622;
+  color: white;
+  overflow: auto;
+  gap: 0.55rem;
+}
+#reviewPlayer.expanded .player-bar {
+  grid-template-columns: minmax(10rem, 0.7fr) minmax(0, 1.8fr) auto auto;
+}
+.expanded .player-bar label { color: #d9ede7; }
+#reviewPlayer.expanded #fullscreen { background: #e0f1e9; color: var(--ink); }
+.expanded #sizePanel, .expanded #gainPanel { color: var(--ink); flex-shrink: 0; max-height: 28vh; overflow: auto; }
+.expanded #gainFields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); column-gap: 2rem; }
+#reviewPlayer.expanded .screen-space {
+  flex: 1 1 0;
+  min-height: 80px;
+  container-type: size;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+#reviewPlayer.expanded .film-stage {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  border-radius: 0;
+}
+#reviewPlayer.expanded .screen-speaker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  margin-left: 0.6rem;
+  min-width: 0;
+}
+.screen-speaker select { width: auto; max-width: min(16rem, 25vw); }
+.expanded #timeline { accent-color: #a9e3c1; min-height: 1.2rem; }
+#reviewPlayer.expanded #trackMessage { color: #ffd6aa; }
+@container (max-width: 615px) {
+  #reviewPlayer .player-bar, #reviewPlayer.expanded .player-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #reviewPlayer .player-bar button { padding: 5px; min-height: 36px; font-size: 0.82rem; }
+  #reviewPlayer .player-bar select { font-size: 0.84rem; padding-left: 6px; }
+  #reviewPlayer .transport { gap: 0.4rem; }
+  #reviewPlayer.expanded .screen-speaker { order: 1; margin: 0; justify-content: center; width: 100%; }
+  .screen-speaker select { max-width: 65vw; }
+  .gain-row, .gain-row label { gap: 0.35rem; }
+  #reviewPlayer .transport button { padding-inline: 0.5rem; }
+  #reviewPlayer #play { min-width: 4.7rem; }
+  #adjustGain svg { display: none; }
+}
+@media (max-height: 550px) {
+  #reviewPlayer.expanded { gap: 0.25rem; padding: 0.35rem 0.7rem; }
+  #reviewPlayer.expanded .player-bar label { font-size: 0; gap: 0; }
+  #reviewPlayer.expanded .player-bar select { font-size: 0.84rem; }
+  #reviewPlayer.expanded .transport button, #reviewPlayer.expanded select,
+  #reviewPlayer.expanded .player-bar button { min-height: 32px; height: 32px; padding-block: 3px; }
+}

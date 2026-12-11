@@ -5,7 +5,8 @@ import {
   selectPicture,
   openCamera,
   cameraHelp,
-} from "./klasse-elevvisning.js";
+} from "./klasse-elevvisning.js?v=tavle1";
+import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
 import { imageAt } from "./kafe-store.js?v=sky2";
@@ -64,24 +65,49 @@ let images = [],
   copy,
   session,
   stoppedAt;
+const ownPages = [];
+const ownBackgrounds = () => [...ownImages, ...ownPages];
+
+async function createPage(button) {
+  button.disabled = true;
+  try {
+    const page = await newPage(images);
+    if (recorder && recorder.state !== "recording") return;
+    ownPages.push(page);
+    if (groupDesk) {
+      groupDesk.setOwnImages(ownBackgrounds());
+      if (selected !== page.id) groupDesk.select(page.id);
+    } else showBoardImages(page.id);
+    $("choices").querySelector('[data-image="' + page.id + '"]')?.focus();
+  } catch {
+    help("Kunne ikke lage en ny tavle. Prøv igjen.");
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function renderGallery(items, shared) {
   const available = new Map(
     items.filter((i) => !i.hidden).map((i) => [i.id, i]),
   );
+  const pages = orderedPages([...available.values()]);
+  for (const page of pages) available.set(page.id, page);
   for (const item of images) {
-    if (available.get(item.id) !== item) {
+    if (item.url && available.get(item.id) !== item) {
       URL.revokeObjectURL(item.url);
       delete item.url;
     }
   }
   images = [...available.values()];
-  for (const item of images) {
+  const photos = images.filter((item) => !isPage(item));
+  for (const item of photos) {
     item.url ||= URL.createObjectURL(item.blob);
   }
   pictureChoices(
-    images,
+    photos,
     shared ? (id) => groupDesk.select(id) : choose,
     shared ? (id) => groupDesk.hide(id, true) : undefined,
+    { items: pages, create: createPage },
   );
   const restore = $("hiddenPictures");
   if (restore) {
@@ -111,7 +137,7 @@ function renderGallery(items, shared) {
     copy.session.images = recordingImages(copy.session, available);
 }
 function showBoardImages(preferred) {
-  renderGallery([...plan.images, ...receivedImages, ...ownImages], false);
+  renderGallery([...plan.images, ...receivedImages, ...ownBackgrounds()], false);
   choose(
     preferred === null || images.some((item) => item.id === preferred)
       ? preferred
@@ -338,7 +364,7 @@ function choose(id) {
 const addPupilFiles = enablePupilPictures(
   (items) => {
     ownImages = items;
-    if (groupDesk) groupDesk.setOwnImages(items);
+    if (groupDesk) groupDesk.setOwnImages(ownBackgrounds());
     else if (!$("desk").hidden)
       showBoardImages(images.length ? selected : undefined);
   },
@@ -512,7 +538,7 @@ function takeSeparateRecordings(count, sharedImages) {
   $("practiceStart").disabled = picturesBusy;
 
   const localFiles = new Map(
-    [...plan.images, ...ownImages].map((i) => [i.id, i]),
+    [...plan.images, ...ownBackgrounds()].map((i) => [i.id, i]),
   );
   receivedImages = sharedImages.filter((i) => !localFiles.has(i.id));
   for (const item of sharedImages) {
@@ -595,7 +621,7 @@ function enterDesk() {
       count: round.count || 3,
       method: $("joinMethod").value,
       baseImages: plan.images,
-      ownImages,
+      ownImages: ownBackgrounds(),
       time: boardTime,
       onImages(items) {
         sharedImages = items;

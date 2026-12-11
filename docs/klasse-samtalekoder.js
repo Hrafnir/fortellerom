@@ -195,7 +195,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("conversationClass").classList.toggle("local-only", !set.cloud);
     $("classCodeDisplay").textContent = set.classCode;
     // Keep classroom codes in the URL fragment, never send names or room keys.
-    const reviewLink = "./kafe.html?v=bord1#samle/" + set.classCode;
+    const reviewLink = "./kafe.html?v=tavle1#samle/" + set.classCode;
     $("reviewDownloads").href = reviewLink;
     $("conversationSets").replaceChildren(
       ...visible.map((item) => new Option(setLabel(item), item.id)),

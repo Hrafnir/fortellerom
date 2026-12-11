@@ -4,9 +4,11 @@ import {
   encodeCheckedSession,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=bord1";
+} from "./kafe-store.js?v=tavle1";
+import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
+import { setupPlayer } from "./kafe-player.js?v=tavle1";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=bord1";
+import { makeStage } from "./kafe-stage.js?v=tavle1";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -15,12 +17,14 @@ const stamp = (t) => clock(t) + "," + String(Math.floor((t % 1) * 10));
 export function openReview(s, { persist, status, onExit }) {
   const canvas = $("filmCanvas"),
     slider = $("timeline"),
+    layout = s.edit?.layout || initialLayout(s),
     edit = (s.edit ||= {
       cuts: [reviewShot(s.people)],
       start: 0,
       end: s.duration,
       clips: [],
     });
+  edit.layout = layout;
   let position = Math.min(
       s.duration,
       ...s.people.filter((p) => p.blob).map((p) => p.offset),
@@ -33,12 +37,14 @@ export function openReview(s, { persist, status, onExit }) {
     noteAnchor,
     exporting = null,
     drag = null,
+    boardDrag = null,
     peek = null,
     lastShot,
     playbackError = "",
     storage = Promise.resolve(persist).catch(() => false);
   const current = () => drag?.shot || peek || shotAt(edit.cuts, position);
   const person = (id) => s.people.find((p) => p.id === id);
+  const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save });
   const stage = makeStage(
     s,
     canvas,
@@ -86,6 +92,7 @@ export function openReview(s, { persist, status, onExit }) {
     slider.value = position;
     $("time").textContent = stamp(position) + " / " + clock(s.duration);
     $("play").textContent = playing ? "Pause" : "Spill av";
+    player.display(shot, p, position);
     if (lastShot !== shot) {
       lastShot = shot;
       for (const b of $("trackList").children)
@@ -93,10 +100,6 @@ export function openReview(s, { persist, status, onExit }) {
           "aria-pressed",
           String(b.dataset.id === p.id),
         );
-      $("boardFront").setAttribute("aria-pressed", String(shot.boardFront));
-      $("cameraSize").value = Math.round(
-        shot.boxes.find((b) => b.id === p.id).size * 100,
-      );
       $("trackCaption").textContent =
         p.name + " · mikrofon" + (p.interrupted ? " · avbrutt spor" : "");
     }
@@ -162,7 +165,7 @@ export function openReview(s, { persist, status, onExit }) {
           stamp(shot.t) +
             " · " +
             person(shot.focus).name +
-            (shot.boardFront ? " · tavle" : ""),
+            (shot.boardFront ? " · tavle i fri plassering" : ""),
         );
       jump.onclick = () => seek(shot.t);
       row.append(jump);
@@ -199,17 +202,18 @@ export function openReview(s, { persist, status, onExit }) {
     const i = shot.boxes.findIndex((b) => b.id === id);
     shot.boxes.push(...shot.boxes.splice(i, 1));
   }
+  function selectSpeaker(id) {
+    const shot = structuredClone(current());
+    bringForward(shot, id);
+    commit(shot);
+  }
   $("trackList").replaceChildren(
     ...s.people.map((p) => {
       const b = el("button");
       b.append(icon("mic"), p.name);
-      b.title = "Hør " + p.name + " og vis kameraet fremst";
+      b.title = "Hør " + p.name;
       b.dataset.id = p.id;
-      b.onclick = () => {
-        const shot = structuredClone(current());
-        bringForward(shot, p.id);
-        commit(shot);
-      };
+      b.onclick = () => selectSpeaker(p.id);
       return b;
     }),
   );
@@ -273,26 +277,16 @@ export function openReview(s, { persist, status, onExit }) {
     shot.boardFront = !shot.boardFront;
     commit(shot);
   };
-  $("cameraSize").oninput = () => {
-    pause();
-    const shot = structuredClone(current()),
-      b = shot.boxes.find((x) => x.id === shot.focus);
-    b.size = Number($("cameraSize").value) / 100;
-    b.x = clamp(b.x, 0, 1 - b.size);
-    b.y = clamp(b.y, 0, 1 - b.size);
-    shot.boardFront = false;
-    commit(shot);
-  };
   function point(e) {
     const r = canvas.getBoundingClientRect();
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
   }
   canvas.onpointerdown = (e) => {
-    if (exporting || !e.isPrimary || e.button !== 0 || current().boardFront)
+    if (layout.mode !== "free" || exporting || !e.isPrimary || e.button !== 0)
       return;
     const shot = structuredClone(current()),
       [x, y] = point(e);
-    const b = shot.boxes.findLast((b) => {
+    const b = !shot.boardFront && shot.boxes.findLast((b) => {
       const bounds = stage.boxRect(b);
       return (
         x >= bounds.x &&
@@ -305,7 +299,14 @@ export function openReview(s, { persist, status, onExit }) {
         position < person(b.id).end
       );
     });
-    if (!b) return;
+    if (!b) {
+      const r = boardRect(layout);
+      if (r.size >= 1 || x < r.x || x > r.x + r.size ||
+          y < r.y || y > r.y + r.size) return;
+      boardDrag = { dx: x - r.x, dy: y - r.y, before: { ...layout.freeBoard } };
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
     pause();
     bringForward(shot, b.id);
     drag = { shot, b, dx: x - stage.boxRect(b).x, dy: y - b.y };
@@ -313,6 +314,14 @@ export function openReview(s, { persist, status, onExit }) {
     render();
   };
   canvas.onpointermove = (e) => {
+    if (boardDrag && e.isPrimary) {
+      const [x, y] = point(e);
+      const box = layout.freeBoard;
+      box.x = clamp((x - boardDrag.dx) / (1 - box.size), 0, 1);
+      box.y = clamp((y - boardDrag.dy) / (1 - box.size), 0, 1);
+      render();
+      return;
+    }
     if (!drag) return;
     const [x, y] = point(e),
       { b, dx, dy } = drag;
@@ -322,6 +331,10 @@ export function openReview(s, { persist, status, onExit }) {
     stage.draw(position, drag.shot);
   };
   canvas.onpointerup = () => {
+    if (boardDrag) {
+      boardDrag = null;
+      save();
+    }
     if (drag) {
       const { shot } = drag;
       drag = null;
@@ -329,6 +342,11 @@ export function openReview(s, { persist, status, onExit }) {
     }
   };
   canvas.onpointercancel = canvas.onlostpointercapture = () => {
+    if (boardDrag) {
+      layout.freeBoard = boardDrag.before;
+      boardDrag = null;
+      render();
+    }
     if (drag) {
       drag = null;
       render();
@@ -336,6 +354,12 @@ export function openReview(s, { persist, status, onExit }) {
   };
   canvas.onkeydown = (e) => {
     if (exporting) return;
+    if (e.key === " ") {
+      e.preventDefault();
+      if (!e.repeat) $("play").click();
+      return;
+    }
+    if (layout.mode !== "free") return;
     const dirs = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -344,6 +368,16 @@ export function openReview(s, { persist, status, onExit }) {
     };
     if (!dirs[e.key]) return;
     e.preventDefault();
+    if (e.altKey) {
+      const box = layout.freeBoard;
+      if (!box || box.size >= 1) return;
+      const [dx, dy] = dirs[e.key];
+      box.x = clamp(box.x + (0.02 * dx) / (1 - box.size), 0, 1);
+      box.y = clamp(box.y + (0.02 * dy) / (1 - box.size), 0, 1);
+      render();
+      save();
+      return;
+    }
     pause();
     const shot = structuredClone(current()),
       b = shot.boxes.find((b) => b.id === shot.focus),
@@ -522,6 +556,7 @@ export function openReview(s, { persist, status, onExit }) {
     )
       return;
     closed = true;
+    player.close();
     pause();
     stage.close();
     await storage;

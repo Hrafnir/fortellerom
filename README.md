@@ -16,7 +16,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ## Kafédialog
 
-[Åpne nedlastet økt](https://hrafnir.github.io/fortellerom/kafe.html?v=bord1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Åpne nedlastet økt](https://hrafnir.github.io/fortellerom/kafe.html?v=tavle1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
@@ -118,13 +118,18 @@ Etter opptaket lager **Last ned alle gruppene** en ZIP med oppgavetekstene og é
 
 ### Tavle, beskjeder og filmklipp
 
-Under opptaket kan eleven velge et oppgavebilde eller **Blank tavle**, tegne, skrive og peke. Velg **Laserpeker** og trykk på tavlen. Punktet forsvinner etter 1,8 sekunder og kan spilles av på samme tidspunkt i filmen.
+På elevsiden med klasse- og bordkode og i prøveopptaket kan eleven velge et oppgavebilde eller **Tavle 1**. **Ny tavle** åpner en ren tavle. Bytt mellom de nummererte tavlene for å hente fram det som er tegnet og skrevet der. Velg **Laserpeker** og trykk på tavlen. Punktet forsvinner etter 1,8 sekunder og kan spilles av på samme tidspunkt i filmen.
 
 I en tilkoblet samtale ser elever ved samme bord hverandres bidrag på bildet de har åpent. Under **Vis tavlebidrag fra** kan eleven fjerne haken ved et navn for å skjule den elevens bidrag på sin egen skjerm. Ved lokalt opptak følger elevens egne tavlebidrag med i elevfilen. Læreren kan vise bidragene sammen etter innsamling.
 
 Skrift, streker, laserpunkter, bildeskift og angrehandlinger følger hver elevs tidslinje. I klassepanelet kan læreren sende en beskjed til ett bord eller alle ti. I enkeltrommet går beskjeden til hele rommet.
 
-Åpne gruppefilen i Kafédialog. Velg en elev for å høre mikrofonen og se hva eleven hadde på tavlen. Dra kameraruten, endre størrelsen eller velg **Tavle fremst**. Byttet gjelder fra avspillingsposisjonen og kan fjernes under **Bildebytter**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
+Åpne gruppefilen og velg **Fullskjerm**. Du kan fortsatt spole, bytte mikrofon, justere lyd og velge visning. Trykk Esc for å gå tilbake til notatene.
+
+- **Oppsett** gir deg tavla øverst, tavla til venstre, bare tavle, bare kameraer eller fri plassering. **Størrelser** justerer tavla og hvert kamera. Med fri plassering kan du også dra kameraene og en forminsket tavle i filmen.
+- **Bilde eller tavle** følger som standard eleven du hører. Velg et bilde eller en tavle for å beholde den gjennom hele filmen, også når du spoler eller bytter mikrofon. Velg **Følg eleven** for å bruke elevenes egne bildebytter igjen.
+- **Lyd** under filmen lar deg justere hver mikrofon fra −24 til +12 dB i trinn på 1 dB. Du hører den valgte eleven. **Nullstill** gir eleven originallyden på 0 dB. Lydnivåene gjelder hele økten og følger med i øktfilen og den eksporterte filmen.
+- Mikrofonbytter og endringer av kameraene i fri plassering gjelder fra valgt tidspunkt. De kan fjernes under **Bildebytter og tavlebidrag**. Bruk tidslinjen eller femsekundersknappene for å finne riktig sted. Lærernotatene knyttes til tid og elev.
 
 Under **Tavlebidrag i filmen** kan læreren vise eller skjule penn, tekst og laser for hver elev. Valgene gjelder forhåndsvisningen og hele den eksporterte filmen. Øktfilen beholder elevens originale hendelser og lærerens valg, slik at filmen kan redigeres på nytt.
 

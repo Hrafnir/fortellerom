@@ -67,14 +67,35 @@ export function openDesk(group, name, task) {
   $("prompt").textContent = task;
 }
 
-export function pictureChoices(images, choose, hide) {
-  const choices = [{ id: "", title: "Blank tavle" }, ...images];
+export function pictureChoices(images, choose, hide, pages) {
   const fragment = document.createDocumentFragment();
-  for (const item of choices) {
+  function choiceButton(item) {
     const b = document.createElement("button");
     b.type = "button";
     b.dataset.image = item.id;
     b.textContent = item.title;
+    b.onclick = () => choose(item.id || null);
+    return b;
+  }
+  if (pages) {
+    const tabs = document.createElement("div");
+    tabs.className = "board-pages";
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "Tavler");
+    tabs.append(choiceButton({ id: "", title: "Tavle 1" }));
+    for (const page of pages.items) tabs.append(choiceButton(page));
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "new-board";
+    add.textContent = "Ny tavle";
+    add.setAttribute("aria-label", "Ny tavle");
+    add.title = "Åpne en tom tavle. Tegningene på de andre tavlene blir liggende.";
+    add.onclick = () => pages.create(add);
+    tabs.append(add);
+    fragment.append(tabs);
+  } else fragment.append(choiceButton({ id: "", title: "Blank tavle" }));
+  for (const item of images) {
+    const b = choiceButton(item);
     if (item.url) {
       const img = new Image();
       img.loading = "lazy";
@@ -83,7 +104,6 @@ export function pictureChoices(images, choose, hide) {
       img.alt = "";
       b.prepend(img);
     }
-    b.onclick = () => choose(item.id || null);
     if (hide && item.id) {
       const card = document.createElement("div"),
         control = document.createElement("button");

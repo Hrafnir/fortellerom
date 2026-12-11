@@ -1,0 +1,31 @@
+.board-pages {
+  display: flex;
+  flex: 1 0 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+#choices .board-pages button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.55rem;
+  font-size: 0.9rem;
+}
+#choices .board-pages [aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+#choices .new-board {
+  color: var(--accent);
+  border: 1px dashed currentColor;
+}
+#choices .new-board::before {
+  content: "+";
+  font-size: 1.18em;
+  line-height: 1;
+  margin-right: 0.3rem;
+}

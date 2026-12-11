@@ -1,4 +1,6 @@
-import { imageAt } from "./kafe-store.js";
+import { imageAt } from "./kafe-store.js?v=tavle1";
+import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
+import { updateGain } from "./kafe-gain.js?v=tavle1";
 import { drawBoardLayers, contain } from "./kafe-board.js";
 import { shotAt } from "./kafe-cut.js";
 
@@ -15,17 +17,19 @@ export function makeStage(s, canvas, repaint, mediaError) {
     urls.push(value);
     return value;
   }
-  const used = new Set(
-    s.people.flatMap((p) => p.history.map((cue) => cue.image)),
-  );
-  for (const i of s.images) {
-    if (!used.has(i.id)) continue;
+  const assets = new Map(s.images.map((i) => [i.id, i]));
+  function loadImage(id) {
+    if (!assets.has(id) || images.has(id)) return images.get(id);
     const img = new Image();
     img.onload = repaint;
     img.onerror = () => mediaError("Et oppgavebilde kunne ikke åpnes.");
-    img.src = url(i.blob);
-    images.set(i.id, img);
+    img.src = url(assets.get(id).blob);
+    images.set(id, img);
+    return img;
   }
+  // Preload recorded changes. Other pictures are loaded on first selection.
+  for (const p of s.people) for (const cue of p.history) loadImage(cue.image);
+  loadImage(s.edit?.layout?.board);
   for (const p of s.people.filter((p) => p.blob)) {
     const video = document.createElement("video");
     video.preload = "auto";
@@ -57,7 +61,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
     for (const source of videos.values()) {
       const { video, p, gain } = source,
         visible = t >= p.offset && t < p.end;
-      if (gain) gain.gain.value = visible && p.id === shot.focus ? 1 : 0;
+      if (gain) updateGain(source, visible && p.id === shot.focus, audio.currentTime);
       if (!visible) {
         video.pause();
         source.active = false;
@@ -96,31 +100,70 @@ export function makeStage(s, canvas, repaint, mediaError) {
       height: b.size,
     };
   }
+  const roster = s.people.filter((p) => p.blob);
   function draw(t, override, firstFrame = false) {
     const shot = override || shotAt(s.edit.cuts, t),
       focus = s.people.find((p) => p.id === shot.focus),
-      id = imageAt(focus, t),
+      layout = s.edit?.layout || { mode: "free" },
+      id = layout.board === undefined ? imageAt(focus, t) : layout.board,
+      board = boardRect(layout),
       w = canvas.width,
       h = canvas.height;
-    drawBoardLayers(
-      ctx,
-      images.get(id),
-      s.boardMode === "shared" ? s.people : [focus],
-      id,
-      t,
-    );
-    if (shot.boardFront) return;
+    if (board?.size !== 1) {
+      ctx.fillStyle = "#132622";
+      ctx.fillRect(0, 0, w, h);
+    }
+    if (board) {
+      if (board.size !== 1) {
+        ctx.save();
+        ctx.translate(board.x * w, board.y * h);
+        ctx.scale(board.size, board.size);
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.clip();
+      }
+      drawBoardLayers(
+        ctx, loadImage(id), s.boardMode === "shared" ? s.people : [focus], id, t,
+      );
+      if (board.size !== 1) ctx.restore();
+    }
+    const free = layout.mode === "free";
+    if (layout.mode === "board" || (free && shot.boardFront)) return;
     for (const b of shot.boxes) {
       const source = videos.get(b.id);
       // At rest show the first frame for cameras that started a fraction
       // later. Playback and exported movies always keep the actual offsets.
       if (!source || t >= source.p.end ||
           (t < source.p.offset && !(firstFrame && source.p.offset - t <= 1))) continue;
-      const bounds = boxRect(b);
+      const bounds = free ? boxRect(b) : cameraCell(
+        layout, roster.indexOf(source.p), roster.length, s.people.indexOf(source.p),
+      );
       const x = bounds.x * w,
         y = bounds.y * h,
         bw = bounds.width * w,
         bh = bounds.height * h;
+      if (!free) {
+        // Give the name its own line, outside the uncropped camera image.
+        const font = Math.min(22, Math.max(10, bh * 0.085), bh * 0.25);
+        const label = font * 1.55;
+        const gap = Math.min(4, bw / 10, bh / 10);
+        const videoHeight = bh - label - gap * 2;
+        const aspect = source.video.videoWidth / source.video.videoHeight || 16 / 9;
+        const width = Math.min(bw - gap * 2, videoHeight * aspect);
+        const height = width / aspect;
+        const left = x + (bw - width) / 2;
+        const top = y + (bh - label - height) / 2;
+        if (source.video.readyState >= 2)
+          contain(ctx, source.video, left, top, width, height);
+        ctx.fillStyle = b.id === focus.id ? "#246855" : "#2a403a";
+        ctx.fillRect(left, top + height, width, label);
+        ctx.font = "600 " + font + "px system-ui, sans-serif";
+        ctx.fillStyle = "white";
+        ctx.textBaseline = "middle";
+        ctx.fillText(source.p.name, left + gap, top + height + label / 2,
+          Math.max(1, width - gap * 2));
+        continue;
+      }
       ctx.fillStyle = "#243831";
       ctx.fillRect(x, y, bw, bh);
       if (source.video.readyState >= 2)
@@ -155,6 +198,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
         )
           ready = false;
       }
+      loadImage(s.edit?.layout?.board);
       if ([...images.values()].some((img) => !img.complete)) ready = false;
       if (ready) {
         draw(t);
