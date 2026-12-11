@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./klasse.css?v=bord1" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./klasse-v2.css?v=2" />
+    <link rel="stylesheet" href="./klasse-v2.css?v=fag1" />
   </head>
   <body>
     <header class="topbar">
@@ -54,7 +54,7 @@
               <span><strong>Ny økt</strong><span>Lag en oppgave, fordel elever og del koder.</span></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
             </button>
-            <a class="start-choice" href="./kafe.html?v=2#samle" id="reviewHome">
+            <a class="start-choice" href="./kafe.html?v=fag1#samle" id="reviewHome">
               <span><strong>Åpne opptak eller prosjekt</strong><span>Velg en ZIP, elevfiler eller et lagret lærerprosjekt.</span></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l3-8h16l-3 9H5z"/></svg>
             </a>
@@ -63,7 +63,7 @@
             <h2>Økter og innleveringer</h2><div id="sessionRows"></div>
           </section>
           <section class="panel card" id="recent" hidden>
-            <div class="section-title"><h2>Fortsett vurderingen</h2><a href="./kafe.html?v=2#samle">Alle prosjekter</a></div>
+            <div class="section-title"><h2>Fortsett vurderingen</h2><a href="./kafe.html?v=fag1#samle">Alle prosjekter</a></div>
             <div id="recentRows"></div>
           </section>
           <div class="panel card" id="accessSlot"></div>
@@ -80,16 +80,27 @@
           <section id="taskPage">
             <div id="taskFields"></div>
             <p class="hint" id="separateHint" hidden>Skriv oppgaven og legg til bilder for hvert bord i neste steg.</p>
+            <label id="subjectField">Fag<select id="subject"></select></label>
             <details id="gradeSettings">
-              <summary>Vurderingskriterier</summary>
-              <p>Velg hva du vil se etter i samtalen. Kriteriene brukes når du åpner opptakene i denne nettleseren.</p>
-              <label>Ett kriterium per linje<textarea id="planCriteria" rows="4"></textarea></label>
-              <label>Vurderingsskala<select id="planScale"></select></label>
-              <div class="actions">
-                <button type="button" id="saveCriteria">Bruk som standard</button>
-                <button type="button" id="resetCriteria" class="subtle">Tilbakestill</button>
+              <summary>Vurderingskriterier <span id="criteriaCount" aria-live="polite"></span></summary>
+              <fieldset id="subjectMix" hidden>
+                <legend>Hvilke fag inngår?</legend>
+                <div id="mixOptions"></div>
+              </fieldset>
+              <p class="hint" id="criteriaHelp"></p>
+              <div id="suggestions"></div>
+              <div id="rubricFields">
+                <label>Egne kriterier <small>Ett kriterium per linje</small>
+                  <textarea id="planCriteria" rows="2" placeholder="Skriv det du vil vurdere i tillegg …"></textarea>
+                </label>
+                <label>Vurderingsskala<select id="planScale"></select></label>
               </div>
-              <small id="criteriaNotice" role="status"></small>
+              <div class="actions">
+                <button type="button" id="saveCriteria">Lagre som min mal</button>
+                <button type="button" id="resetCriteria" class="subtle">Tilbakestill mal</button>
+                <small id="criteriaNotice" role="status"></small>
+              </div>
+              <p class="hint">Valgene brukes automatisk for alle bord i økten. Maler lagres i denne nettleseren.</p>
             </details>
           </section>
           <section id="deskPage" hidden>
@@ -103,6 +114,11 @@
             <p id="confirmSummary"></p>
             <p id="shareExplanation" class="notice"></p>
             <div id="taskPreview"></div>
+            <details id="rubricPreview">
+              <summary id="rubricTitle"></summary>
+              <ul id="rubricItems"></ul>
+              <small>Bare for læreren. Åpne elevfilene i denne nettleseren for å hente kriteriene automatisk.</small>
+            </details>
             <details id="recordOptions">
               <summary>Opptak og tilkobling</summary>
               <div id="optionFields" class="setup"></div>
@@ -132,7 +148,7 @@
       <section id="teacher">
         <div class="section-title">
           <div class="actions">
-            <a href="./kafe.html?v=2#samle" class="action review-download" target="_blank" rel="noopener">
+            <a href="./kafe.html?v=fag1#samle" class="action review-download" target="_blank" rel="noopener">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l3-8h16l-3 9H5z"/></svg>
               Åpne nedlastet økt
             </a>
@@ -271,7 +287,7 @@
               <button type="button" id="copyConversationCodes">
                 Kopier lenke og alle koder
               </button>
-              <a id="reviewDownloads" class="mode-link" href="./kafe.html?v=2#samle" target="_blank" rel="noopener">Åpne nedlastet økt</a>
+              <a id="reviewDownloads" class="mode-link" href="./kafe.html?v=fag1#samle" target="_blank" rel="noopener">Åpne nedlastet økt</a>
             </div>
             <button type="button" id="forgetConversation" class="subtle">
               Fjern kodene fra denne maskinen
@@ -460,7 +476,7 @@
               <button id="copyLocalLink" type="button">
                 Kopier elevlenke for lokalt opptak
               </button>
-              <a href="./kafe.html?v=2#samle">Åpne nedlastet økt</a>
+              <a href="./kafe.html?v=fag1#samle">Åpne nedlastet økt</a>
             </div>
           </form>
           <section
@@ -581,6 +597,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js?v=2"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=fag1"></script>
   </body>
 </html>

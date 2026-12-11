@@ -1,4 +1,4 @@
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=2";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=fag1";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,

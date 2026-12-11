@@ -44,6 +44,7 @@ export function planFor(session) {
 export function newAssessment(session) {
   const plan = planFor(session);
   return {
+    ...(plan?.subject && { subject: plan.subject }),
     criteria: plan?.criteria || [...defaultCriteria],
     levels: plan?.levels ?? 4,
     speed: 1,
@@ -75,6 +76,7 @@ export function validAssessment(a, people, images, duration) {
   const ids = new Set(people.map(p => p.id));
   const time = t => Number.isFinite(t) && t >= 0 && t <= duration + 0.01;
   return ids.has(a.focus) && speeds.includes(a.speed) && time(a.position) &&
+    (a.subject === undefined || (shortText(a.subject) && a.subject.trim() && a.subject.length <= 240)) &&
     [0, 2, 3, 4, 5, 6].includes(a.levels) &&
     a.criteria.length <= 24 && new Set(a.criteria).size === a.criteria.length &&
     a.criteria.every(c => shortText(c) && c.trim() && c.length <= 160) &&
@@ -111,7 +113,8 @@ function cell(value) {
 
 export function assessmentCSV(sessions) {
   const criteria = [...new Set(sessions.flatMap(s => s.assessment.criteria))];
-  const rows = [["Økt", "Klassekode", "Dato og tid", "Elev", "Status", ...criteria,
+  const withSubject = sessions.some(s => s.assessment.subject);
+  const rows = [["Økt", ...(withSubject ? ["Fag"] : []), "Klassekode", "Dato og tid", "Elev", "Status", ...criteria,
     "Mestring", "Videre arbeid", "Private observasjoner"]];
   for (const session of sessions) {
     const a = session.assessment;
@@ -120,7 +123,7 @@ export function assessmentCSV(sessions) {
       const notes = session.notes.filter(n => n.person === p.id)
         .sort((x, y) => x.t - y.t)
         .map(n => [clock(n.t), n.category, n.text].filter(Boolean).join(" · "));
-      rows.push([session.title, deskCode(session.group)?.code.slice(0, 4),
+      rows.push([session.title, ...(withSubject ? [a.subject] : []), deskCode(session.group)?.code.slice(0, 4),
         new Date(session.created).toLocaleString("nb-NO"), p.name,
         row.done ? "Ferdig" : "Pågår",
         ...criteria.map(c => {

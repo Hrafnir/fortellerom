@@ -1,18 +1,18 @@
-import { progressText } from "./kafe-vurdering.js?v=2";
+import { progressText } from "./kafe-vurdering.js?v=fag1";
 import { roundLabel } from "./kafe-samle.js?v=sky2";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=2";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=fag1";
 import { copyLibrary } from "./kafe-elevfil.js?v=2";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js";
 import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js?v=2";
+import { openReview } from "./kafe-review.js?v=fag1";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=2";
+} from "./kafe-store.js?v=fag1";
 
 const $ = (id) => document.getElementById(id);
 let room = null;

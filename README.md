@@ -16,7 +16,15 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ## Kafédialog 2.0
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=2) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=2) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=2)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=fag1) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=2) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=2)
+
+### Velg fag og vurderingskriterier
+
+1. Velg **Ny økt → Oppgave → Fag**. Du får fem forslag til hva du kan lytte etter i språkfag, norsk, engelsk, spansk, fransk, tysk, samfunnsfag, matematikk, naturfag eller KRLE. Tilpass forslagene til oppgaven og elevenes nivå.
+2. Velg **Tverrfaglig oppgave** for å kombinere fag. Krysser du av for matematikk og naturfag, starter du med tre felles kriterier, to fra matematikk og to fra naturfag.
+3. Fjern avkrysninger, endre formuleringene med blyanten og skriv **Egne kriterier**, ett per linje. Du kan også velge **Bare egne kriterier**. Du kan bruke opptil 24 kriterier på inntil 160 tegn hver.
+4. Velg vurderingsskala. **Lagre som min mal** er valgfritt og lagrer utvalget, egne kriterier og skalaen for det valgte faget i denne nettleseren. **Tilbakestill mal** henter tilbake de opprinnelige forslagene.
+5. Kontroller utvalget under **Del**. Alle bord i økten får samme vurderingsoppsett. Bare læreren ser kriteriene. Åpne elevfilene i samme nettleser for å få dem inn automatisk. Fag og valgte kriterier følger med når du lagrer et lærerprosjekt eller eksporterer en CSV-fil.
 
 ### Vurder og del et redigerbart lærerprosjekt
 
@@ -25,10 +33,10 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 3. Skriv et notat eller lag et bokmerke. Notatet knyttes til eleven og tidspunktet da du begynte å skrive. Trykk på tidspunktet for å høre de fem foregående sekundene. Kladder følger eleven selv når du bytter mikrofon. Bruk **Kriterier**, **Tilbakemelding** og **Ferdig vurdert** for hver elev.
 4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
 5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
-6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
 7. Nettleseren lagrer arbeidet lokalt. Lagre en ny prosjektfil etter videre redigering. Del bare med kolleger som skal ha innsyn, via skolens godkjente løsning. Prosjektfilen har kontrollsum, men er ikke passordbeskyttet. Kopier redigeres hver for seg. Hvis du trenger en ferdig film uten vurderinger, bruk **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
-[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
@@ -52,12 +60,12 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle)
 
 ### Automatisk innlevering med Supabase
 
 1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Som standard husker nettleseren nøkkelen og kobler til Supabase automatisk neste gang. Fjern krysset på en delt maskin og bruk **Logg ut og glem nøkkelen** etterpå. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
-2. Velg **Ny økt**. Legg til en oppgave, eventuelle bilder og egne vurderingskriterier. Velg **Bord** og angi antall bord og tre eller fire elever per bord. Du kan også fordele en klasseliste. Under **Del** ser du hva som blir delt. Kontroller at privat innlevering er aktiv, og velg **Opprett økt og del**. Bruk **Vis koder på storskjerm** for å vise kodene uten elevnavn.
+2. Velg **Ny økt**. Velg fag og tilpass vurderingskriteriene. Legg til en oppgave og eventuelle bilder. Velg **Bord** og angi antall bord og tre eller fire elever per bord. Du kan også fordele en klasseliste. Under **Del** ser du hva som blir delt. Kontroller at privat innlevering er aktiv, og velg **Opprett økt og del**. Bruk **Vis koder på storskjerm** for å vise kodene uten elevnavn.
 3. Elevene følger stegene for felles start nedenfor. Når en elev stopper, lagrer nettleseren elevfilen lokalt og starter en nedlasting. La fanen stå åpen til innleveringen er bekreftet. Etter et nettbrudd kan eleven velge **Prøv å levere på nytt** ved den lokale kopien i samme nettleser. Hvis bordet aldri fikk kontakt, kan eleven ta opp lokalt og gi læreren filen manuelt.
 4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Mens noen fortsatt laster opp, kan du laste ned de ferdige opptakene. Velg **Åpne opptak eller prosjekt** og åpne ZIP-filen direkte. Last ned på nytt når flere leverer. Kontroller at alle som deltok er med før du velger **Bekreft og slett fra serveren**. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
 5. Sju dager etter at kodene ble opprettet stenger innleveringen automatisk. En jobb kontrollerer utløpte økter hvert femte minutt og prøver igjen ved feil. Fristen står på lærersiden. Lag kodene tett på undervisningen.
@@ -120,7 +128,7 @@ Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med 
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
-[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=2#samle)
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=fag1#samle)
 
 ### Tidligere klasseøkter på ChatGPT Sites
 

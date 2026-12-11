@@ -98,3 +98,65 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
 #teacherHome .session-row:first-child { margin-top: 0; }
 #teacherHome .session-row strong { font-size: 1.04rem; }
 #teacherHome .session-row small { font-size: .88rem; }
+
+.workspace-teacher #plan #taskNameFields {
+  grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr) minmax(145px, .7fr);
+  align-items: end;
+}
+#taskNameFields label, #rubricFields label { min-width: 0; }
+#taskNameFields #subject, #rubricFields #planScale {
+  appearance: auto;
+  cursor: pointer;
+}
+#gradeSettings #criteriaCount {
+  display: inline-block;
+  font-weight: 600;
+  margin-left: 6px;
+  font-size: .82rem;
+  background: #dfeee3;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+#gradeSettings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#gradeSettings legend { font-size: .93rem; padding: 0 0 7px; color: var(--ink); font-weight: 700; }
+#gradeSettings #suggestions { display: grid; gap: 16px; }
+#gradeSettings #subjectMix { margin-top: 14px; }
+#mixOptions { display: flex; flex-wrap: wrap; gap: 6px; }
+#mixOptions label, .criterion {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+#mixOptions label, .criterion label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  cursor: pointer;
+  line-height: 1.34;
+  font-size: .9rem;
+}
+#mixOptions label:has(:checked) { background: #e2f2e6; border-color: #6b9e8b; }
+#gradeSettings input[type=checkbox] { accent-color: var(--accent); flex: none; }
+.criterion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.criterion { display: flex; gap: 0; align-items: center; }
+.criterion:focus-within, .criterion:hover { border-color: #6b9e8b; }
+#workSteps .criterion label { flex: 1; align-self: stretch; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+#workSteps .criterion:not(:has(:checked)) label { color: var(--muted); }
+#gradeSettings .criterion button { flex: none; padding: 5px 9px; min-width: 35px; min-height: 36px; color: var(--accent); }
+.criterion button .ico { width: 16px; height: 16px; }
+.criterion input[type=text] { width: 100%; }
+#rubricFields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(165px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+#rubricFields small { font-weight: 400; }
+#criteriaNotice:empty { display: none; }
+#rubricItems { margin-bottom: 10px; padding-left: 22px; line-height: 1.6; overflow-wrap: anywhere; }
+@media(max-width:760px) {
+  .workspace-teacher #plan #taskNameFields, #rubricFields, .criterion-grid { grid-template-columns: minmax(0, 1fr); }
+  #gradeSettings #mixOptions label { font-size: .84rem; padding: 6px 8px; gap: 5px; }
+}

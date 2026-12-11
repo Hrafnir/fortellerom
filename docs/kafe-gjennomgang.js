@@ -1,15 +1,15 @@
-import { progressText, planFor } from "./kafe-vurdering.js?v=2";
-import { exportRows } from "./kafe-vurderingspanel.js?v=2";
+import { progressText, planFor } from "./kafe-vurdering.js?v=fag1";
+import { exportRows } from "./kafe-vurderingspanel.js?v=fag1";
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { indexRecordings } from "./kafe-bordoversikt.js?v=2";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=fag1";
 import { openClassZip } from "./kafe-zip.js?v=bord1";
 import {
   collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
 } from "./kafe-samle.js?v=sky2";
 import {
   decodeSession, listSessions, restore, storeImported,
-} from "./kafe-store.js?v=2";
+} from "./kafe-store.js?v=fag1";
 
 const $ = (id) => document.getElementById(id);
 const person = (item) => item.session.people[0];

@@ -1,5 +1,5 @@
-import { newAssessment, speeds } from "./kafe-vurdering.js?v=2";
-import { assessmentPanel } from "./kafe-vurderingspanel.js?v=2";
+import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
+import { assessmentPanel } from "./kafe-vurderingspanel.js?v=fag1";
 import { waveforms } from "./kafe-lydspor.js?v=2";
 import { clock } from "./project.js";
 import { el, icon } from "./view.js";
@@ -7,7 +7,7 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=2";
+} from "./kafe-store.js?v=fag1";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
 import { setupPlayer } from "./kafe-player.js?v=2";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";

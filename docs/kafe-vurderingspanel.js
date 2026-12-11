@@ -1,7 +1,7 @@
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
 import { downloadBlob } from "./kafe-film.js";
-import { assessmentCSV, changeCriteria, criteriaList, feedback, progressText } from "./kafe-vurdering.js?v=2";
+import { assessmentCSV, changeCriteria, criteriaList, feedback, progressText } from "./kafe-vurdering.js?v=fag1";
 
 const $ = id => document.getElementById(id);
 
@@ -18,6 +18,8 @@ export function fillScale(select, value) {
 
 export function assessmentPanel(session, { save, jump, time }) {
   const a = session.assessment;
+  $("assessmentSubject").textContent = a.subject || "";
+  $("assessmentSubject").hidden = !a.subject;
   const note = $("note"), category = $("noteCategory");
   const person = id => session.people.find(p => p.id === id);
   let row, lastSecond;

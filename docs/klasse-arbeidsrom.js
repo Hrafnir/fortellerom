@@ -1,12 +1,11 @@
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { listSessions } from "./kafe-store.js?v=2";
-import { criteriaList, defaultCriteria, planFor, progressText } from "./kafe-vurdering.js?v=2";
-import { fillScale } from "./kafe-vurderingspanel.js?v=2";
+import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
+import { setupRubric } from "./klasse-fag.js?v=fag1";
 import { monitorClass } from "./klasse-bordstatus.js?v=2";
 
 const $ = id => document.getElementById(id);
-const key = "kafe-standardkriterier-v2";
 const date = t => new Date(t).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
 function row(title, detail, action) {
   const item = el("div", "session-row");
@@ -23,7 +22,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=2#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=fag1#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];
@@ -93,30 +92,8 @@ export function setupWorkspace(rooms, planner, fields) {
   $("taskFields").querySelector(".setup").id = "taskNameFields";
   $("names").placeholder = "Lim inn navn fra Excel, én elev per rad";
   $("advancedLocal").querySelector(".record-settings").firstElementChild.hidden = true;
-  const setCriteria = (criteria, levels) => {
-    $("planCriteria").value = criteria.join("\n");
-    fillScale($("planScale"), levels);
-  };
-  setCriteria(defaultCriteria, 4);
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved) setCriteria(criteriaList(saved.criteria.join("\n")), saved.levels);
-  } catch {}
-  function rubric() {
-    const criteria = criteriaList($("planCriteria").value);
-    return { criteria, levels: Number($("planScale").value) };
-  }
-  $("saveCriteria").onclick = () => {
-    try {
-      localStorage.setItem(key, JSON.stringify(rubric()));
-      $("criteriaNotice").textContent = "Lagret som standard i denne nettleseren.";
-    } catch (e) { $("criteriaNotice").textContent = e.message; }
-  };
-  $("resetCriteria").onclick = () => {
-    setCriteria(defaultCriteria, 4);
-    try { localStorage.removeItem(key); } catch {}
-    $("criteriaNotice").textContent = "Standardkriteriene er gjenopprettet.";
-  };
+  $("minutes").parentElement.before($("subjectField"));
+  const rubric = setupRubric();
 
   const common = () => !$("commonFields").hidden;
   function showGroups() {
@@ -154,9 +131,14 @@ export function setupWorkspace(rooms, planner, fields) {
     $("minutes").oninput(count);
     const prepared = tasks.filter(t => t.task || t.files.length);
     $("confirmTitle").textContent = $("classTitle").value.trim() || "Kafédialog";
+    const assessment = rubric();
+    $("rubricTitle").textContent = assessment.subject + " · " +
+      (assessment.levels ? assessment.levels + " nivåer" : "Kun notater");
+    $("rubricItems").replaceChildren(...assessment.criteria.map(name => el("li", "", name)));
+    $("rubricItems").hidden = !assessment.criteria.length;
     $("confirmSummary").textContent = groups.length + " bord · " + count + " plasser · " +
       $("minutes").value + " min · " + $("conversationResolution").value + "p · " +
-      rubric().criteria.length + " vurderingskriterier";
+      assessment.criteria.length + (assessment.criteria.length === 1 ? " vurderingskriterium" : " vurderingskriterier");
     const explain = $("shareExplanation");
     explain.classList.toggle("attention", !cloud);
     explain.textContent = cloud
@@ -194,6 +176,7 @@ export function setupWorkspace(rooms, planner, fields) {
         move(0);
         $("gradeSettings").open = true;
         $("stepIssue").textContent = e.message;
+        $("stepIssue").scrollIntoView({ block: "nearest" });
         return;
       }
     }
