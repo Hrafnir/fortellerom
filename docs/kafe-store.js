@@ -101,7 +101,15 @@ export async function encodeCheckedSession(session) {
   header.sha256Blocks = await fileDigest(header, new Blob(blobs));
   return packSession(header, blobs);
 }
-export async function decodeSession(file) {
+// Browsing a folder should read only headers. Before playback or storage,
+// decodeSession always verifies the complete file, including the media.
+export function readSessionIndex(file) {
+  return readSession(file, false);
+}
+export function decodeSession(file) {
+  return readSession(file, true);
+}
+async function readSession(file, verify) {
   if (file.size < 12) bad();
   const prefix = await file.slice(0, 12).arrayBuffer();
   if (new TextDecoder().decode(prefix.slice(0, 8)) !== signature) bad();
@@ -140,7 +148,7 @@ export async function decodeSession(file) {
       !/^[a-f0-9]{64}$/.test(sha256Blocks)
     )
       bad();
-    if (sha256Blocks !== (await fileDigest(header, file.slice(pos))))
+    if (verify && sha256Blocks !== (await fileDigest(header, file.slice(pos))))
       throw Error(
         "Filens kontrollsum stemmer ikke. Hent en ny kopi fra maskinen der opptaket ble lagret.",
       );

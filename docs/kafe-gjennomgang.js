@@ -1,0 +1,588 @@
+import { el, icon } from "./view.js";
+import { clock } from "./project.js";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=bord1";
+import { openClassZip } from "./kafe-zip.js?v=bord1";
+import {
+  collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
+} from "./kafe-samle.js?v=sky2";
+import {
+  decodeSession, listSessions, restore, storeImported,
+} from "./kafe-store.js?v=bord1";
+
+const $ = (id) => document.getElementById(id);
+const person = (item) => item.session.people[0];
+const uid = (item) => person(item).id;
+const stamp = (time) => new Date(time).toLocaleTimeString("nb-NO", {
+  hour: "2-digit", minute: "2-digit", second: "2-digit",
+});
+const day = (time) => new Date(time).toLocaleDateString("nb-NO", {
+  day: "numeric", month: "short", year: "numeric",
+});
+const count = (desk) => desk.rounds.reduce((n, r) => n + r.tracks.length, 0);
+
+async function dropped(entry) {
+  if (entry.isFile) return [await new Promise((ok, fail) => entry.file(ok, fail))];
+  const reader = entry.createReader(), all = [];
+  for (;;) {
+    const batch = await new Promise((ok, fail) => reader.readEntries(ok, fail));
+    if (!batch.length) return all;
+    for (const child of batch) all.push(...await dropped(child));
+  }
+}
+
+async function unpack(files) {
+  const recordings = [], warnings = [];
+  for (const file of files) {
+    if (file.name.startsWith("._") || file.webkitRelativePath?.includes("__MACOSX/")) continue;
+    if (/\.kafe$/i.test(file.name)) recordings.push(file);
+    if (/\.zip$/i.test(file.name)) {
+      try {
+        const archive = await openClassZip(file);
+        recordings.push(...archive.files);
+        warnings.push(...archive.warnings);
+      } catch (e) {
+        warnings.push(file.name + " – " + e.message);
+      }
+    }
+  }
+  if (!recordings.length)
+    throw Error(warnings.join(" ") || "Fant ingen opptak. Velg en klasse-ZIP eller en mappe med .kafe-filer.");
+  return { recordings, warnings };
+}
+
+async function verified(item) {
+  if (!item.file) return item.session; // A previously verified, saved project.
+  try {
+    const s = await decodeSession(item.file);
+    if (s.group !== item.session.group || s.sharedStart !== item.session.sharedStart ||
+        s.people.length !== item.session.people.length ||
+        s.people.some((p, i) => p.id !== item.session.people[i].id))
+      throw Error("Filen er endret. Velg den på nytt.");
+    return s;
+  } catch (e) {
+    throw Error(item.file.name + " – " + e.message);
+  }
+}
+
+export function setupRecordingBrowser(review) {
+  // A teacher card is a suggestion only. Never combine files by their names.
+  function requestedDesk() {
+    const route = /^#samle\/([A-Z2-9]{4})(?:\/(10|[1-9]))?$/.exec(location.hash);
+    return route && { classCode: route[1], number: Number(route[2]) || null };
+  }
+  let target = requestedDesk();
+  let files = [], tables = [], desk, attempt, busy = false, previewUrl, returnTo;
+  const selected = new Map(), currentRound = new Map(), temporary = new Map();
+  const previewUrls = new Set();
+  const workspace = $("deskWorkspace"), detail = $("deskDetail"),
+    drop = $("fileDrop"), picker = $("individualFiles"), directory = $("directory");
+  const choose = $("openSelected");
+  const picked = () => attempt.tracks.filter((t) => selected.get(attempt.key).has(uid(t)));
+  const progress = (text) => {
+    $("importProgress").textContent = text;
+    $("importProgress").hidden = !text;
+  };
+  const notice = (texts) => {
+    const box = $("importIssues");
+    box.replaceChildren(...texts.map((t) => el("p", "", t)));
+    box.hidden = !texts.length;
+  };
+  async function run(fn) {
+    if (busy) return;
+    busy = true;
+    const regions = [workspace, drop, $("fileActions"), $("readyProjects"), $("savedProjects")];
+    for (const region of regions) region.inert = true;
+    try {
+      await fn();
+    } catch (e) {
+      notice([e.message || "Kunne ikke lese filene. Velg dem på nytt."]);
+      $("importIssues").scrollIntoView({ block: "nearest" });
+    } finally {
+      progress("");
+      for (const region of regions) region.inert = false;
+      busy = false;
+    }
+  }
+
+  function initial() {
+    $("browserTitle").textContent = target?.number
+      ? "Åpne opptak fra bord " + target.number : "Åpne nedlastet økt";
+    $("browserSubtitle").textContent = target
+      ? "Klasse " + target.classCode + " · Velg hele klassen eller marker filene fra " +
+        (target.number ? "bord " + target.number : "ett bord") + "."
+      : "Velg hele klassen eller filene fra ett bord.";
+    $("dropHelp").textContent = target?.number
+      ? "Du kan også velge filene som starter med Bord-" +
+        String(target.number).padStart(2, "0") + "-opptak."
+      : "Du kan også markere flere .kafe-filer samtidig.";
+    $("fileActions").hidden = workspace.hidden = $("readyProjects").hidden = true;
+    drop.hidden = false;
+    document.title = "Åpne nedlastet økt · Kafédialog";
+  }
+  function reset(request = null) {
+    clearSync();
+    files = [];
+    tables = [];
+    target = request;
+    desk = attempt = returnTo = null;
+    selected.clear();
+    currentRound.clear();
+    for (const id of ["deskList", "attempts", "recordings", "readyProjects", "previousTracks"])
+      $(id).replaceChildren();
+    if (!target) history.replaceState(null, "", "#samle");
+    notice([]);
+    initial();
+    $("collect").focus();
+  }
+  window.addEventListener("hashchange", () => {
+    if (busy || $("home").hidden || !location.hash.startsWith("#samle")) return;
+    const request = requestedDesk();
+    const match = request && tables.find((table) =>
+      table.classCode === request.classCode && (!request.number || request.number === table.number));
+    if (match) {
+      target = null;
+      showDesk(match);
+    } else if (request) {
+      reset(request);
+    }
+  });
+  function input(control) {
+    control.onchange = () => {
+      const inputFiles = [...control.files];
+      control.value = "";
+      if (inputFiles.length) run(() => load(inputFiles));
+    };
+  }
+  input(picker);
+  input(directory);
+  $("collect").prepend(icon("file"));
+  $("collect").onclick = $("addFiles").onclick = () => picker.click();
+  $("chooseDirectory").prepend(icon("folder"));
+  $("chooseDirectory").hidden = !("webkitdirectory" in directory);
+  $("chooseDirectory").onclick = () => directory.click();
+  $("changeFolder").onclick = () => reset();
+  $("addFiles").prepend(icon("plus"));
+  const browser = $("deskBrowser");
+  browser.ondragover = (e) => {
+    if (!e.dataTransfer.types.includes("Files")) return;
+    e.preventDefault();
+    browser.classList.add("dragging");
+    e.dataTransfer.dropEffect = "copy";
+  };
+  browser.ondragleave = (e) => {
+    if (!browser.contains(e.relatedTarget)) browser.classList.remove("dragging");
+  };
+  browser.ondrop = (e) => {
+    e.preventDefault();
+    browser.classList.remove("dragging");
+    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    const plain = [...e.dataTransfer.files];
+    run(async () => {
+      progress("Leser filene …");
+      await load(entries.length ? (await Promise.all(entries.map(dropped))).flat() : plain);
+    });
+  };
+
+  async function load(inputFiles) {
+    progress("Finner bord og leser opptaksinformasjon …");
+    const batch = await unpack(inputFiles);
+    const next = [...files, ...batch.recordings];
+    const result = await indexRecordings(next);
+    const problems = [...batch.warnings, ...result.warnings];
+    if (!result.tables.length && !result.projects.length) {
+      notice(problems.length ? problems : ["Fant ingen lesbare opptak."]);
+      return;
+    }
+    // A late file joins the selection only if every earlier track was
+    // selected. Keep deliberate exclusions and ask again for ambiguous takes.
+    for (const table of tables) {
+      for (const r of table.rounds) {
+        const ids = selected.get(r.key);
+        if (ids && r.tracks.every((t) => ids.has(uid(t)))) selected.delete(r.key);
+      }
+    }
+    files = next;
+    tables = result.tables;
+    drop.hidden = true;
+    $("fileActions").hidden = false;
+    const total = tables.reduce((n, table) => n + count(table), 0);
+    const classes = [...new Set(tables.map((t) => t.classCode))];
+    const singleClass = classes.length === 1 && classes[0];
+    const title = singleClass ? "Klasse " + singleClass : tables.length ? "Bordoversikt" : "Lagrede økter";
+    $("browserTitle").textContent = title;
+    document.title = title + " · Kafédialog";
+    $("browserSubtitle").textContent = tables.length
+      ? total + " opptak fordelt på " + tables.length + " bord"
+      : "Velg økten du vil åpne.";
+    const match = target && tables.find((t) => t.classCode === target.classCode &&
+      (!target.number || t.number === target.number));
+    if (target && tables.length && !match)
+      problems.unshift("Fant ingen filer fra " +
+        (target.number ? "bord " + target.number + " i " : "") + "klasse " + target.classCode +
+        ". Velg et annet bord eller legg til flere filer.");
+    notice(problems);
+    const previous = desk && tables.find((t) => t.key === desk.key);
+    workspace.hidden = !tables.length;
+    const focusDesk = match || previous || (target ? null : tables[0]);
+    if (match) target = null;
+    showDesk(focusDesk);
+    showProjects(result.projects);
+    $("browserTitle").scrollIntoView({ block: "nearest" });
+    if (!tables.length && result.projects.length === 1 && !problems.length)
+      await openProject(result.projects[0]);
+  }
+
+  function showProjects(projects) {
+    const box = $("readyProjects");
+    box.hidden = !projects.length;
+    box.replaceChildren(el("h2", "", "Øktfiler"));
+    for (const item of projects) {
+      const row = el("div", "library-row"), info = el("div");
+      const open = el("button", "", "Åpne øktfil");
+      info.append(el("strong", "", item.session.title),
+        el("p", "", item.file.name + " · " + clock(item.session.duration)));
+      open.onclick = () => run(() => openProject(item));
+      row.append(info, open);
+      box.append(row);
+    }
+  }
+  async function openProject(item) {
+    progress("Kontrollerer øktfilen …");
+    const project = await verified(item);
+    let saved = true;
+    try { await storeImported(project); } catch { saved = false; }
+    review(project, saved);
+  }
+
+  function showDesk(next) {
+    desk = next;
+    const list = $("deskList");
+    list.replaceChildren();
+    let previousClass, lastNumber = 0;
+    const several = new Set(tables.map((t) => t.classCode)).size > 1;
+    for (const table of tables) {
+      if (previousClass !== table.classCode) {
+        previousClass = table.classCode;
+        lastNumber = 0;
+        if (several) list.append(el("strong", "class-divider",
+          previousClass ? "Klasse " + previousClass : "Lokale opptak"));
+      }
+      // Only show gaps inside a known class. An import of just board 8
+      // carries no information about recordings at the other seven tables.
+      if (previousClass && lastNumber && table.number > lastNumber + 1) {
+        for (let n = lastNumber + 1; n < table.number; n++) {
+          const gap = el("div", "desk-choice empty-desk");
+          gap.append(el("span", "", "Bord " + n), el("small", "", "Ingen filer"));
+          list.append(gap);
+        }
+      }
+      lastNumber = table.number;
+      const button = el("button", "desk-choice");
+      button.dataset.table = table.number || "";
+      button.setAttribute("aria-pressed", String(table === desk));
+      button.append(el("span", "", table.label), el("small", "", count(table) + " opptak"));
+      button.onclick = () => {
+        target = null;
+        showDesk(table);
+        list.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        if (matchMedia("(max-width: 740px)").matches)
+          detail.scrollIntoView({ block: "nearest" });
+      };
+      list.append(button);
+    }
+    $("trackOptions").hidden = !desk;
+    $("attempts").hidden = true;
+    clearSync();
+    if (!desk) {
+      attempt = null;
+      $("deskTitle").textContent = "Velg bord";
+      $("roundStamp").textContent = "";
+      $("roundHelp").textContent = "Velg et bord i oversikten for å se opptakene.";
+      return;
+    }
+    showRound(desk.rounds.find((r) => r.key === currentRound.get(desk.key)) || desk.rounds[0]);
+  }
+
+  function showRound(round) {
+    attempt = round;
+    currentRound.set(desk.key, round.key);
+    const { tracks, expected } = round;
+    $("deskTitle").textContent = desk.label;
+    $("roundStamp").textContent = day(round.created) + " · " + stamp(round.created);
+    const attempts = $("attempts");
+    attempts.hidden = desk.rounds.length === 1;
+    attempts.replaceChildren();
+    if (!attempts.hidden) {
+      attempts.append(el("strong", "", "Velg runde"));
+      const choices = el("div", "attempt-list");
+      for (const [i, r] of desk.rounds.entries()) {
+        const btn = el("button", "attempt");
+        btn.setAttribute("aria-pressed", String(round === r));
+        btn.append(el("span", "", "Runde " + (desk.rounds.length - i)),
+          el("small", "", stamp(r.created) + " · " + clock(Math.max(...r.tracks.map((t) => t.session.duration)))));
+        btn.title = r.tracks.map((t) => person(t).name).join(", ");
+        btn.onclick = () => {
+          showRound(r);
+          attempts.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+        };
+        choices.append(btn);
+      }
+      attempts.append(choices);
+    }
+    const ambiguous = tracks.length > (expected || 4) ||
+      (!round.shared && desk.classCode && tracks.length > 1 &&
+        !tracks.every((t) => Number.isFinite(person(t).syncAt)) &&
+        Math.max(...tracks.map((t) => t.session.created)) >
+          Math.min(...tracks.map((t) => t.session.created + t.session.duration * 1000))) ||
+      new Set(tracks.map((t) => person(t).name.trim().toLocaleLowerCase("nb"))).size < tracks.length;
+    if (!selected.has(round.key)) selected.set(round.key, new Set(ambiguous ? [] : tracks.map(uid)));
+    const help = $("roundHelp");
+    help.classList.toggle("caution", ambiguous || (expected && tracks.length < expected));
+    help.textContent = ambiguous
+      ? "Det kan være flere forsøk her. Kryss av for opptakene som hører sammen."
+      : expected && tracks.length < expected
+        ? "Fant " + tracks.length + " av " + expected + " forventede opptak. Du kan åpne dem nå eller legge til flere filer."
+        : "Velg opptakene du vil se sammen.";
+    $("recordings").replaceChildren(...tracks.map(trackRow));
+    updateSelection();
+    offerSavedTracks(round);
+  }
+
+  function trackRow(item) {
+    const p = person(item), row = el("div", "recording-row");
+    const label = el("label", "recording-label"), input = el("input");
+    input.type = "checkbox";
+    input.checked = selected.get(attempt.key).has(p.id);
+    input.setAttribute("aria-label", "Ta med " + p.name + " · " + (item.file?.name || "lokalt spor"));
+    input.onchange = () => {
+      const selection = selected.get(attempt.key);
+      if (input.checked) selection.add(p.id);
+      else selection.delete(p.id);
+      updateSelection();
+    };
+    const text = el("span", "track-identity");
+    text.append(el("strong", "", p.name),
+      el("small", "", item.file?.name || "Fra et tidligere åpnet prosjekt"));
+    if (p.interrupted) text.append(el("small", "interrupted", "Avbrutt opptak"));
+    const duration = el("span", "track-duration", clock(p.end - p.offset));
+    duration.title = "Opptaket startet " + stamp(item.session.created);
+    label.append(input, text, duration);
+    const preview = el("button", "preview-track");
+    preview.append(icon("play"));
+    preview.title = "Forhåndsvis " + p.name;
+    preview.setAttribute("aria-label", preview.title);
+    preview.onclick = () => run(async () => {
+      progress("Kontrollerer opptaket …");
+      const s = await verified(item);
+      $("previewName").textContent = p.name;
+      previewUrl = URL.createObjectURL(s.people[0].blob);
+      $("previewVideo").src = previewUrl;
+      $("previewDialog").showModal();
+    });
+    row.append(label, preview);
+    return row;
+  }
+  $("previewDialog").onclose = () => {
+    const video = $("previewVideo");
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  };
+
+  function clearSync() {
+    for (const video of $("syncTools").querySelectorAll("video")) video.pause();
+    for (const url of previewUrls) URL.revokeObjectURL(url);
+    previewUrls.clear();
+    $("syncTools").replaceChildren();
+  }
+  function updateSelection() {
+    const items = picked(), n = items.length;
+    const all = n === attempt.tracks.length;
+    $("selectionCount").textContent = n + " av " + attempt.tracks.length + " valgt";
+    $("selectTracks").textContent = all ? "Fjern valg" : "Velg alle";
+    $("selectTracks").onclick = () => {
+      selected.set(attempt.key, new Set(all ? [] : attempt.tracks.map(uid)));
+      for (const box of $("recordings").querySelectorAll("input")) box.checked = !all;
+      updateSelection();
+      $("selectTracks").focus({ preventScroll: true });
+    };
+    choose.disabled = !n;
+    choose.replaceChildren(icon("play"), n > 1 ? "Åpne " + n + " opptak sammen" : "Åpne opptak");
+    const marks = items.every((t) => Number.isFinite(person(t).syncAt));
+    const sync = $("syncInfo");
+    sync.textContent = n < 2 ? "" : marks ? "Felles synkmerke" :
+      attempt.shared ? "Felles start" : "Sjekk synkroniseringen";
+    clearSync();
+    if (n > 1) {
+      const adjust = el("button", "subtle", "Juster synkmerker");
+      adjust.onclick = () => run(async () => {
+        const sessions = await verifyPicked();
+        adjust.remove();
+        manualSync({ sessions }, $("syncTools"), (table) => run(() => openTable(table)), previewUrls);
+      });
+      $("syncTools").append(adjust);
+    }
+  }
+
+  // A late arrival can be combined with a previous review, but a teacher's
+  // explicit selection always wins. Never put a deselected track back silently.
+  async function offerSavedTracks(round) {
+    const box = $("previousTracks");
+    box.hidden = true;
+    box.replaceChildren();
+    const group = round.tracks[0].session.group;
+    const current = new Set(round.tracks.map(uid));
+    const previous = (await listSessions().catch(() => [])).filter((s) =>
+      s.group === group && !s.manualSync && s.sourceTracks?.some(({ person }) =>
+        !current.has(person.id)) && s.sourceTracks.every((t) =>
+        t.sharedStart === round.tracks[0].session.sharedStart));
+    if (attempt !== round || !previous.length) return;
+    const add = el("button", "", "Hent flere spor fra samme runde på denne maskinen");
+    add.onclick = () => run(async () => {
+      const result = await addPreviousTracks({
+        project: { group }, sessions: round.tracks.map((t) => t.session),
+      }, previous, restore);
+      for (const s of result.sessions) {
+        const id = s.people[0].id;
+        if (current.has(id)) continue;
+        round.tracks.push({ file: null, session: s });
+        selected.get(round.key).add(id);
+      }
+      showDesk(desk);
+    });
+    box.append(add);
+    box.hidden = false;
+  }
+
+  async function verifyPicked() {
+    const items = picked(), sessions = [];
+    for (const item of items) {
+      progress("Kontrollerer opptak " + (sessions.length + 1) + " av " + items.length + " …");
+      try {
+        sessions.push(await verified(item));
+      } catch (e) {
+        throw Error(e.message + " Fjern krysset ved filen for å åpne resten.");
+      }
+    }
+    return sessions;
+  }
+
+  async function openTable(table) {
+    clearSync();
+    progress("Åpner opptakene sammen …");
+    const key = collectionKey(table.sessions);
+    const saved = (await listSessions().catch(() => [])).find((s) => s.collectionKey === key);
+    let project = temporary.get(key) || table.project;
+    let stored = false;
+    if (saved) {
+      try { project = await restore(saved.id); stored = true; }
+      catch { throw Error("Kunne ikke åpne den lagrede versjonen. Kontroller økten i denne nettleseren."); }
+    } else {
+      project.collectionKey = key;
+      project.sourceTracks = sourceMetadata(table.sessions);
+      project.manualSync = !!table.manual;
+      try {
+        await storeImported(project);
+        stored = true;
+        temporary.delete(key);
+      } catch { temporary.set(key, project); }
+    }
+    const hint = [
+      table.sessions.length > 1 && (table.marked
+        ? "Synkronisert med felles merke." : table.commonStart
+          ? "Synkronisert med felles start." : ""),
+      ...table.warnings,
+    ].filter(Boolean).join(" ");
+    returnTo = choose;
+    review(project, stored, hint);
+  }
+  choose.onclick = () => run(async () => {
+    const sessions = await verifyPicked();
+    if (sessions.length) await openTable({ sessions, ...collectTracks(sessions) });
+  });
+  initial();
+  return {
+    loaded: () => tables.length > 0,
+    pause() {
+      for (const v of $("syncTools").querySelectorAll("video")) v.pause();
+    },
+    resume() {
+      if (!returnTo || !attempt) return;
+      updateSelection();
+      returnTo.focus({ preventScroll: true });
+      returnTo = null;
+      $("deskTitle").scrollIntoView({ block: "nearest" });
+    },
+  };
+}
+
+function manualSync(table, wrap, open, previewUrls) {
+  if (table.sessions.length < 2) return;
+  const details = el("details"),
+    fields = [];
+  details.append(
+    el("summary", "", "Juster synkmerker"),
+    el(
+      "p",
+      "",
+      "Finn samme lyd eller bevegelse i hvert opptak. Stans videoen der og velg «Sett merke her».",
+    ),
+  );
+  for (const s of table.sessions) {
+    const p = s.people[0],
+      row = el("div", "library-row"),
+      video = el("video"),
+      label = el("label", "", p.name + " · sekunder inn i opptaket"),
+      input = el("input"),
+      set = el("button", "subtle", "Sett merke her");
+    video.controls = true;
+    video.preload = "none";
+    video.width = 180;
+    video.setAttribute("aria-label", "Opptak fra " + p.name);
+    input.type = "number";
+    input.step = "any";
+    input.min = "0";
+    input.max = String(Math.max(0, p.end - p.offset));
+    input.required = true;
+    if (Number.isFinite(p.syncAt))
+      input.value = (p.syncAt - p.offset).toFixed(3);
+    set.onclick = () => {
+      video.pause();
+      input.value = Math.min(video.currentTime, Number(input.max)).toFixed(3);
+      input.focus();
+    };
+    label.append(input);
+    row.append(video, label, set);
+    details.append(row);
+    fields.push({ s, p, input, video });
+  }
+  details.ontoggle = () => {
+    if (!details.open) {
+      for (const { video } of fields) video.pause();
+      return;
+    }
+    for (const { p, video } of fields) {
+      if (video.getAttribute("src")) continue;
+      video.src = URL.createObjectURL(p.blob);
+      previewUrls.add(video.src);
+    }
+  };
+  const apply = el("button", "", "Åpne med disse synkmerkene");
+  apply.onclick = async () => {
+    for (const { input } of fields) if (!input.reportValidity()) return;
+    const sessions = fields.map(({ s, p, input, video }) => {
+      video.pause();
+      return {
+        ...s,
+        people: [{ ...p, syncAt: p.offset + input.valueAsNumber }],
+      };
+    });
+    details.open = false;
+    await open({ sessions, ...collectTracks(sessions), manual: true });
+  };
+  details.append(apply);
+  wrap.append(details);
+  details.open = true;
+}

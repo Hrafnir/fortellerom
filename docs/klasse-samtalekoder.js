@@ -4,8 +4,8 @@ import {
   isCodePart,
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
-import { el } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=sky3";
+import { el, icon } from "./view.js";
+import { setupDelivery } from "./klasse-levering.js?v=bord1";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";
@@ -194,6 +194,9 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         : "Bare lokal lagring");
     $("conversationClass").classList.toggle("local-only", !set.cloud);
     $("classCodeDisplay").textContent = set.classCode;
+    // Keep classroom codes in the URL fragment, never send names or room keys.
+    const reviewLink = "./kafe.html?v=bord1#samle/" + set.classCode;
+    $("reviewDownloads").href = reviewLink;
     $("conversationSets").replaceChildren(
       ...visible.map((item) => new Option(setLabel(item), item.id)),
     );
@@ -210,12 +213,21 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
           el("small", "", "Bordkode"),
           el("code", "group-share-code", t.code.slice(-4)),
         );
-        const open = el("a", "", "Åpne bord " + t.number);
+        const open = el("a", "pupil-at-table", "Elevlenke");
+        open.setAttribute("aria-label", "Åpne bord " + t.number + " som elev");
         open.dataset.pupilLink = t.code;
         open.href = pupilURL(t.code, set.cloud);
         open.target = "_blank";
         open.rel = "noopener noreferrer";
-        row.append(heading, code, open);
+        const review = el("a", "review-table");
+        review.href = reviewLink + "/" + t.number;
+        review.target = "_blank";
+        review.rel = "noopener";
+        review.setAttribute("aria-label", "Se opptak fra bord " + t.number);
+        review.append(icon("play"), "Se opptak");
+        const actions = el("div", "table-links");
+        actions.append(review, open);
+        row.append(heading, code, actions);
         if (set.cloud) {
           const state = el("small", "table-delivery", "Henter status …");
           state.id = "tableDelivery" + t.number;

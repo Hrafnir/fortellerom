@@ -14,7 +14,7 @@ import {
   decodeSession,
   newSession,
 } from "../docs/kafe-store.js";
-import { initialShot, shotAt, validShot } from "../docs/kafe-cut.js";
+import { initialShot, reviewShot, shotAt, validShot } from "../docs/kafe-cut.js";
 
 function pupil(id, group, start, syncAt) {
   const s = newSession("Naturfag · Bord 1");
@@ -34,6 +34,27 @@ function pupil(id, group, start, syncAt) {
   return s;
 }
 const file = (s) => new File([encodeSession(s)], s.people[0].name + ".kafe");
+
+test("camera-only review fits one to four tracks and leaves room for used boards", () => {
+  const people = [];
+  for (const id of ["A", "B", "C", "D"]) {
+    people.push(pupil(id, "bord", 100).people[0]);
+    const shot = reviewShot(people);
+    assert.ok(validShot(shot, people));
+    for (const box of shot.boxes) {
+      assert.ok(box.size > 0.45);
+      for (const other of shot.boxes) {
+        if (box !== other)
+          assert.ok(Math.abs(box.x - other.x) >= box.size || Math.abs(box.y - other.y) >= box.size);
+      }
+    }
+  }
+  people[1].history[0].image = "photo";
+  assert.deepEqual(reviewShot(people), initialShot(people));
+  people[1].history[0].image = null;
+  people[2].drawings.push({ t: 1 });
+  assert.deepEqual(reviewShot(people), initialShot(people));
+});
 
 test("four checked pupil tracks stay in sync with all four cameras in the exported project", async () => {
   const sessions = ["A", "B", "C", "D"].map((id, index) => ({

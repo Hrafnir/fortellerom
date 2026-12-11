@@ -12,7 +12,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js";
 import { seatPlanner } from "./klasse-plassering.js?v=sky2";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=sky3";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=bord1";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";

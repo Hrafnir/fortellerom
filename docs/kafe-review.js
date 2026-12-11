@@ -1,12 +1,12 @@
 import { clock } from "./project.js";
-import { el } from "./view.js";
+import { el, icon } from "./view.js";
 import {
   encodeCheckedSession,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=sky2";
-import { initialShot, shotAt } from "./kafe-cut.js?v=sky2";
-import { makeStage } from "./kafe-stage.js";
+} from "./kafe-store.js?v=bord1";
+import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
+import { makeStage } from "./kafe-stage.js?v=bord1";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +16,7 @@ export function openReview(s, { persist, status, onExit }) {
   const canvas = $("filmCanvas"),
     slider = $("timeline"),
     edit = (s.edit ||= {
-      cuts: [initialShot(s.people)],
+      cuts: [reviewShot(s.people)],
       start: 0,
       end: s.duration,
       clips: [],
@@ -91,7 +91,7 @@ export function openReview(s, { persist, status, onExit }) {
       for (const b of $("trackList").children)
         b.setAttribute(
           "aria-pressed",
-          String(!shot.boardFront && b.dataset.id === p.id),
+          String(b.dataset.id === p.id),
         );
       $("boardFront").setAttribute("aria-pressed", String(shot.boardFront));
       $("cameraSize").value = Math.round(
@@ -105,7 +105,7 @@ export function openReview(s, { persist, status, onExit }) {
   function render(force = false) {
     const shot = current();
     stage.sync(position, playing, force, shot);
-    stage.draw(position, shot);
+    stage.draw(position, shot, !playing && position === 0);
     display();
   }
   function pause() {
@@ -201,7 +201,9 @@ export function openReview(s, { persist, status, onExit }) {
   }
   $("trackList").replaceChildren(
     ...s.people.map((p) => {
-      const b = el("button", "", p.name + " fremst");
+      const b = el("button");
+      b.append(icon("mic"), p.name);
+      b.title = "Hør " + p.name + " og vis kameraet fremst";
       b.dataset.id = p.id;
       b.onclick = () => {
         const shot = structuredClone(current());
@@ -298,7 +300,8 @@ export function openReview(s, { persist, status, onExit }) {
         y >= bounds.y &&
         y <= bounds.y + bounds.height &&
         person(b.id).blob &&
-        position >= person(b.id).offset &&
+        (position >= person(b.id).offset ||
+          (!playing && position === 0 && person(b.id).offset <= 1)) &&
         position < person(b.id).end
       );
     });

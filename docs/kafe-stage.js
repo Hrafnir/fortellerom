@@ -96,7 +96,7 @@ export function makeStage(s, canvas, repaint, mediaError) {
       height: b.size,
     };
   }
-  function draw(t, override) {
+  function draw(t, override, firstFrame = false) {
     const shot = override || shotAt(s.edit.cuts, t),
       focus = s.people.find((p) => p.id === shot.focus),
       id = imageAt(focus, t),
@@ -112,7 +112,10 @@ export function makeStage(s, canvas, repaint, mediaError) {
     if (shot.boardFront) return;
     for (const b of shot.boxes) {
       const source = videos.get(b.id);
-      if (!source || t < source.p.offset || t >= source.p.end) continue;
+      // At rest show the first frame for cameras that started a fraction
+      // later. Playback and exported movies always keep the actual offsets.
+      if (!source || t >= source.p.end ||
+          (t < source.p.offset && !(firstFrame && source.p.offset - t <= 1))) continue;
       const bounds = boxRect(b);
       const x = bounds.x * w,
         y = bounds.y * h,

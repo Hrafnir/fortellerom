@@ -298,7 +298,7 @@ export function setupDelivery({
         : "") +
       "Når du kvitterer, stenger innleveringen og alle serverkopiene for denne klassen slettes.";
     status(
-      "Pakk ut ZIP-filen og velg .kafe-filene under «Samle elevfilene etterpå».",
+      "Velg «Åpne nedlastet økt» for å kontrollere ZIP-filen og gjennomgå ett bord om gangen.",
     );
   }
   function showManifest(data) {
@@ -352,7 +352,7 @@ export function setupDelivery({
             " · " + sizeText(u.stored) + " av " + sizeText(u.bytes),
         );
       $("tableDelivery" + table.number).textContent = [
-        count + (expected ? " av " + expected : "") + " opptak mottatt",
+        count + " opptak" + (expected ? " · " + expected + (expected === 1 ? " plass" : " plasser") : ""),
         ...details,
       ].join(" · ");
     }

@@ -299,9 +299,6 @@ progress {
 .conversation-row .table-task {
   color: var(--ink);
   grid-column: 1 / -1;
-  border-top: 1px solid var(--line);
-  padding-top: 0.3rem;
-  margin-top: 0.15rem;
 }
 .picture-files {
   list-style: none;
@@ -682,6 +679,32 @@ progress {
   justify-self: start;
   font-size: 0.9rem;
 }
+.review-download { gap: 0.55rem; }
+.review-download:hover { background: #295e50; }
+.table-links {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-block: 0.35rem;
+  flex-wrap: wrap;
+}
+.table-links a { color: var(--accent); }
+.table-links .review-table {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  border: 1px solid #c2d8cc;
+  background: #edf5ee;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+.table-links .review-table:hover { background: #dceee0; }
+.table-links .review-table .ico { width: 15px; height: 15px; }
+.table-links .pupil-at-table { font-size: 0.83rem; }
+.conversation-row > :first-child { min-width: 0; }
 .conversation-digits {
   grid-column: 2;
   grid-row: 1 / 3;

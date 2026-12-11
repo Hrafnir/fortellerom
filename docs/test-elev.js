@@ -950,7 +950,7 @@ $("downloadPractice").onclick = async () => {
       ? "Nedlastingen av sikkerhetskopien er startet."
       : local
         ? "Gi elevfilen til læreren. Alle ved bordet leverer hver sin fil."
-        : "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
+        : "Velg «Åpne nedlastet økt» i klasserommet for å se opptaket.";
   } catch (e) {
     $("replayMessage").textContent = e.message;
   } finally {

@@ -1,28 +1,22 @@
-import {
-  collectFiles,
-  collectTracks,
-  collectionKey,
-  roundLabel,
-  sourceMetadata,
-  addPreviousTracks,
-} from "./kafe-samle.js?v=sky2";
+import { roundLabel } from "./kafe-samle.js?v=sky2";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=bord1";
 import { copyLibrary } from "./kafe-elevfil.js?v=sky2";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js";
 import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js?v=sky2";
+import { openReview } from "./kafe-review.js?v=bord1";
 import {
   listSessions,
   restore,
-  decodeSession,
-  storeImported,
   deleteSession,
-} from "./kafe-store.js?v=sky2";
+} from "./kafe-store.js?v=bord1";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
+const code = cleanCode(location.hash.slice(1));
+const liveRoom = validCode(code) || new URLSearchParams(location.search).has("rom");
 const copies = copyLibrary($("pupilCopies"));
 function status(t) {
   $("status").textContent = t;
@@ -31,10 +25,12 @@ function page(id) {
   for (const view of ["home", "host", "student", "review"])
     $(view).hidden = view !== id;
   $("pupilCopies").hidden = id === "host" || id === "review";
+  $("roomHeading").hidden = id === "review" || (id === "home" && !liveRoom);
 }
 async function library() {
   try {
     const sessions = (await listSessions()).filter((s) => !s.pupilCopy);
+    $("savedProjects").hidden = !sessions.length;
     $("savedList").replaceChildren(
       ...sessions.map((s) => {
         const row = el("div", "library-row"),
@@ -85,9 +81,6 @@ async function library() {
         return row;
       }),
     );
-    if (!sessions.length)
-      $("savedList").textContent =
-        "Økter du tar opp eller åpner, lagres i denne nettleseren.";
   } catch {
     $("savedList").textContent =
       "Nettleseren tillater ikke lokal øktlagring. Du kan fortsatt åpne en øktfil.";
@@ -98,18 +91,22 @@ function home() {
   status("");
   page("home");
   library();
+  browser?.resume();
 }
-function review(session, persist) {
+function review(session, persist, hint) {
   room = null;
-  for (const video of $("collectionReport").querySelectorAll("video"))
-    video.pause();
+  browser?.pause();
+  $("reviewPeople").textContent = session.people.map((p) => p.name).join(" · ");
+  $("exitReview").textContent = browser?.loaded() ? "Tilbake til bordene" : "Tilbake";
   page("review");
   status(
     persist === false
       ? "Lokal lagring mislyktes. Last ned øktfilen før du lukker siden."
-      : "Velg en elev for å se og høre elevens spor.",
+      : hint || "Velg en elev for å se og høre elevens spor.",
   );
   openReview(session, { persist, status, onExit: home });
+  $("reviewTitle").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 $("hostForm").onsubmit = (e) => {
   e.preventDefault();
@@ -156,235 +153,9 @@ for (const button of document.querySelectorAll(".leave"))
 window.addEventListener("beforeunload", (e) => {
   if (room?.busy()) e.preventDefault();
 });
-$("openArchive").onclick = () => $("archive").click();
-$("collect").onclick = () => $("individualFiles").click();
-const previewUrls = new Set();
-// Used only when the browser refuses durable local storage.
-const temporaryTables = new Map();
 
-function manualSync(table, wrap, open) {
-  if (table.sessions.length < 2) return;
-  const details = el("details"),
-    fields = [];
-  details.append(
-    el("summary", "", "Juster synkmerker"),
-    el(
-      "p",
-      "",
-      "Finn samme lyd eller bevegelse i hvert opptak. Stans videoen der og velg «Sett merke her».",
-    ),
-  );
-  for (const s of table.sessions) {
-    const p = s.people[0],
-      row = el("div", "library-row"),
-      video = el("video"),
-      label = el("label", "", p.name + " · sekunder inn i opptaket"),
-      input = el("input"),
-      set = el("button", "subtle", "Sett merke her");
-    video.controls = true;
-    video.preload = "none";
-    video.width = 180;
-    video.setAttribute("aria-label", "Opptak fra " + p.name);
-    input.type = "number";
-    input.step = "any";
-    input.min = "0";
-    input.max = String(Math.max(0, p.end - p.offset));
-    input.required = true;
-    if (Number.isFinite(p.syncAt))
-      input.value = (p.syncAt - p.offset).toFixed(3);
-    set.onclick = () => {
-      video.pause();
-      input.value = Math.min(video.currentTime, Number(input.max)).toFixed(3);
-      input.focus();
-    };
-    label.append(input);
-    row.append(video, label, set);
-    details.append(row);
-    fields.push({ s, p, input, video });
-  }
-  details.ontoggle = () => {
-    if (!details.open) {
-      for (const { video } of fields) video.pause();
-      return;
-    }
-    for (const { p, video } of fields) {
-      if (video.getAttribute("src")) continue;
-      video.src = URL.createObjectURL(p.blob);
-      previewUrls.add(video.src);
-    }
-  };
-  const apply = el("button", "", "Åpne med disse synkmerkene");
-  apply.onclick = async () => {
-    for (const { input } of fields) if (!input.reportValidity()) return;
-    const sessions = fields.map(({ s, p, input, video }) => {
-      video.pause();
-      return {
-        ...s,
-        people: [{ ...p, syncAt: p.offset + input.valueAsNumber }],
-      };
-    });
-    details.open = false;
-    await open({ sessions, ...collectTracks(sessions), manual: true });
-  };
-  details.append(apply);
-  wrap.append(details);
-}
-
-async function collectBatch(files) {
-  const { tables, warnings } = await collectFiles(files, decodeSession);
-  const report = $("collectionReport");
-  for (const url of previewUrls) URL.revokeObjectURL(url);
-  previewUrls.clear();
-  report.replaceChildren(el("h3", "", "Samlede elevfiler"));
-  report.hidden = false;
-  for (const text of warnings) report.append(el("p", "", text));
-  const existing = new Map();
-  let saved = [];
-  try {
-    saved = await listSessions();
-    for (const s of saved)
-      if (s.collectionKey) existing.set(s.collectionKey, s.id);
-  } catch {}
-  saved.push(...temporaryTables.values());
-  async function save(table) {
-    const s = table.project,
-      key = collectionKey(table.sessions);
-    if (existing.has(key)) return existing.get(key);
-    s.collectionKey = key;
-    s.sourceTracks = sourceMetadata(table.sessions);
-    s.manualSync = !!table.manual;
-    try {
-      await storeImported(s);
-      existing.set(key, s.id);
-      temporaryTables.delete(key);
-      return s.id;
-    } catch {
-      temporaryTables.set(key, s);
-      return null;
-    }
-  }
-  async function open(table) {
-    try {
-      const id = await save(table);
-      review(id ? await restore(id) : table.project, !!id);
-      status(
-        [
-          table.project.people.length +
-            " elevspor. " +
-            (table.marked
-              ? "Synkronisert etter felles synkmerke."
-              : table.commonStart
-                ? "Synkronisert etter gruppens felles start."
-                : table.project.people.length > 1
-                  ? "Kontroller plasseringen på tidslinjen."
-                  : ""),
-          ...table.warnings,
-          table.manual &&
-            "Den opprinnelige versjonen med eventuelle notater og filmklipp ligger fortsatt i øktlisten.",
-          ...warnings,
-          !id &&
-            "Lagring i nettleseren mislyktes. Last ned øktfilen før du lukker fanen.",
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
-    } catch (e) {
-      status(e.message);
-    }
-  }
-  const handled = [];
-  for (const incoming of tables) {
-    let table;
-    try {
-      table = await addPreviousTracks(incoming, saved, (id) => {
-        for (const item of temporaryTables.values())
-          if (item.id === id) return item;
-        return restore(id);
-      });
-    } catch {
-      report.append(
-        el(
-          "p",
-          "",
-          incoming.project.title +
-            " – Kunne ikke lese tidligere spor fra dette bordet. Velg alle elevfilene fra runden på nytt.",
-        ),
-      );
-      continue;
-    }
-    if (
-      !existing.has(collectionKey(table.sessions)) &&
-      saved.some((s) => s.group === table.project.group && s.collectionKey)
-    ) {
-      table.warnings.push(
-        "En ny versjon samler elevsporene. Tidligere notater og filmklipp ligger i den forrige versjonen i øktlisten.",
-      );
-    }
-    handled.push(table);
-    const wrap = el("section", "collection-table"),
-      p = table.project;
-    wrap.append(
-      el("h4", "", [p.title, roundLabel(p)].filter(Boolean).join(" · ")),
-      el("p", "", p.people.map((v) => v.name).join(", ")),
-    );
-    for (const msg of table.warnings) wrap.append(el("p", "", msg));
-    const btn = el("button", "", "Åpne bordet");
-    btn.onclick = () => open(table);
-    wrap.append(btn);
-    manualSync(table, wrap, open);
-    report.append(wrap);
-    if (!(await save(table)))
-      wrap.append(
-        el(
-          "p",
-          "",
-          "Åpne bordet og last ned øktfilen før du lukker fanen. Nettleseren kunne ikke lagre prosjektet.",
-        ),
-      );
-  }
-  const add = el("button", "subtle", "Legg til flere elevfiler");
-  add.onclick = () => $("collect").click();
-  report.append(add);
-  if (handled.length === 1 && tables.length === 1) await open(handled[0]);
-  else {
-    await library();
-    status(
-      handled.length
-        ? handled.length + " bordprosjekter er klare."
-        : "Ingen lesbare elevfiler. Se filoversikten.",
-    );
-    report.scrollIntoView({ block: "nearest" });
-  }
-}
-
-async function importFiles(e, multi) {
-  const files = [...e.target.files];
-  e.target.value = "";
-  if (!files.length) return;
-  try {
-    if (multi) {
-      $("collect").disabled = true;
-      status("Kontrollerer elevfilene …");
-      await collectBatch(files);
-      return;
-    }
-    const s = await decodeSession(files[0]);
-    let persisted = true;
-    try {
-      await storeImported(s);
-    } catch {
-      persisted = false;
-    }
-    review(s, persisted);
-  } catch (err) {
-    status(err.message);
-  } finally {
-    if (multi) $("collect").disabled = false;
-  }
-}
-$("archive").onchange = (e) => importFiles(e, false);
-$("individualFiles").onchange = (e) => importFiles(e, true);
-const code = cleanCode(location.hash.slice(1));
+$("roomSetup").hidden = !liveRoom;
+$("deskBrowser").hidden = liveRoom;
 if (validCode(code)) $("joinCode").value = formatCode(code);
+const browser = liveRoom ? null : setupRecordingBrowser(review);
 home();
-if (location.hash === "#samle") $("collect").focus();

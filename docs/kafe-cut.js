@@ -15,6 +15,22 @@ export function initialShot(people) {
     })),
   };
 }
+// Imported pupil tracks often contain no board activity at all. Use the
+// available space for the cameras, preserving authored cuts and board views.
+export function reviewShot(people) {
+  const shot = initialShot(people);
+  if (people.length > 4 || people.some((p) =>
+    p.drawings?.length || p.history?.some((h) => h.image))) return shot;
+  const size = people.length === 1 ? MAX_SIZE : 0.465;
+  shot.boxes = people.map((p, i) => ({
+    id: p.id,
+    x: people.length === 1 || (people.length === 3 && i === 2)
+      ? (1 - size) / 2 : 0.025 + (i % 2) * 0.485,
+    y: people.length <= 2 ? (1 - size) / 2 : 0.025 + Math.floor(i / 2) * 0.485,
+    size,
+  }));
+  return shot;
+}
 export function shotAt(cuts, t) {
   return cuts.findLast((c) => c.t <= t) || cuts[0];
 }
