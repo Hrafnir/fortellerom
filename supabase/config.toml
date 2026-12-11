@@ -1,0 +1,3 @@
+# Authentication is checked separately for teachers, active tables and the scheduler.
+[functions.kafedialog]
+verify_jwt = false

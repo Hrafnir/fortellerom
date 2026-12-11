@@ -23,7 +23,7 @@ export function joinStudent(code, name, status, copies) {
     images = [],
     chosen = null,
     opening = false;
-  let resolution = 360,
+  let resolution = 480,
     started = 0;
   $("teacherBanner").hidden = true;
   const hint = (t) => ($("studentHelp").textContent = t);
@@ -162,7 +162,7 @@ export function joinStudent(code, name, status, copies) {
       }
       if (msg.type === "welcome") {
         accepted = true;
-        resolution = msg.resolution || 360;
+        resolution = msg.resolution || 480;
         $("studentTitle").textContent = msg.title;
         $("ready").hidden = false;
         status("Du er inne i rommet.");

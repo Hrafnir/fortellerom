@@ -10,6 +10,8 @@ import { recordingOptions } from "./kafe-settings.js";
 import { makeBoard, drawBoard } from "./kafe-board.js";
 import { imageAt } from "./kafe-store.js";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js";
+import { pupilDelivery } from "./kafe-elevlevering.js";
+import { lookupTable, uploadSubmission } from "./kafe-sky.js";
 import { readBoard } from "./kafe-bord.js";
 import { createStartCode, readStartCode } from "./kafe-startkode.js";
 import { fetchGroupBoard, normalizeGroupCode } from "./kafe-gruppepakke.js";
@@ -25,11 +27,12 @@ pupilView({ practice: true });
 const invitation = new URLSearchParams(location.hash.slice(1)).get("gruppe");
 const local =
   new URLSearchParams(location.search).has("lokal") || invitation !== null;
-const copies = copyLibrary($("pupilCopies"));
+const delivery = local ? pupilDelivery(uploadSubmission) : null;
+const copies = copyLibrary($("pupilCopies"), delivery);
 let plan = {
   title: "Prøveøkt",
   group: crypto.randomUUID(),
-  resolution: 360,
+  resolution: 480,
   format: "auto",
   task: "Velg fjordbildet eller et eget bilde. Hva legger du merke til? Fortell kort, og marker gjerne noe på tavlen.",
   images: [],
@@ -112,28 +115,40 @@ let boardFile,
   downloaded,
   fetching,
   conversation,
+  cloudRoom,
   round,
   attendance = 0;
 if (local) {
-  document.title = "Lokalt elevopptak · Fortellerom";
+  document.title = "Kafédialog · Fortellerom";
   document.querySelector("h1").textContent = "Kafédialog";
-  $("student").setAttribute("aria-label", "Lokalt elevopptak");
+  $("student").setAttribute("aria-label", "Elevopptak");
   $("join").querySelector("h2").textContent = "Åpne bordet ditt";
   $("joinHelp").setAttribute("role", "status");
   $("name").parentElement.before($("localBoardPicker").content.cloneNode(true));
   $("joinPupil").before($("groupConnectionPicker").content);
+  // Enter must submit a normal join, never silently choose the offline fallback.
+  $("joinPupil").after($("submissionFallback"));
   const suggestedMethod = new URLSearchParams(location.search).get("modus");
   if (suggestedMethod === "direkte") $("joinMethod").value = "direct";
   if (suggestedMethod === "separat") $("joinMethod").value = "local";
   $("joinMethod").onchange = () => {
+    const pair =
+      !$("taskPicker").open &&
+      readConversationCode($("classCode").value + $("groupCode").value);
+    $("submissionInfo").hidden =
+      !pair?.cloud || !$("submissionFallback").hidden;
+    $("submissionInfo").textContent = pair?.cloud
+      ? "Du får en lokal kopi. Når du avslutter, sendes navn, lyd, video og tavle til læreren via privat lagring i Supabase. Serverkopien slettes når læreren kvitterer eller senest etter sju dager."
+      : "";
     $("ownPictureLabel").textContent =
       $("joinMethod").value === "local"
         ? "Bilder til tavlen (valgfritt)"
         : "Bilder å dele med gruppen (valgfritt)";
     $("methodHelp").textContent = {
-      auto: "PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.",
-      direct:
-        "Bruk samme nett og del en invitasjon og et svar ved bordet. Denne tilkoblingen krever bare elevsiden.",
+      auto: pair?.cloud
+        ? "Navnet ditt og tavlen deles med gruppen via Supabase. Dere starter sammen."
+        : "PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.",
+      direct: "Bruk samme nett og del en invitasjon og et svar ved bordet.",
       local:
         "Hver elev styrer sin egen tavle og starter sitt eget opptak på avtalt signal.",
     }[$("joinMethod").value];
@@ -158,6 +173,13 @@ if (local) {
   const packageInvite = normalizeGroupCode(invitation);
   const invited = quickInvite || packageInvite;
   setupCodePair(quickInvite, instructions);
+  function codesChanged() {
+    $("submissionFallback").hidden = true;
+    $("joinPupil").textContent = "Bli med";
+    if ($("ownPictureLabel")) $("joinMethod").onchange();
+  }
+  $("codePair").addEventListener("input", codesChanged);
+  $("codePair").addEventListener("paste", codesChanged);
   if (packageInvite) {
     code.value = packageInvite.match(/.{3}/g).join("-");
     task.open = true;
@@ -174,6 +196,7 @@ if (local) {
   if (invited) requestAnimationFrame(() => $("name").focus());
   function updateEntryMode() {
     fetching?.abort();
+    codesChanged();
     const usingFile = task.open && picker.open && fileInput.files.length > 0;
     $("codePair").hidden = task.open;
     $("classCode").disabled = $("groupCode").disabled = task.open;
@@ -320,6 +343,7 @@ $("join").onsubmit = async (e) => {
   const btn = $("joinPupil");
   if (btn.disabled) return;
   btn.disabled = true;
+  cloudRoom = undefined;
   $("ownPicturePanel").inert = true;
   if (local) $("boardFile").disabled = true;
   try {
@@ -329,11 +353,47 @@ $("join").onsubmit = async (e) => {
         task && $("filePicker").open && $("boardFile").files.length > 0;
       conversation = task ? null : readCodePair();
       if (conversation) {
+        if (conversation.cloud) {
+          const offline =
+            e.submitter === $("continueOffline") &&
+            !$("submissionFallback").hidden &&
+            $("continueOffline").value === conversation.code;
+          $("submissionFallback").hidden = true;
+          if (offline) {
+            $("joinMethod").value = "local";
+            $("joinMethod").onchange();
+          } else {
+            btn.textContent = "Sjekker innlevering …";
+            $("join").inert = true;
+            try {
+              const info = await lookupTable(conversation.code);
+              if (
+                !info.classId ||
+                !Number.isFinite(info.expires) ||
+                ![360, 480, 720].includes(info.resolution)
+              )
+                throw Error("Fikk ikke åpnet innleveringen.");
+              cloudRoom = { code: conversation.code, ...info };
+            } catch (error) {
+              $("submissionInfo").hidden = true;
+              $("lookupFailure").textContent =
+                (error.status === 404
+                  ? "Sjekk kodene med læreren. Innleveringen kan være stengt. "
+                  : "Sjekk nettet og kodene, og trykk «Prøv igjen». ") +
+                "Du kan også gjøre et eget opptak og gi .kafe-filen til læreren. Da deler dere ikke tavle.";
+              $("continueOffline").value = conversation.code;
+              $("submissionFallback").hidden = false;
+              return;
+            } finally {
+              $("join").inert = false;
+            }
+          }
+        }
         round = conversation;
         plan = {
           title: "Kafédialog · Bord " + conversation.number,
           group: conversation.group,
-          resolution: 360,
+          resolution: cloudRoom?.resolution ?? conversation.resolution ?? 480,
           format: "auto",
           images: [],
         };
@@ -347,9 +407,7 @@ $("join").onsubmit = async (e) => {
         const code = normalizeGroupCode($("code").value);
         if (!code) {
           $("code").focus();
-          throw Error(
-            "Sjekk oppgavekoden fra læreren. Den skal ha 12 tegn.",
-          );
+          throw Error("Sjekk oppgavekoden fra læreren. Den skal ha 12 tegn.");
         }
         if (downloaded?.code !== code) {
           const controller = new AbortController();
@@ -388,7 +446,8 @@ $("join").onsubmit = async (e) => {
     btn.disabled = false;
     $("ownPicturePanel").inert = false;
     if (local) $("boardFile").disabled = false;
-    btn.textContent = "Bli med";
+    btn.textContent =
+      local && !$("submissionFallback").hidden ? "Prøv igjen" : "Bli med";
   }
   if (local && !conversation && $("joinMethod").value === "local") {
     showRollCall(plan.names?.length || 3);
@@ -453,6 +512,15 @@ function enterDesk() {
   $("prompt").after($("ownPicturePanel"));
   const shared = local && $("joinMethod").value !== "local";
   if (conversation) {
+    const notice = $("submissionInfo");
+    $("myName").after(notice);
+    notice.hidden = false;
+    notice.textContent =
+      plan.resolution +
+      "p · " +
+      (cloudRoom
+        ? "Du får en lokal kopi. Når du avslutter, leveres navn, lyd, video og tavle privat til læreren via Supabase."
+        : "Lagres bare på din maskin. Gi .kafe-filen til læreren etterpå.");
     $("generatedCode").parentElement.hidden = true;
     $("prompt").previousElementSibling.textContent = "Bilder og tavle";
     $("prompt").textContent =
@@ -477,6 +545,7 @@ function enterDesk() {
     let sharedImages = [];
     groupDesk = openGroupDesk({
       group: round.group,
+      cloudRoom,
       code:
         conversation?.code ||
         (!$("code").disabled && downloaded?.code.match(/.{3}/g).join("-")),
@@ -691,6 +760,11 @@ function startRecording(shared) {
       : round?.group;
     copy = startCopy({
       ...plan,
+      delivery: cloudRoom && {
+        code: cloudRoom.code,
+        classId: cloudRoom.classId,
+        expires: cloudRoom.expires,
+      },
       ...(local && { group, expectedCount: shared?.count || round.count }),
       autoDownload: local,
       created: shared
@@ -809,7 +883,11 @@ async function finish() {
   $("student").hidden = true;
   $("replay").hidden = false;
   $("replayTitle").focus();
-  if (local)
+  if (session.delivery) {
+    $("downloadPractice").textContent = "Last ned sikkerhetskopi";
+    $("replayMessage").textContent =
+      "Sjekk at sikkerhetskopien ligger i Nedlastinger.";
+  } else if (local)
     $("replayMessage").textContent =
       "Gi .kafe-filen fra Nedlastinger til læreren. Du kan laste den ned igjen her.";
   if (person.interrupted)
@@ -822,9 +900,11 @@ $("downloadPractice").onclick = async () => {
   b.disabled = true;
   try {
     await downloadCopy(session);
-    $("replayMessage").textContent = local
-      ? "Gi elevfilen til læreren. Alle ved bordet leverer hver sin fil."
-      : "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
+    $("replayMessage").textContent = session.delivery
+      ? "Nedlastingen av sikkerhetskopien er startet."
+      : local
+        ? "Gi elevfilen til læreren. Alle ved bordet leverer hver sin fil."
+        : "Øktfilen kan åpnes under «Gjennomgå øktfil» i klasserommet.";
   } catch (e) {
     $("replayMessage").textContent = e.message;
   } finally {
@@ -833,9 +913,10 @@ $("downloadPractice").onclick = async () => {
 };
 window.addEventListener("beforeunload", (e) => {
   if (
-    recorder &&
-    !session &&
-    (recorder.state === "recording" || stoppedAt !== undefined)
+    delivery?.pending ||
+    (recorder &&
+      !session &&
+      (recorder.state === "recording" || stoppedAt !== undefined))
   ) {
     e.preventDefault();
     e.returnValue = "";

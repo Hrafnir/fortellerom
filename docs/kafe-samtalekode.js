@@ -20,8 +20,19 @@ function encode(value, length) {
 function decode(digits) {
   return [...digits].reduce((n, c) => n * 32 + alphabet.indexOf(c), 0);
 }
-export function createClassCode() {
-  return encode(randomIndex(32 ** 4), 4);
+const resolutions = [360, 480, 720];
+// The settings travel in the class code. A local session never needs a
+// network lookup, and the camera can be prepared even during an outage.
+function mode(resolution, cloud) {
+  if (!resolutions.includes(resolution) || typeof cloud !== "boolean")
+    throw Error("Velg videokvalitet og leveringsmåte.");
+  return resolutions.indexOf(resolution) + (cloud ? 3 : 0);
+}
+export function createClassCode(resolution = 480, cloud = false) {
+  return encode(
+    6 * randomIndex(Math.floor(32 ** 4 / 6)) + mode(resolution, cloud),
+    4,
+  );
 }
 export function isCodePart(value) {
   return (
@@ -39,12 +50,14 @@ function check(digits) {
       crc = ((crc << 1) ^ (crc & 16 ? 5 : 0)) & 31;
   }
   // Version the checksum so a former single code cannot open a different table.
-  return alphabet[crc ^ 1];
+  return alphabet[crc ^ 2];
 }
 export function createConversationCode(
   number,
   count = 0,
-  classCode = createClassCode(),
+  classCode,
+  resolution,
+  cloud = false,
 ) {
   if (
     !Number.isInteger(number) ||
@@ -53,7 +66,13 @@ export function createConversationCode(
     ![0, 1, 2, 3].includes(count)
   )
     throw Error("Velg et bord fra 1 til 10 med opptil tre elever.");
-  if (!isCodePart(classCode)) throw Error("Ugyldig klassekode.");
+  if (classCode === undefined) classCode = createClassCode(resolution, cloud);
+  if (
+    !isCodePart(classCode) ||
+    (resolution !== undefined &&
+      decode(classCode) % 6 !== mode(resolution, cloud))
+  )
+    throw Error("Ugyldig klassekode.");
   // Every table has its own residues modulo 40, so two tables in the
   // same class can never receive the same group code.
   const seat = (number - 1) * 4 + count;
@@ -69,11 +88,14 @@ export function readConversationCode(input) {
   if (check(digits) !== compact[7]) return null;
   const value = decode(digits.slice(4));
   if (value >= choices * variants) return null;
+  const settings = decode(digits.slice(0, 4)) % 6;
   return {
     code: compact.slice(0, 4) + "-" + compact.slice(4),
     group: "samtale/" + compact,
     number: 1 + (Math.floor(value / 4) % 10),
     count: value % 4 || undefined,
+    resolution: resolutions[settings % 3],
+    cloud: settings >= 3,
   };
 }
 

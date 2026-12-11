@@ -62,8 +62,77 @@
             Hele klassen får samme klassekode. Hvert bord får sin egen
             gruppekode. Begge kodene har fire tegn.
           </p>
+          <div id="teacherDelivery">
+            <details id="teacherAccess">
+              <summary>Aktiver privat innlevering med lærernøkkel</summary>
+              <p>
+                Uten nøkkel lagrer elevene opptak på egen maskin og deler
+                filene med deg. Med nøkkel får du også en privat kopi i
+                Supabase. Bruk bare en tjeneste som skolen har godkjent.
+              </p>
+              <form id="teacherLogin">
+                <div class="key-inputs">
+                  <label>Velg nøkkelfilen
+                    <input type="file" id="teacherKeyFile" accept=".txt,text/plain" />
+                  </label>
+                  <label>Eller lim inn lærernøkkelen
+                    <input type="password" id="teacherKey" autocomplete="off"
+                      placeholder="64 tegn" spellcheck="false" />
+                  </label>
+                </div>
+                <label class="check">
+                  <input type="checkbox" id="rememberTeacher" />
+                  Husk nøkkelen på denne private maskinen
+                </label>
+                <div class="actions">
+                  <button class="primary" id="connectTeacher">Koble til</button>
+                  <button type="button" id="recoverLogin" hidden>Glem lagret nøkkel</button>
+                  <small>Hold nøkkelen privat. Den gir tilgang til alle dine innleveringer.</small>
+                </div>
+              </form>
+            </details>
+            <div id="teacherAccount" hidden>
+              <div class="section-title">
+                <label class="check">
+                  <input type="checkbox" id="cloudDelivery" checked />
+                  Automatisk innlevering for nye samtaler
+                </label>
+                <button type="button" class="subtle" id="forgetTeacher">Logg ut og glem nøkkelen</button>
+              </div>
+              <p id="deliveryMode"></p>
+              <details id="cloudUsage">
+                <summary>Forbruk og ledig plass</summary>
+                <div class="quota-grid">
+                  <div>
+                    <strong>Fillagring nå</strong>
+                    <progress id="storageMeter" aria-label="Lagring brukt nå"></progress>
+                    <span id="storageDetails"></span>
+                  </div>
+                  <div>
+                    <strong>Beregnet utgående trafikk</strong>
+                    <progress id="trafficMeter" aria-label="Beregnet trafikk brukt"></progress>
+                    <span id="trafficDetails"></span>
+                  </div>
+                </div>
+                <p class="hint" id="quotaInfo"></p>
+                <div class="actions">
+                  <button type="button" id="refreshUsage">Oppdater forbruk</button>
+                  <a href="https://supabase.com/dashboard/org/pjqoqznhqyleuqrtqpas/usage"
+                    target="_blank" rel="noopener noreferrer">Se faktiske kvoter i Supabase</a>
+                </div>
+              </details>
+            </div>
+            <p id="teacherAccessStatus" role="status"></p>
+          </div>
           <form id="conversationForm" class="actions">
             <label>Antall bord<select id="conversationCount"></select></label>
+            <label>Opptakskvalitet
+              <select id="conversationResolution">
+                <option value="360">360p · liten fil</option>
+                <option value="480" selected>480p · standard</option>
+                <option value="720">720p · høy kvalitet</option>
+              </select>
+            </label>
             <label>Tilkobling i elevlenkene
               <select id="conversationMethod">
                 <option value="auto">Automatisk med kodene</option>
@@ -75,12 +144,23 @@
               Lag samtalekoder
             </button>
           </form>
+          <div class="actions" id="registrationProblem" hidden>
+            <button type="button" id="retryRegistration">Prøv å opprette økten igjen</button>
+            <button type="button" id="cancelRegistration">Avbryt</button>
+          </div>
+          <p id="conversationState" role="status"></p>
           <div id="conversationResult" hidden>
-            <h3 id="conversationTitle" tabindex="-1">Samtalekoder</h3>
+            <div class="section-title">
+              <h3 id="conversationTitle" tabindex="-1">Samtalekoder</h3>
+              <details id="conversationHistory" hidden>
+                <summary>Velg en annen økt</summary>
+                <label>Lagrede samtaler<select id="conversationSets"></select></label>
+              </details>
+            </div>
             <div id="conversationClass">
               <strong>Klassekode</strong>
               <code id="classCodeDisplay" class="group-share-code"></code>
-              <span>Felles for alle bord</span>
+              <span id="classDeliveryLabel"></span>
             </div>
             <p>
               Del <a href="./test-elev.html?lokal" data-pupil-link>elevsiden</a>.
@@ -92,19 +172,37 @@
               <button type="button" id="copyConversationCodes">
                 Kopier lenke og alle koder
               </button>
-              <a href="./kafe.html#samle">Samle elevfilene etterpå</a>
+              <a href="./kafe.html#samle" target="_blank" rel="noopener noreferrer">Samle elevfilene etterpå</a>
             </div>
-            <details id="conversationHistory">
-              <summary>Lagrede samtalekoder</summary>
-              <label
-                >Økt på denne maskinen<select id="conversationSets"></select
-              ></label>
-              <button type="button" id="forgetConversation" class="subtle">
-                Fjern fra denne maskinen
-              </button>
-            </details>
+            <button type="button" id="forgetConversation" class="subtle">
+              Fjern kodene fra denne maskinen
+            </button>
+            <section id="classDelivery" aria-labelledby="deliveryTitle" hidden>
+              <div class="section-title">
+                <h3 id="deliveryTitle">Innleveringer</h3>
+                <button type="button" id="refreshDeliveries">Oppdater</button>
+              </div>
+              <p id="deliverySummary" role="status"></p>
+              <p class="hint" id="deliveryExpiry"></p>
+              <div class="actions">
+                <button type="button" id="downloadDeliveries" class="primary" disabled>
+                  Last ned hele klassen (.zip)
+                </button>
+              </div>
+              <progress id="deliveryProgress" aria-label="Kontrollerte opptak" hidden></progress>
+              <p role="status" id="deliveryStatus"></p>
+              <div id="deliveryReceipt" hidden>
+                <p id="receiptSummary"></p>
+                <label class="check">
+                  <input type="checkbox" id="confirmSaved" />
+                  Jeg har åpnet ZIP-filen og kontrollert at alle elevfilene jeg trenger er lagret.
+                </label>
+                <button type="button" id="deleteDeliveries" disabled>
+                  Bekreft og slett fra serveren
+                </button>
+              </div>
+            </section>
           </div>
-          <p id="conversationState" role="status"></p>
         </section>
         <div id="library" class="panel card" hidden>
           <div class="section-title">
@@ -154,7 +252,7 @@
               <label
                 >Størrelse på elevopptak<select id="resolution">
                   <option value="360">360p · lite kamerabilde</option>
-                  <option value="480">480p · middels</option>
+                  <option value="480" selected>480p · middels</option>
                   <option value="720">720p · høyest detalj</option>
                 </select></label
               >

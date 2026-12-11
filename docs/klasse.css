@@ -522,7 +522,83 @@ progress {
   margin-block: 0.4rem;
 }
 #conversationResult h3 {
-  margin: 0 0 0.75rem;
+  margin: 0;
+}
+#conversationResult > .section-title {
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+#conversationHistory {
+  padding: 0;
+  border: 0;
+  max-width: 100%;
+}
+#conversationHistory summary {
+  margin: 0;
+}
+#teacherDelivery, #classDelivery {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: 0.75rem;
+}
+#teacherAccess {
+  border: 0;
+  padding: 0;
+}
+#teacherAccess:not([open]) summary, #cloudUsage:not([open]) summary {
+  margin: 0;
+}
+#teacherDelivery p:empty, #conversationSetup #deliveryStatus:empty {
+  display: none;
+}
+#teacherDelivery .section-title, #classDelivery .section-title {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.key-inputs, .quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1.25rem;
+  margin-block: 0.75rem;
+}
+.key-inputs label, .key-inputs input, #conversationForm label {
+  min-width: 0;
+  max-width: 100%;
+}
+.quota-grid > div {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+}
+#cloudUsage {
+  margin-top: 0.75rem;
+}
+#deliveryMode, #teacherDelivery small {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+#classDelivery {
+  margin-block-start: 1.25rem;
+}
+#deliveryReceipt {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: #f5f0e5;
+}
+#deleteDeliveries {
+  color: #902c1c;
+  border-color: #d9b7ac;
+}
+.conversation-row .table-delivery {
+  grid-column: 1 / -1;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent);
+}
+#classDelivery progress, .quota-grid progress {
+  display: block;
+  width: 100%;
 }
 #conversationClass {
   display: flex;

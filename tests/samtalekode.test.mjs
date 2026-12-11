@@ -44,6 +44,8 @@ test("conversation codes carry the table and optional attendance across devices"
       assert.deepEqual(decoded, {
         number,
         count: count || undefined,
+        resolution: 480,
+        cloud: false,
         code,
         group: "samtale/" + code.replace("-", ""),
       });
@@ -53,6 +55,22 @@ test("conversation codes carry the table and optional attendance across devices"
       );
     }
   }
+});
+test("class settings survive manual entry at all ten tables, with no cloud lookup needed for local codes", () => {
+  for (const resolution of [360, 480, 720])
+    for (const cloud of [true, false]) {
+      const prefix = createClassCode(resolution, cloud);
+      for (let n = 1; n <= 10; n++) {
+        const code = createConversationCode(n, 3, prefix, resolution, cloud);
+        const parsed = readConversationCode(code.toLowerCase());
+        assert.equal(parsed.resolution, resolution);
+        assert.equal(parsed.cloud, cloud);
+        assert.equal(parsed.number, n);
+      }
+      assert.throws(() =>
+        createConversationCode(1, 3, prefix, resolution, !cloud),
+      );
+    }
 });
 test("conversation codes catch a single character error and keep legacy formats separate", () => {
   const code = createConversationCode(10, 3).replace("-", "");

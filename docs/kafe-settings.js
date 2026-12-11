@@ -4,7 +4,7 @@ export const profiles = {
   480: { width: 854, rate: 550000 },
   720: { width: 1280, rate: 800000 },
 };
-export function cameraConstraints(height = 360) {
+export function cameraConstraints(height = 480) {
   const width = profiles[height].width;
   return {
     audio: { echoCancellation: true },

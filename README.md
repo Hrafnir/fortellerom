@@ -32,15 +32,27 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 [Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Samle elevfiler](https://hrafnir.github.io/fortellerom/kafe.html#samle)
 
+### Automatisk innlevering med Supabase
+
+1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
+2. La **Automatisk innlevering for nye samtaler** stå på. Velg antall bord, videokvalitet og **Automatisk med kodene**. Velg **Lag samtalekoder** eller lag kodene etter elevfordeling. Del elevlenken, klassekoden og riktig gruppekode. Bare nye kodesett som er merket **Privat innlevering og lokal kopi** sender opptak til Supabase.
+3. Elevene følger stegene for felles start nedenfor. Når en elev stopper, lagrer nettleseren elevfilen lokalt og starter en nedlasting. La fanen stå åpen til innleveringen er bekreftet. Etter et nettbrudd kan eleven velge **Prøv å levere på nytt** ved den lokale kopien i samme nettleser. Hvis bordet aldri fikk kontakt, kan eleven ta opp lokalt og gi læreren filen manuelt.
+4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Bruk helst Chrome eller Edge på en maskin med plass til både ZIP-filen og de utpakkede opptakene. Pakk ut arkivet, åpne **Samle elevfiler** og velg alle `.kafe`-filene. Kontroller at alle som deltok er med før du krysser av og velger **Bekreft og slett fra serveren**. Nye innleveringer krever ny nedlasting. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
+5. Sju dager etter at kodene ble opprettet stenger innleveringen automatisk. En jobb kontrollerer utløpte økter hvert femte minutt og prøver igjen ved feil. Fristen står på lærersiden. Lag kodene tett på undervisningen.
+
+**Forbruk og ledig plass** viser nåværende fillagring i Rebus Platform og beregnet trafikk fra bestilte nedlastinger i Kafédialog. En avbrutt nedlasting kan telle som en hel fil. Andre prosjekter, sanntidsmeldinger og annen trafikk inngår ikke i anslaget. Supabase beregner lagring over tid og deler kvotene mellom prosjektene. Bruk lenken i panelet for organisasjonens faktiske forbruk.
+
+Automatisk tilkobling ved privat innlevering bruker HTTPS og WebSocket mot Supabase. Gruppens tavledata krypteres i nettleseren før de sendes. Alle som har riktig kodepar kan delta ved bordet og se det som deles der. Video og lyd tas opp på elevmaskinen. Den ferdige elevfilen inneholder navn, video, lyd og tavlemateriale. Opplasting støtter inntil 1 GiB per elevfil og ni innleveringer inkludert omstarter per bord. Filer som er større kan leveres lokalt. En oversikt over serveroppsettet ligger i [driftsveiledningen](supabase/README.md).
+
 ### Enkel samtale med elevenes egne bilder
 
 1. Velg antall bord på lærersiden og trykk **Lag samtalekoder**. Del elevlenken og **klassekoden** med hele klassen. Gi deretter hvert bord sin egen **gruppekode**. Begge kodene har fire tegn. Lag nye koder for hver økt, slik at læreren får separate prosjekter. Kodene fungerer med en gang og krever hverken konto eller publisering.
 2. Elevene skriver først klassekoden, deretter gruppekoden og navnet sitt. Hvis de åpner lenken til sitt eget bord, er begge kodene fylt ut. De velger **Automatisk med kodene** og trykker **Bli med**. Under **Gruppen din** ser de hvem som er tilkoblet. Sett **Antall elever ved bordet** til antallet som faktisk deltar, fra én til tre.
 3. Én elev kan velge en PNG før innmelding eller bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde på den elevens skjerm, også når andre velger det igjen. Under galleriet kan eleven vise bildet igjen.
 4. Hver elev klargjør kamera og mikrofon og trykker **Felles start** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
-5. Hver elev avslutter sitt eget opptak og leverer den nedlastede `.kafe`-filen. Åpne **Samle elevfiler** og velg filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
+5. Hver elev avslutter sitt eget opptak. Ved lokal innlevering deler eleven den nedlastede `.kafe`-filen med læreren. Åpne **Samle elevfiler** og velg filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
 
-Automatisk tilkobling bruker PeerJS til å finne bordet. Navn, bilder og tegninger sendes over en kryptert WebRTC-forbindelse mellom deltakerne. Kamera og lyd tas opp lokalt. Hvis skolen blokkerer romtjenesten, kan alle velge **Direkte på samme nett**. Én elev velger **Jeg inviterer**, gir en invitasjonsfil til hver medelev og åpner svarfilene de får tilbake. Maskinene må kunne kontakte hverandre på lokalnettet. **Ta opp hver for oss** gir separat opptak hvis skolen også sperrer lokale forbindelser.
+I økter uten privat innlevering bruker automatisk tilkobling PeerJS til å finne bordet. Navn, bilder og tegninger sendes over en kryptert WebRTC-forbindelse mellom deltakerne. Kamera og lyd tas opp lokalt. Hvis skolen blokkerer romtjenesten, kan alle velge **Direkte på samme nett**. Én elev velger **Jeg inviterer**, gir en invitasjonsfil til hver medelev og åpner svarfilene de får tilbake. Maskinene må kunne kontakte hverandre på lokalnettet. **Ta opp hver for oss** gir separat opptak hvis skolen også sperrer lokale forbindelser.
 
 Hvis elevene ser sitt eget bord, sjekk navnene under **Gruppen din**. Når tre maskiner har funnet hverandre, står det **3 av 3 elever har kontakt med hverandre**. Ved feil eller lang ventetid viser elevsiden andre måter å fortsette på. **Kopier status til læreren** gir en kort melding uten elevnavn eller gruppekode. Elevene kan bytte til separat opptak fra bordet og beholde kamera og valgte bilder. På lærersiden kan du velge **Tilkobling i elevlenkene** og dele lenken på nytt med de samme kodene.
 
@@ -54,7 +66,7 @@ Under **Fordel elever eller forbered oppgaver og bilder** kan læreren velge fel
 
 Etter at kameraet er åpnet, kan eleven velge 16:9 (liggende), 1:1 (kvadrat) eller 9:16 (stående). Dra rammen for å plassere den, og bruk hjørnet eller skyveknappen for å endre størrelsen. Piltastene flytter den fokuserte rammen. Ved felles opptak bekrefter eleven med **Felles start**, ved separat opptak med **Start mitt opptak**, i prøven med **Start prøveopptak**, og i enkeltrommet med **Del utsnitt og mikrofon**. Det valgte utsnittet låses før opptak eller deling. Mindre utsnitt får færre videopiksler og lavere målbitrate, mens mikrofonen beholder lydkvaliteten. Plassanslaget i klasseplanen tar utgangspunkt i full opptaksstørrelse.
 
-Den enkle samtalen bruker 360p med automatisk filmformat. For forhåndslagde oppgaver kan læreren velge 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 360p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
+Læreren kan velge 360p, 480p eller 720p før opptaket. Alle profilene bruker opptil 24 bilder per sekund og 64 kbit/s lyd. For 30 elever i 30 minutter er anslagene henholdsvis 2,8 GB, 4,1 GB og 5,8 GB. Faktisk størrelse avhenger av nettleser, motiv og vedlagte bilder. Standardvalget er 480p med automatisk filmformat. Læreren kan også velge WebM eller MP4 dersom opptaksnettleserne støtter formatet.
 
 Under **Oppgavebilder** kan du legge til flere bilder samtidig eller åpne filvelgeren flere ganger. Hvert nytt valg legges til listen. Du kan fjerne enkeltbilder før du oppretter klasseøkten eller laster ned bordfilene. Fellesoppgaven og hvert bord har hver sin bildeliste. Antallet bilder har ingen fast grense i appen. Store samlinger trenger mer plass på maskinene og mer tid til overføring.
 
@@ -106,7 +118,7 @@ GitHub Pages leverer elev- og lærergrensesnittet. Sites kjører `server/klasse-
 
 ## Teknikk
 
-GitHub Pages serverer HTML, CSS og JavaScript fra `docs/` på `main`. Presentasjonsstudioet og kafébord med felles start lagrer opptak lokalt. De tidligere serverøktene bruker Sites for felles data og innleveringer. Opptak bruker nettleserens MediaRecorder og krever HTTPS eller localhost. Avspilling av et opptak krever støtte for medieformatet fra elevens nettleser.
+GitHub Pages serverer HTML, CSS og JavaScript fra `docs/` på `main`. Presentasjonsstudioet og kafébord med felles start lagrer opptak lokalt. Kafébord med privat innlevering bruker også Supabase til tilkobling og lagring. De tidligere serverøktene bruker Sites for felles data og innleveringer. Opptak bruker nettleserens MediaRecorder og krever HTTPS eller localhost. Avspilling av et opptak krever støtte for medieformatet fra elevens nettleser.
 
 Start lokalt fra reporoten med `python3 -m http.server 8000 --directory docs` og åpne [localhost](http://localhost:8000).
 

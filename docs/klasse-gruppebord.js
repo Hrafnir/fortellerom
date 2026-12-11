@@ -1,5 +1,7 @@
 import { createGroupRoom } from "./kafe-grupperom.js";
 import { createManualTransport } from "./kafe-direkte.js";
+import { createCloudTransport } from "./kafe-skyrom.js";
+import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js";
 import { createGroupBoard } from "./kafe-gruppetavle.js";
 import { conversationLabel } from "./kafe-samtalekode.js";
 import { el } from "./view.js";
@@ -12,6 +14,7 @@ export function openGroupDesk({
   name,
   count,
   method,
+  cloudRoom,
   baseImages,
   ownImages,
   time,
@@ -142,7 +145,7 @@ export function openGroupDesk({
     $("networkHelp").open = false;
     $("connectionReport").hidden = true;
     $("switchHelp").textContent = direct
-      ? "Hvis gruppen vil bruke PeerJS til å finne hverandre, velger alle automatisk tilkobling."
+      ? "Velg automatisk tilkobling på alle maskinene for å finne hverandre med kodene."
       : (code
           ? "Sjekk at alle ved bordet ser de samme kodene."
           : "Sjekk at alle har åpnet samme bordfil.") +
@@ -155,6 +158,15 @@ export function openGroupDesk({
       id,
       name,
       count,
+      ...(!direct && cloudRoom && {
+        transport: (callbacks) =>
+          createCloudTransport(callbacks, {
+            cloudRoom,
+            claimHost,
+            realtimeUrl: REALTIME_URL,
+            publicKey: PUBLIC_KEY,
+          }),
+      }),
       ...(direct && {
         transport: (callbacks) =>
           createManualTransport({
@@ -211,7 +223,9 @@ export function openGroupDesk({
     const report = [
       "Kafédialog · " + new Date().toISOString(),
       method === "auto"
-        ? "Automatisk via PeerJS (0.peerjs.com)"
+        ? cloudRoom
+          ? "Automatisk via Supabase Realtime"
+          : "Automatisk via PeerJS (0.peerjs.com)"
         : "Direkte på samme nett",
       $("groupPresence").textContent,
       state.status,

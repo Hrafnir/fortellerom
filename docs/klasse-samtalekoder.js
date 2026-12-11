@@ -5,28 +5,76 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js";
 import { el } from "./view.js";
+import { setupDelivery } from "./klasse-levering.js";
 
 const prefix = "fortellerom-samtalekoder/";
 const $ = (id) => document.getElementById(id);
 function setLabel(set) {
   return (
+    set.classCode +
+    " · " +
     new Date(set.created).toLocaleString("nb-NO", {
       dateStyle: "short",
       timeStyle: "medium",
     }) +
     " · " +
     set.tables.length +
-    " bord"
+    " bord · " +
+    (set.cloud ? "Privat innlevering" : "Lokalt")
   );
 }
 export function setupConversationCodes(pupilURL, assignedTables) {
   const sets = new Map();
-  let active;
+  let active, pending;
   const count = $("conversationCount"),
     result = $("conversationResult");
   for (let i = 1; i <= 10; i++) count.add(new Option(i, i));
   count.value = "10";
   const status = (text) => ($("conversationState").textContent = text);
+  const quality = $("conversationResolution");
+  quality.onchange = () => {
+    $("resolution").value = quality.value;
+    $("resolution").dispatchEvent(new Event("change"));
+  };
+  $("resolution").addEventListener("change", () => {
+    quality.value = $("resolution").value;
+  });
+  const delivery = setupDelivery({
+    onClasses(classes) {
+      pending = null;
+      $("registrationProblem").hidden = true;
+      status("");
+      for (const [id, set] of sets) if (set.cloud) sets.delete(id);
+      for (const item of classes.filter((c) => !c.deleting)) {
+        const id = "sky-" + item.classCode;
+        // Names never leave this browser as part of the register request.
+        let local;
+        try {
+          local = JSON.parse(sessionStorage.getItem(prefix + id));
+        } catch {}
+        const set = {
+          ...item,
+          id,
+          cloud: true,
+          tables: item.tables.map((t) => ({
+            ...t,
+            names: local?.[t.code],
+          })),
+        };
+        sets.set(id, set);
+      }
+      show(latest(true) || latest());
+    },
+    onDeleted(classCode) {
+      const id = "sky-" + classCode;
+      sets.delete(id);
+      try {
+        sessionStorage.removeItem(prefix + id);
+      } catch {}
+      status("");
+      show(latest(true) || latest());
+    },
+  });
   async function copy(text, message) {
     try {
       await navigator.clipboard.writeText(text);
@@ -38,8 +86,19 @@ export function setupConversationCodes(pupilURL, assignedTables) {
   function show(set) {
     active = set;
     result.hidden = !set;
+    $("makeConversationCodes").textContent = set
+      ? "Lag nye samtalekoder"
+      : "Lag samtalekoder";
+    delivery.select(null);
     if (!set) return;
-    $("conversationTitle").textContent = "Samtalekoder · " + setLabel(set);
+    $("conversationTitle").textContent =
+      "Samtalekoder · " + set.tables.length + " bord";
+    $("conversationHistory").hidden = sets.size < 2;
+    $("forgetConversation").hidden = set.cloud;
+    $("classDeliveryLabel").textContent =
+      set.resolution +
+      "p · " +
+      (set.cloud ? "Privat innlevering og lokal kopi" : "Bare lokal lagring");
     $("classCodeDisplay").textContent = set.classCode;
     $("conversationSets").replaceChildren(
       ...[...sets.values()]
@@ -65,9 +124,15 @@ export function setupConversationCodes(pupilURL, assignedTables) {
         open.target = "_blank";
         open.rel = "noopener noreferrer";
         row.append(heading, code, open);
+        if (set.cloud) {
+          const state = el("small", "table-delivery", "Henter status …");
+          state.id = "tableDelivery" + t.number;
+          row.append(state);
+        }
         return row;
       }),
     );
+    if (set.cloud) delivery.select(set);
   }
   try {
     for (const key of Object.keys(localStorage).filter((k) =>
@@ -77,6 +142,8 @@ export function setupConversationCodes(pupilURL, assignedTables) {
         const set = JSON.parse(localStorage.getItem(key));
         if (
           set?.id === key.slice(prefix.length) &&
+          set.cloud === false &&
+          [360, 480, 720].includes(set.resolution) &&
           Number.isFinite(set.created) &&
           isCodePart(set.classCode) &&
           Array.isArray(set.tables) &&
@@ -85,6 +152,8 @@ export function setupConversationCodes(pupilURL, assignedTables) {
             const parsed = readConversationCode(t.code);
             return (
               parsed &&
+              parsed.cloud === false &&
+              parsed.resolution === set.resolution &&
               parsed.code === t.code &&
               parsed.number === t.number &&
               t.code.startsWith(set.classCode + "-")
@@ -99,39 +168,89 @@ export function setupConversationCodes(pupilURL, assignedTables) {
   } catch {
     /* Codes can still be generated without browser storage. */
   }
-  const latest = () =>
-    [...sets.values()].sort((a, b) => b.created - a.created)[0];
+  const latest = (cloudOnly = false) =>
+    [...sets.values()]
+      .filter((s) => !cloudOnly || s.cloud)
+      .sort((a, b) => b.created - a.created)[0];
   show(latest());
+  delivery.restore();
   function generate(tables) {
+    const resolution = Number(quality.value);
+    const cloud = delivery.enabled();
     const usedClasses = new Set([...sets.values()].map((set) => set.classCode));
     let classCode;
     do {
-      classCode = createClassCode();
+      classCode = createClassCode(resolution, cloud);
     } while (usedClasses.has(classCode));
     const set = {
-      id: crypto.randomUUID(),
+      id: cloud ? "sky-" + classCode : crypto.randomUUID(),
       created: Date.now(),
       classCode,
+      cloud,
+      resolution,
       tables: tables.map(({ number, names }) => ({
         number,
         names,
-        code: createConversationCode(number, names?.length || 0, classCode),
+        code: createConversationCode(
+          number,
+          names?.length || 0,
+          classCode,
+          resolution,
+          cloud,
+        ),
       })),
     };
+    activate(set);
+  }
+  async function activate(set) {
+    pending = null;
+    $("registrationProblem").hidden = true;
+    if (set.cloud) {
+      show(null);
+      status("Åpner privat innlevering …");
+      try {
+        await delivery.register(set);
+      } catch (e) {
+        pending = set;
+        $("registrationProblem").hidden = false;
+        status(
+          "Kunne ikke bekrefte privat innlevering. Ingen koder er delt. " +
+            e.message,
+        );
+        $("retryRegistration").focus();
+        return;
+      }
+    }
     sets.set(set.id, set);
     show(set);
-    $("makeConversationCodes").textContent = "Lag nye samtalekoder";
     $("conversationTitle").focus();
     try {
-      localStorage.setItem(prefix + set.id, JSON.stringify(set));
-      status("Kodene er klare til å deles.");
+      if (set.cloud) {
+        const names = Object.fromEntries(
+          set.tables.map((t) => [t.code, t.names]),
+        );
+        sessionStorage.setItem(prefix + set.id, JSON.stringify(names));
+      } else localStorage.setItem(prefix + set.id, JSON.stringify(set));
+      status(
+        set.cloud
+          ? "Innleveringen er åpen. Kodene er klare til å deles."
+          : "Kodene er klare. Be elevene dele de nedlastede filene med deg.",
+      );
     } catch {
       status(
         "Kopier kodene før du lukker fanen. Nettleseren kunne ikke lagre dem.",
       );
     }
   }
-  if (active) $("makeConversationCodes").textContent = "Lag nye samtalekoder";
+  $("retryRegistration").onclick = () => {
+    if (pending) activate(pending);
+  };
+  $("cancelRegistration").onclick = () => {
+    pending = null;
+    $("registrationProblem").hidden = true;
+    status("");
+    show(latest());
+  };
   $("conversationForm").onsubmit = (event) => {
     event.preventDefault();
     generate(
@@ -158,6 +277,7 @@ export function setupConversationCodes(pupilURL, assignedTables) {
   };
   $("conversationSets").onchange = (event) => {
     show(sets.get(event.target.value));
+    $("conversationHistory").open = false;
     status("");
   };
   $("copyConversationCodes").onclick = () => {
@@ -167,7 +287,9 @@ export function setupConversationCodes(pupilURL, assignedTables) {
       "Klassekode " + active.classCode,
       "",
       "Gruppekoder",
-      ...active.tables.map((t) => "Bord " + t.number + " · " + t.code.slice(-4)),
+      ...active.tables.map(
+        (t) => "Bord " + t.number + " · " + t.code.slice(-4),
+      ),
     ];
     copy(lines.join("\n"), "Elevlenken og samtalekodene er kopiert.");
   };

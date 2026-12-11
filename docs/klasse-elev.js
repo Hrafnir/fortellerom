@@ -281,7 +281,7 @@ export function studentMode(message) {
     try {
       rec = new MediaRecorder(
         frame.stream,
-        recordingOptions(info.resolution || 720, info.format || "auto", frame),
+        recordingOptions(info.resolution || 480, info.format || "auto", frame),
       );
       recordStart = performance.now();
       meta = {
@@ -523,7 +523,7 @@ export function studentMode(message) {
     b.disabled = true;
     try {
       help("Velg Tillat i nettleseren for å fortsette.");
-      stream = await openCamera(info.resolution || 720, info.format || "auto");
+      stream = await openCamera(info.resolution || 480, info.format || "auto");
       const current = stream;
       const editor = await openFraming($("preview"), current);
       if (current !== stream || info.phase === "stopped") {

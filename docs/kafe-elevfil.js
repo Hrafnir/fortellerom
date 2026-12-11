@@ -18,6 +18,7 @@ export function startCopy({
   name,
   created,
   sharedStart,
+  delivery,
   offset = 0,
   images,
   selected,
@@ -43,6 +44,7 @@ export function startCopy({
     ...(expectedCount !== undefined && { expectedCount }),
     created,
     ...(sharedStart !== undefined && { sharedStart }),
+    ...(delivery && { delivery }),
     active: true,
     duration: offset,
     images,
@@ -117,7 +119,8 @@ export function startCopy({
       }
       person.blob = new Blob(chunks, { type: person.mime });
       chunks.length = 0;
-      let saved = true,
+      let file,
+        saved = true,
         downloadStarted = false;
       try {
         if (failed) await storeImported(session);
@@ -127,11 +130,11 @@ export function startCopy({
       }
       if (autoDownload || !saved) {
         try {
-          await downloadCopy(session);
+          file = await downloadCopy(session);
           downloadStarted = true;
         } catch {}
       }
-      await library.show(session, saved, downloadStarted);
+      await library.show(session, saved, downloadStarted, file);
       return session;
     },
   };
@@ -149,10 +152,12 @@ export async function downloadCopy(s) {
   ]
     .join(" - ")
     .replace(/[\\/:*?"<>|]/g, "-");
-  downloadBlob(await encodeCheckedSession(s), name + ".kafe");
+  const file = await encodeCheckedSession(s);
+  downloadBlob(file, name + ".kafe");
+  return file;
 }
 
-export function copyLibrary(parent) {
+export function copyLibrary(parent, delivery) {
   const panel = el("section", "panel card library");
   const heading = el("h2", "", "Elevfiler på denne maskinen"),
     notice = el("p"),
@@ -171,6 +176,7 @@ export function copyLibrary(parent) {
     for (const s of memory.values()) byId.set(s.id, s);
     items = [...byId.values()].sort((a, b) => b.created - a.created);
     list.replaceChildren();
+    delivery?.clearRows();
     for (const s of items) {
       const row = el("div", "library-row"),
         details = el("div"),
@@ -185,12 +191,14 @@ export function copyLibrary(parent) {
             (s.active || s.people[0].interrupted ? " · avbrutt opptak" : ""),
         ),
       );
+      const load = () => memory.get(s.id) || restore(s.id);
       save.onclick = async () => {
         save.disabled = true;
         try {
-          await downloadCopy(memory.get(s.id) || (await restore(s.id)));
-          notice.textContent =
-            "Nedlastingen er startet. Gi .kafe-filen til læreren.";
+          await downloadCopy(await load());
+          notice.textContent = s.delivery
+            ? "Nedlastingen av sikkerhetskopien er startet."
+            : "Nedlastingen er startet. Gi .kafe-filen til læreren.";
         } catch (e) {
           warn(e.message);
         } finally {
@@ -210,6 +218,14 @@ export function copyLibrary(parent) {
       };
       const buttons = el("div", "actions");
       buttons.append(save, remove);
+      if (s.delivery)
+        delivery?.addRow(s, {
+          details,
+          buttons,
+          remove,
+          load,
+          saved: !memory.has(s.id),
+        });
       row.append(details, buttons);
       list.append(row);
     }
@@ -222,16 +238,21 @@ export function copyLibrary(parent) {
   refresh();
   return {
     warn,
-    async show(s, saved, downloadStarted) {
+    async show(s, saved, downloadStarted, file) {
       if (!saved) memory.set(s.id, s);
       warn(
-        saved
+        saved && s.delivery
           ? downloadStarted
-            ? "Elevfilen er lagret i nettleseren og sendt til nedlasting. Gi .kafe-filen til læreren. Du kan laste den ned på nytt her."
-            : "Elevfilen er lagret i denne nettleseren. Last ned en kopi som du kan gi til læreren."
-          : "Nettleseren kunne ikke beholde en kopi. Kontroller at elevfilen ligger i Nedlastinger, eller last den ned her før du lukker fanen.",
+            ? "En sikkerhetskopi er lagret i nettleseren og sendt til nedlasting."
+            : "En sikkerhetskopi er lagret i nettleseren. Last den ned her."
+          : saved
+            ? downloadStarted
+              ? "Elevfilen er lagret i nettleseren og sendt til nedlasting. Gi .kafe-filen til læreren. Du kan laste den ned på nytt her."
+              : "Elevfilen er lagret i denne nettleseren. Last ned en kopi som du kan gi til læreren."
+            : "Nettleseren kunne ikke beholde en kopi. Kontroller at elevfilen ligger i Nedlastinger, eller last den ned her før du lukker fanen.",
       );
       await refresh();
+      if (s.delivery) delivery?.start(s, file, saved);
     },
   };
 }

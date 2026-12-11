@@ -1,0 +1,513 @@
+import { downloadZip } from "./vendor/client-zip-2.6.0.js";
+import { downloadSubmission, teacherCall } from "./kafe-sky.js";
+import { sizeText } from "./klasse-api.js";
+
+const $ = (id) => document.getElementById(id);
+const credential = "fortellerom-kafe-laerernokkel-v1";
+const formatDate = (t) =>
+  new Date(t).toLocaleString("nb-NO", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+const bytesIn = (files) => files.reduce((n, file) => n + file.bytes, 0);
+
+export function registrationFor(set) {
+  return {
+    classCode: set.classCode,
+    resolution: set.resolution,
+    tables: set.tables.map(({ number, code, names }) => ({
+      number,
+      code,
+      count: names?.length || 0,
+    })),
+  };
+}
+
+export function manifestVersion(manifest) {
+  if (!manifest?.files?.length || manifest.pending !== 0) return null;
+  const files = manifest.files.map(({ id, bytes, parts }) => [
+    id,
+    bytes,
+    parts,
+  ]);
+  if (new Set(files.map(([id]) => id)).size !== files.length) return null;
+  return JSON.stringify(files.sort(([a], [b]) => a.localeCompare(b)));
+}
+
+// Pull only one verified pupil file at a time. Names and paths in the ZIP never
+// come from a pupil-supplied string. All .kafe files sit in the same folder.
+export async function* classroomFiles(files, load, progress) {
+  const seats = new Map();
+  let verified = 0;
+  const ordered = [...files].sort(
+    (a, b) => a.number - b.number || a.created - b.created,
+  );
+  for (const file of ordered) {
+    const seat = (seats.get(file.number) || 0) + 1;
+    seats.set(file.number, seat);
+    const blob = await load(file, (n) => progress(verified + n));
+    if (!blob?.size || blob.size !== file.bytes)
+      throw Error("En elevfil var ufullstendig. Prøv å laste ned på nytt.");
+    const name =
+      "Bord-" +
+      String(file.number).padStart(2, "0") +
+      "-opptak-" +
+      seat +
+      ".kafe";
+    yield { name, input: blob };
+    verified += blob.size;
+    progress(verified);
+  }
+}
+
+async function saveDestination(name) {
+  if (!window.showSaveFilePicker) return;
+  try {
+    return await window.showSaveFilePicker({
+      suggestedName: name,
+      types: [
+        { description: "Klassearkiv", accept: { "application/zip": [".zip"] } },
+      ],
+    });
+  } catch (e) {
+    if (!["SecurityError", "NotSupportedError"].includes(e.name)) throw e;
+  }
+}
+
+async function saveArchive(entries, total, handle, name) {
+  const response = downloadZip(entries);
+  if (handle) {
+    await response.body.pipeTo(await handle.createWritable());
+    return;
+  }
+  let dir, tmp, file;
+  try {
+    try {
+      dir = await navigator.storage?.getDirectory?.();
+    } catch {}
+    if (dir) {
+      tmp = "kafedialog-" + crypto.randomUUID() + ".tmp";
+      const h = await dir.getFileHandle(tmp, { create: true });
+      await response.body.pipeTo(await h.createWritable());
+      file = await h.getFile();
+    } else {
+      if (total > 500e6)
+        throw Error(
+          "Nettleseren kan ikke lagre så store filer. Bruk Chrome eller Edge på en datamaskin.",
+        );
+      file = await response.blob();
+    }
+    const url = URL.createObjectURL(file),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      if (tmp) dir.removeEntry(tmp).catch(() => {});
+    }, 120000);
+  } catch (e) {
+    if (tmp) await dir.removeEntry(tmp).catch(() => {});
+    throw e;
+  }
+}
+
+function displayUsage(usage) {
+  function meter(id, used, limit, estimate) {
+    const bar = $(id + "Meter");
+    bar.max = limit;
+    bar.value = Math.min(used, limit);
+    const left = Math.max(0, limit - used);
+    $(id + "Details").textContent =
+      sizeText(used) +
+      " av " +
+      sizeText(limit) +
+      " · " +
+      (estimate ? "inntil " : "ca. ") +
+      sizeText(left) +
+      " igjen";
+  }
+  meter("storage", usage.storageBytes, usage.storageLimit, false);
+  meter("traffic", usage.egressBytes, usage.egressLimit, true);
+  const day = (iso) =>
+    new Date(iso).toLocaleDateString("nb-NO", {
+      day: "numeric",
+      month: "short",
+    });
+  $("quotaInfo").textContent =
+    "Lagring viser alle filer i Rebus Platform nå. Supabase beregner snittet over tid. " +
+    "Trafikk omfatter bare registrerte nedlastinger i Kafédialog fra " +
+    day(usage.periodStart) +
+    " til " +
+    day(usage.periodEnd) +
+    " Andre tjenester og prosjekter deler kvotene og kan redusere det som er igjen.";
+}
+
+function clearKey() {
+  for (const store of ["sessionStorage", "localStorage"])
+    try {
+      window[store].removeItem(credential);
+    } catch {}
+}
+function savedKey() {
+  for (const store of ["sessionStorage", "localStorage"]) {
+    try {
+      const key = window[store].getItem(credential);
+      if (key) return key;
+    } catch {}
+  }
+}
+
+export function setupDelivery({ onClasses, onDeleted }) {
+  let key,
+    selected,
+    manifest,
+    receipt,
+    loading = false,
+    busy = false;
+  let generation = 0;
+  const status = (text) => ($("deliveryStatus").textContent = text);
+  const access = (text) => ($("teacherAccessStatus").textContent = text);
+  const enabled = () => !!key && $("cloudDelivery").checked;
+  function mode() {
+    $("teacherAccess").hidden = !!key;
+    $("teacherAccount").hidden = !key;
+    $("deliveryMode").textContent = enabled()
+      ? "Elevene beholder en lokal kopi. Serverkopiene i Supabase slettes når du kvitterer, eller sju dager etter at du opprettet økten. Bruk bare med skolens godkjenning."
+      : "Nye opptak lagres bare hos elevene. Be dem dele filene med deg etterpå.";
+  }
+  function updateButtons() {
+    $("refreshDeliveries").disabled = busy || loading;
+    $("downloadDeliveries").disabled =
+      busy || loading || !manifestVersion(manifest);
+    $("deliveryReceipt").hidden = !receipt;
+    $("deleteDeliveries").disabled =
+      busy || loading || !receipt || !$("confirmSaved").checked;
+    $("confirmSaved").disabled = busy;
+  }
+  function lock(value) {
+    busy = value;
+    for (const id of [
+      "makeConversationCodes",
+      "quickAssigned",
+      "conversationSets",
+      "connectTeacher",
+      "forgetTeacher",
+      "refreshUsage",
+      "cloudDelivery",
+      "teacherKeyFile",
+      "retryRegistration",
+      "cancelRegistration",
+      "forgetConversation",
+    ])
+      $(id).disabled = value;
+    updateButtons();
+  }
+  const receiptKey = () => "fortellerom-kafe-kvittering/" + selected.classCode;
+  function resetReceipt(discard = false) {
+    if (discard) {
+      try {
+        sessionStorage.removeItem(receiptKey());
+      } catch {}
+    }
+    receipt = null;
+    $("confirmSaved").checked = false;
+  }
+  function offerReceipt(files, version) {
+    receipt = { version, ids: files.map((f) => f.id) };
+    const incomplete = selected.tables
+      .filter(
+        (t) =>
+          files.filter((f) => f.number === t.number).length <
+          (t.count || t.names?.length || 3),
+      )
+      .map((t) => t.number);
+    $("receiptSummary").textContent =
+      files.length +
+      (files.length === 1 ? " kontrollert fil i " : " kontrollerte filer i ") +
+      "Kafédialog-" +
+      selected.classCode +
+      ".zip. " +
+      (incomplete.length
+        ? "Sjekk om noen mangler ved bord " + incomplete.join(", ") + ". "
+        : "") +
+      "Når du kvitterer, stenger innleveringen og alle serverkopiene for denne klassen slettes.";
+    status(
+      "Pakk ut ZIP-filen og velg .kafe-filene under «Samle elevfilene etterpå».",
+    );
+  }
+  function showManifest(data) {
+    manifest = data;
+    const version = manifestVersion(data);
+    if (receipt && receipt.version !== version) {
+      resetReceipt(true);
+      status(
+        "Innleveringene er endret. Last ned hele klassen på nytt før du kvitterer.",
+      );
+    }
+    const { files, pending, expires } = data;
+    if (!busy && !receipt && version) {
+      try {
+        if (sessionStorage.getItem(receiptKey()) === version)
+          offerReceipt(files, version);
+      } catch {}
+    }
+    const n = files.length;
+    $("deliverySummary").textContent =
+      n +
+      " opptak mottatt" +
+      (n ? " · " + sizeText(bytesIn(files)) : "") +
+      (pending
+        ? " · " + pending + " under opplasting. Vent til alle er ferdige."
+        : "");
+    $("deliveryExpiry").textContent =
+      (n
+        ? "Beregn minst " + sizeText(2 * bytesIn(files)) +
+          " ledig plass til ZIP-filen og de utpakkede opptakene. "
+        : "") +
+      "Serverkopiene slettes automatisk " + formatDate(expires) + ".";
+    for (const table of selected.tables) {
+      const count = files.filter((f) => f.number === table.number).length;
+      const expected = table.count || table.names?.length;
+      $("tableDelivery" + table.number).textContent =
+        count + (expected ? " av " + expected : "") + " opptak mottatt";
+    }
+    updateButtons();
+  }
+  function readManifest() {
+    return teacherCall(key, "manifest", { classCode: selected.classCode });
+  }
+  async function refresh() {
+    if (busy || loading || !selected) return;
+    const current = ++generation;
+    loading = true;
+    updateButtons();
+    try {
+      const data = await readManifest();
+      if (generation !== current) return;
+      showManifest(data);
+    } catch (e) {
+      if (generation !== current) return;
+      $("deliverySummary").textContent =
+        "Kunne ikke oppdatere innleveringene. " + e.message;
+      if (!receipt) manifest = null;
+    } finally {
+      if (generation === current) {
+        loading = false;
+        updateButtons();
+      }
+    }
+  }
+  function select(set) {
+    generation++;
+    loading = false;
+    selected = set?.cloud && key ? set : null;
+    $("classDelivery").hidden = !selected;
+    manifest = null;
+    resetReceipt();
+    status("");
+    $("deliverySummary").textContent = "Henter innleveringer …";
+    $("deliveryExpiry").textContent = "";
+    updateButtons();
+    if (selected) refresh();
+  }
+
+  async function login(candidate, restore = false) {
+    if (busy) return;
+    if (!/^[a-f0-9]{64}$/.test(candidate)) {
+      access("Sjekk lærernøkkelen. Den skal inneholde 64 tegn.");
+      return;
+    }
+    lock(true);
+    access("Kobler til privat innlevering …");
+    try {
+      const data = await teacherCall(candidate, "list");
+      key = candidate;
+      access("");
+      if (!restore) {
+        clearKey();
+        try {
+          const store = $("rememberTeacher").checked
+            ? localStorage
+            : sessionStorage;
+          store.setItem(credential, key);
+        } catch {
+          access(
+            "Nøkkelen gjelder bare i denne fanen. Ta vare på nøkkelfilen.",
+          );
+        }
+      }
+      $("teacherKey").value = $("teacherKeyFile").value = "";
+      $("teacherAccess").open = false;
+      $("recoverLogin").hidden = true;
+      $("cloudDelivery").checked = true;
+      mode();
+      displayUsage(data.usage);
+      lock(false);
+      onClasses(data.classes);
+    } catch (e) {
+      access("Privat innlevering er ikke tilkoblet. " + e.message);
+      if (restore) {
+        $("teacherAccess").open = true;
+        $("recoverLogin").hidden = false;
+      }
+    } finally {
+      lock(false);
+    }
+  }
+  $("teacherLogin").onsubmit = async (e) => {
+    e.preventDefault();
+    const file = $("teacherKeyFile").files[0];
+    try {
+      if (file?.size > 4096)
+        throw Error("Velg tekstfilen som inneholder lærernøkkelen.");
+      await login((file ? await file.text() : $("teacherKey").value).trim());
+    } catch (e) {
+      access(e.message);
+    }
+  };
+  $("teacherKeyFile").onchange = () => {
+    if ($("teacherKeyFile").files.length) $("teacherKey").value = "";
+  };
+  $("teacherKey").oninput = () => {
+    $("teacherKeyFile").value = "";
+  };
+  $("cloudDelivery").onchange = mode;
+  $("forgetTeacher").onclick = () => {
+    clearKey();
+    key = null;
+    $("rememberTeacher").checked = false;
+    access(
+      "Du er logget ut. Serverkopiene følger fortsatt fristen for sletting.",
+    );
+    mode();
+    onClasses([]);
+  };
+  $("recoverLogin").onclick = () => {
+    clearKey();
+    $("recoverLogin").hidden = true;
+    access("Den lagrede nøkkelen er fjernet. Du kan lage lokale økter.");
+  };
+  $("refreshUsage").onclick = async () => {
+    lock(true);
+    try {
+      const data = await teacherCall(key, "list");
+      displayUsage(data.usage);
+      access("Forbruket er oppdatert.");
+    } catch (e) {
+      access(e.message);
+    } finally {
+      lock(false);
+    }
+  };
+  $("refreshDeliveries").onclick = refresh;
+  $("confirmSaved").onchange = updateButtons;
+  $("downloadDeliveries").onclick = async () => {
+    if (busy || loading || !manifestVersion(manifest)) return;
+    lock(true);
+    resetReceipt(true);
+    updateButtons();
+    const progress = $("deliveryProgress");
+    const name = "Kafédialog-" + selected.classCode + ".zip";
+    try {
+      const handle = await saveDestination(name);
+      const before = await readManifest();
+      showManifest(before);
+      const version = manifestVersion(before);
+      if (!version) throw Error("Vent til alle innleveringene er ferdige.");
+      const files = before.files;
+      progress.value = 0;
+      progress.max = bytesIn(files);
+      progress.hidden = false;
+      status("Laster ned og kontrollerer hver elevfil. Hold fanen åpen.");
+      const entries = classroomFiles(
+        files,
+        (file, fn) => downloadSubmission(key, selected.classCode, file, fn),
+        (n) => {
+          progress.value = n;
+        },
+      );
+      await saveArchive(entries, progress.max, handle, name);
+      const after = await readManifest();
+      showManifest(after);
+      if (manifestVersion(after) !== version)
+        throw Error(
+          "Nye filer kom til underveis. Last ned klassen på nytt før du kvitterer.",
+        );
+      offerReceipt(files, version);
+      try {
+        sessionStorage.setItem(receiptKey(), version);
+      } catch {}
+    } catch (e) {
+      status(
+        e.name === "AbortError"
+          ? "Nedlastingen ble avbrutt."
+          : "Kunne ikke fullføre nedlastingen. " + e.message,
+      );
+    } finally {
+      progress.hidden = true;
+      lock(false);
+    }
+  };
+  $("deleteDeliveries").onclick = async () => {
+    if (busy || loading || !receipt || !$("confirmSaved").checked) return;
+    lock(true);
+    status("Sletter serverkopiene …");
+    const classCode = selected.classCode;
+    try {
+      const result = await teacherCall(key, "delete", {
+        classCode,
+        ids: receipt.ids,
+      });
+      if (!result.ok) throw Error("Prøv igjen.");
+      resetReceipt(true);
+      lock(false);
+      onDeleted(classCode);
+      access(
+        "Innleveringen for " +
+          classCode +
+          " er stengt og serverkopiene er slettet.",
+      );
+      const owner = key;
+      teacherCall(owner, "list")
+        .then((data) => {
+          if (key === owner) displayUsage(data.usage);
+        })
+        .catch(() => {});
+    } catch (e) {
+      if (e.status === 409) resetReceipt(true);
+      status(
+        "Slettingen er ikke bekreftet. " +
+          e.message +
+          " Oppdater eller prøv på nytt.",
+      );
+      $("confirmSaved").checked = false;
+    } finally {
+      lock(false);
+    }
+  };
+  setInterval(() => {
+    if (!document.hidden && selected && !receipt) refresh();
+  }, 20000);
+  mode();
+  return {
+    enabled,
+    select,
+    restore() {
+      const saved = savedKey();
+      if (saved) login(saved, true);
+    },
+    async register(set) {
+      if (!key) throw Error("Koble til med lærernøkkelen først.");
+      lock(true);
+      try {
+        const result = await teacherCall(key, "register", registrationFor(set));
+        if (!result.ok) throw Error("Prøv igjen.");
+      } finally {
+        lock(false);
+      }
+    },
+  };
+}

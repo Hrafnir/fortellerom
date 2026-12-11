@@ -6,7 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; form-action 'none'; base-uri 'none'"
+      content="default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://mbdfibkufvpssbemkylq.supabase.co wss://mbdfibkufvpssbemkylq.supabase.co; object-src 'none'; form-action 'none'; base-uri 'none'"
     />
     <title>Prøv som elev · Fortellerom</title>
     <link rel="icon" href="./assets/logo.svg" />
@@ -80,6 +80,7 @@
         <datalist id="seatNames"></datalist>
       </template>
       <template id="groupConnectionPicker">
+        <p id="submissionInfo" role="status" hidden></p>
         <label>Hvordan vil dere koble sammen bordet?
           <select id="joinMethod">
             <option value="auto">Automatisk med kodene</option>
@@ -88,6 +89,11 @@
           </select>
           <small id="methodHelp">PeerJS hjelper maskinene å finne hverandre. Opptaket lagres på din maskin.</small>
         </label>
+        <div id="submissionFallback" class="teacher-banner" hidden>
+          <strong>Automatisk innlevering er utilgjengelig</strong>
+          <p id="lookupFailure" role="alert"></p>
+          <button id="continueOffline" type="submit">Ta opp uten innlevering</button>
+        </div>
       </template>
       <template id="groupDeskTemplate">
         <section class="panel card group-lobby" id="groupLobby" aria-labelledby="lobbyTitle">
@@ -224,6 +230,13 @@
         aria-labelledby="replayTitle"
       >
         <h2 id="replayTitle" tabindex="-1">Prøveopptaket ditt</h2>
+        <div id="submissionResult" hidden>
+          <strong id="submissionStatus" role="status"></strong>
+          <progress id="submissionProgress" max="100" aria-label="Opplasting til læreren" hidden></progress>
+          <div class="actions">
+            <button id="retrySubmission" type="button" class="primary" hidden>Prøv å levere på nytt</button>
+          </div>
+        </div>
         <p>Spill av for å sjekke bildet, lyden og det du viste på tavlen.</p>
         <div class="student-layout pupil-workspace">
           <video

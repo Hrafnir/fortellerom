@@ -1,6 +1,5 @@
-// The group code identifies a rendezvous point. The first pupil becomes the
-// coordinator; recordings stay on each pupil's machine. A manual WebRTC
-// transport can use the same protocol without contacting a rendezvous service.
+// All transports use one coordinator for the roster, clock and start vote.
+// Camera and microphone tracks never travel over the board connection.
 const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= 3;
 const validId = (id) =>
   typeof id === "string" && id.length > 0 && id.length <= 80;
@@ -185,6 +184,7 @@ export function createGroupRoom({
   function send(to, data) {
     if (!connected || to === id || !members.some((m) => m.id === to))
       return false;
+    if (link?.sendBoard) return link.sendBoard(to, data);
     if (role === "guest") return pack("0", { kind: "data", to, data });
     for (const [wire, key] of wires)
       if (key === to) return pack(wire, { kind: "data", from: id, data });
@@ -395,6 +395,9 @@ export function createGroupRoom({
       if (role === "host") hostPacket(wire, msg);
       else if (role === "guest" && wire === "0") guestPacket(msg);
     },
+    onBoard(from, data) {
+      if (!closed && connected && peers.has(from)) onMessage(from, data);
+    },
     onDrop(wire) {
       if (closed) return;
       if (role === "host") {
@@ -451,6 +454,9 @@ export function createGroupRoom({
     id,
     send,
     broadcast(data) {
+      // A cloud channel reaches both classmates in one encrypted broadcast.
+      if (link?.sendBoard && connected && peers.size)
+        return link.sendBoard("*", data);
       for (const key of peers) send(key, data);
     },
     setReady: requestReady,

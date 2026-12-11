@@ -334,7 +334,9 @@ test("30 student clients share ten tasks, isolate tracks and erase every stored 
     200,
   );
   assert.equal(env.BUCKET.items.size, 0);
-  assert.equal(estimate(30), 5832000000);
+  assert.equal(estimate(30), 4144500000);
+  assert.equal(estimate(30), estimate(30, 480));
+  assert.equal(estimate(30, 720), 5832000000);
 });
 
 test("a class with paginated image uploads opens only when every assigned image exists", async () => {
