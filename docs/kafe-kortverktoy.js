@@ -1,8 +1,9 @@
-import { latestCards, slotRect } from "./kafe-kort.js";
+import { inView } from "./kafe-plan.js?v=kd34";
+import { latestCards, slotRect } from "./kafe-kort.js?v=kd34";
 import { digestionSlots } from "./kafe-kortplasser.js?v=kd33";
 import { el } from "./view.js";
 
-export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
+export function cardEditor({ canvas, tools, hint, paint, setMode, record, viewport }) {
   const button = el("button", "", "Flytt kort");
   button.type = "button";
   button.hidden = true;
@@ -52,7 +53,7 @@ export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
       const used = new Set(moves.map((m) => m.card.slot));
       positions = [];
       for (let slot = 0; slot < task.count; slot++)
-        if (!used.has(slot)) positions.push({ ...slotRect(task.count, slot), card: { slot } });
+        if (!used.has(slot)) positions.push(inView({ ...slotRect(task.count, slot), card: { slot } }, viewport()));
       positions.push(...moves);
       return drag?.mark;
     },
@@ -97,18 +98,19 @@ export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
       const { mark, origin } = drag;
       drag = null;
       if (e.type === "pointerup" && (mark.x !== origin.x || mark.y !== origin.y)) {
+        const view = viewport();
         // The same six targets accept every card. This is alignment, not grading.
         if (task.mode === "cafe") {
           for (let i = 0; i < 6; i++) {
-            const x = Math.round((182 + (i % 3) * 322) / 1.44 - mark.w / 2);
-            const y = Math.round((380 + Math.floor(i / 3) * 337) / 0.81 - mark.h / 2);
+            const x = Math.round((182 + (i % 3) * 322) / 1.44 - mark.w / 2) - view.x;
+            const y = Math.round((380 + Math.floor(i / 3) * 337) / 0.81 - mark.h / 2) - view.y;
             if (Math.abs(mark.x - x) < 45 && Math.abs(mark.y - y) < 48) Object.assign(mark, { x, y });
           }
         }
         if (task.guide === "fordoyelse") {
           for (const [cx, cy] of digestionSlots) {
-            const x = Math.round(cx / 1.44 - mark.w / 2);
-            const y = Math.round(cy / 0.81 - mark.h / 2);
+            const x = Math.round(cx / 1.44 - mark.w / 2) - view.x;
+            const y = Math.round(cy / 0.81 - mark.h / 2) - view.y;
             if (Math.abs(mark.x - x) < 58 && Math.abs(mark.y - y) < 63) {
               Object.assign(mark, { x, y });
               break;

@@ -19,7 +19,7 @@
   padding-right: 1.9rem;
   background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='10' viewBox='0 0 14 10'%3E%3Cpath d='m2 2 5 5 5-5' stroke='%23446052' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") right 9px center no-repeat;
 }
-.player-bar svg, #adjustGain svg {
+.player-bar svg, #adjustGain svg, #boardNavigation svg {
   width: 1.1rem;
   height: 1.1rem;
   stroke: currentColor;
@@ -88,6 +88,35 @@
 #sizePanel button { padding: 5px 9px; min-height: 32px; font-size: 0.8rem; }
 #sizeHint { color: var(--muted); font-size: 0.8rem; flex: 1 1 12rem; }
 #reviewPlayer:not([data-mode="free"]) canvas { cursor: default; touch-action: auto; }
+#boardNavigation {
+  display: flex;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+}
+#reviewPlayer #boardNavigation :is(button, select) {
+  min-height: 34px;
+  height: auto;
+  line-height: 1.2;
+  font-size: .84rem;
+  padding: 6px 9px;
+}
+#boardNavigation button[aria-pressed="true"] { background: #d9efe4; color: #164c41; border-color: #78ad95; }
+#boardNavigation kbd { font: inherit; font-size: .76rem; border: 1px solid #aed2c6; border-radius: 4px; padding: 1px 4px; }
+#reviewPlayer #boardNavigation select { width: auto; min-width: 0; max-width: min(100%, 15rem); padding-right: 1.7rem; text-overflow: ellipsis; }
+#viewHint { font-size: .8rem; margin-inline-start: 3px; color: var(--muted); }
+#reviewPlayer.expanded #viewHint { color: #d9ede7; }
+#reviewPlayer #filmCanvas.explore { touch-action: none; cursor: grab; }
+#reviewPlayer #filmCanvas.explore:active { cursor: grabbing; }
+#reviewPlayer #filmCanvas.explore:focus-visible { outline: 3px solid #398f82; outline-offset: -3px; }
+@container (max-width: 720px) {
+  #viewHint { display: none; }
+}
+@container (max-width: 615px) {
+  #reviewPlayer #boardNavigation button { padding-inline: 7px; }
+  #boardNavigation :is(kbd, svg) { display: none; }
+}
 #reviewPlayer .screen-space { min-width: 0; display: grid; place-items: center; }
 #reviewPlayer .film-stage { width: 100%; border: none; }
 #reviewPlayer .screen-speaker { display: none; }

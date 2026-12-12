@@ -57,7 +57,7 @@ export function latestCards(marks) {
   );
 }
 
-export function paintCards(ctx, img, moves, preview) {
+export function paintCards(ctx, img, moves, preview, view={x:0,y:0}) {
   if (!img?.naturalWidth || (!moves.some((m) => m.card) && !preview.length)) return;
   const { width: w, height: h } = ctx.canvas;
   const current = latestCards([...moves, ...preview]);
@@ -66,8 +66,8 @@ export function paintCards(ctx, img, moves, preview) {
   for (const { card } of current) {
     const r = slotRect(card.count, card.slot);
     ctx.fillRect(
-      (r.x * w) / 1000 - 1,
-      (r.y * h) / 1000 - 1,
+      ((r.x-view.x) * w) / 1000 - 1,
+      ((r.y-view.y) * h) / 1000 - 1,
       (r.w * w) / 1000 + 2,
       (r.h * h) / 1000 + 2,
     );

@@ -1,5 +1,5 @@
 import {
-  gridPosition,
+  gridPosition as pointOnGrid,
   polygon,
   drawObject,
   forms,
@@ -7,7 +7,7 @@ import {
   linePrefix,
   localPoint,
   papers,
-} from "./kafe-objekt.js?v=kd33";
+} from "./kafe-objekt.js?v=kd34";
 import { el } from "./view.js";
 import {
   angleAt,
@@ -23,6 +23,9 @@ import { geometryPanel } from "./kafe-geometriverktoy.js?v=kd32";
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 function sized(form, dx, dy, x, y) {
+  // A shape may straddle the left or upper edge after moving the board.
+  x = Math.max(0, x);
+  y = Math.max(0, y);
   if (form === "circle") {
     const w = Math.min(
       Math.round(Math.max(dx, dy * 0.5625)),
@@ -47,7 +50,9 @@ export function objectEditor({
   mine,
   anchors,
   record,
+  viewport,
 }) {
+  const gridPosition = (x, y) => pointOnGrid(x, y, viewport?.());
   const container = canvas.parentElement;
   container.classList.add("object-stage");
   function button(title, handler, parent) {
@@ -122,7 +127,9 @@ export function objectEditor({
   );
   function snapAt(x, y, e, skip) {
     if (e.altKey) return [x, y];
-    return nearestAnchor(anchors(), [x, y], skip) ?? (snapping() ? gridPosition(x, y) : [x, y]);
+    const anchor = nearestAnchor(anchors(), [x, y], skip);
+    if (anchor?.every(n => n >= 0 && n <= 1000)) return anchor;
+    return snapping() ? gridPosition(x, y) : [x, y];
   }
   function place(extra) {
     const item = {
@@ -664,6 +671,10 @@ export function objectEditor({
       o.flip = drag.x > x !== drag.y > y;
       o.reverse = drag.x > x;
     } else if (type === "move") {
+      if (x === drag.x && y === drag.y) {
+        Object.assign(o, {x: old.x, y: old.y});
+        return true;
+      }
       let a = old.x + x - drag.x,
         b = old.y + y - drag.y;
       if (snapping() && Math.hypot(x - drag.x, y - drag.y) > 3) [a, b] = gridPosition(a, b);

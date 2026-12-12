@@ -1,6 +1,7 @@
-import { placementHeader } from "./kafe-kort.js";
-import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd33";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd33";
+import { sharedSheet } from "./kafe-bakgrunn.js?v=kd34";
+import { placementHeader } from "./kafe-kort.js?v=kd34";
+import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd34";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd34";
 
 // Pull one small window at a time. This also works with the JSON-only manual
 // connection and keeps a large picture from filling up the classroom link.
@@ -148,6 +149,7 @@ export function createGroupBoard({
         id: key,
         blob: item.blob,
         ...(item.placement && {placement:item.placement}),
+        ...(item.sheet && {sheet:item.sheet}),
         title: item.title,
         source,
         hidden: hidden.has(key),
@@ -219,6 +221,7 @@ export function createGroupBoard({
         // A duplicated placement board still has its original JPEG comment.
         const placement = placementHeader(chunks[0]);
         if (placement) a.item.placement = placement;
+        if (/^regne-/.test(a.key)) a.item.sheet = sharedSheet(chunks,a.item.blob.size);
         libraryChanged();
       }
     } else if (!success) a.providers.delete(peerId);

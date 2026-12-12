@@ -586,3 +586,14 @@ main.cafe:has(.workspace-teacher) {
     grid-template-columns: 1fr;
   }
 }
+
+.plane-nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.plane-nav button { display: inline-flex; align-items:center; gap:5px; }
+.plane-nav button[aria-pressed=true] { background:#164f42; color:white; border-color:#164f42; }
+.plane-nav select { font-size:.86rem; width:auto; min-height:34px; max-width:10rem; padding:4px 6px; }
+.plane-nav kbd { font:600 .73rem system-ui; border:1px solid currentColor; padding:0 4px; border-radius:4px; }
+.picture-stage canvas.plane-hand { cursor:grab !important; }
+.picture-stage canvas.plane-moving { cursor:grabbing !important; }
+@media (max-width:650px) {
+  .plane-nav kbd { display:none; }
+}

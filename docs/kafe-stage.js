@@ -1,7 +1,9 @@
-import { imageAt } from "./kafe-store.js?v=kd33";
+import { imageAt } from "./kafe-store.js?v=kd34";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
 import { updateGain } from "./kafe-gain.js?v=2";
-import { drawBoardLayers, contain } from "./kafe-board.js?v=kd33";
+import { drawBoardLayers, contain } from "./kafe-board.js?v=kd34";
+import { viewAt } from "./kafe-plan.js?v=kd34";
+import { readBackdrop } from "./kafe-bakgrunn.js?v=kd34";
 import { shotAt } from "./kafe-cut.js";
 
 export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
@@ -18,13 +20,27 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
     return value;
   }
   const assets = new Map(s.images.map((i) => [i.id, i]));
+  const pendingBackdrops = new Set();
   function loadImage(id) {
     if (!assets.has(id) || images.has(id)) return images.get(id);
     const img = new Image();
     img.onload = repaint;
     img.onerror = () => mediaError("Et oppgavebilde kunne ikke åpnes.");
-    img.src = url(assets.get(id).blob);
+    const { blob } = assets.get(id);
+    img.src = url(blob);
     images.set(id, img);
+    // The visible JPEG and the teacher's off-screen marks load independently.
+    // A film must not start before both are ready.
+    if (blob.type === "image/jpeg") {
+      pendingBackdrops.add(img);
+      readBackdrop(img, blob).then(() => {
+        pendingBackdrops.delete(img);
+        if (!closed) repaint();
+      }, () => {
+        pendingBackdrops.delete(img);
+        if (!closed) mediaError("Kunne ikke åpne hele regnetavla.");
+      });
+    }
     return img;
   }
   // Preload recorded changes. Other pictures are loaded on first selection.
@@ -103,7 +119,7 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
     };
   }
   const roster = s.people.filter((p) => p.blob);
-  function draw(t, override, firstFrame = false) {
+  function draw(t, override, firstFrame = false, explore) {
     const shot = override || shotAt(s.edit.cuts, t),
       focus = s.people.find((p) => p.id === shot.focus),
       layout = view()?.layout || { mode: "free" },
@@ -115,6 +131,7 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
       ctx.fillStyle = "#132622";
       ctx.fillRect(0, 0, w, h);
     }
+    if (!board) explore?.(null);
     if (board) {
       if (board.size !== 1) {
         ctx.save();
@@ -124,9 +141,13 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
         ctx.rect(0, 0, w, h);
         ctx.clip();
       }
-      drawBoardLayers(
-        ctx, loadImage(id), s.boardMode === "shared" ? s.people : [focus], id, t,
-      );
+      const picture = loadImage(id);
+      const layers = s.boardMode === "shared" ? s.people : [focus];
+      const recorded = viewAt(focus.drawings, id, t);
+      // Only interactive review supplies an override. Export always follows
+      // the pupil selected by the current cut, including a pinned board.
+      const local = explore?.({ t, id, focus, layers, board, recorded, backdrop: picture?.kafeBackdrop });
+      drawBoardLayers(ctx, picture, layers, id, t, undefined, local ?? recorded);
       if (board.size !== 1) ctx.restore();
     }
     const free = layout.mode === "free";
@@ -182,11 +203,11 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
   function hold() {
     for (const { video } of videos.values()) video.pause();
   }
-  async function prepare(t) {
+  async function prepare(t, shot, explore) {
     await enableAudio();
     const deadline = performance.now() + 12000;
     while (!closed) {
-      sync(t, false, true);
+      sync(t, false, true, shot);
       let ready = true;
       for (const { p, video } of videos.values()) {
         if (video.error)
@@ -201,9 +222,9 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
           ready = false;
       }
       loadImage(view()?.layout?.board);
-      if ([...images.values()].some((img) => !img.complete)) ready = false;
+      if (pendingBackdrops.size || [...images.values()].some((img) => !img.complete)) ready = false;
       if (ready) {
-        draw(t);
+        draw(t, shot, false, explore);
         return;
       }
       if (performance.now() > deadline)

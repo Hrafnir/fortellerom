@@ -8,10 +8,10 @@
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./kafe-gjennomgang.css?v=bord1" />
-    <link rel="stylesheet" href="./kafe-player.css?v=tavle1" />
+    <link rel="stylesheet" href="./kafe-player.css?v=kd34" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
     <link rel="stylesheet" href="./kafe-vurdering.css?v=2" />
-    <link rel="stylesheet" href="./kafe-3.css?v=kd32" />
+    <link rel="stylesheet" href="./kafe-3.css?v=kd34" />
   </head>
   <body>
     <header class="topbar">
@@ -19,7 +19,7 @@
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </div>
       <nav aria-label="Velg modus">
-        <a href="./klasse.html?v=kd30">Lærersiden</a>
+        <a href="./klasse.html?v=kd34">Lærersiden</a>
         <a href="./">Presentasjonsstudio</a>
       </nav>
     </header>
@@ -118,7 +118,7 @@
                 hele klassens elevfiler her.
               </p>
             </div>
-            <a class="mode-link" href="./klasse.html?v=kd30">Åpne klasserommet</a>
+            <a class="mode-link" href="./klasse.html?v=kd34">Åpne klasserommet</a>
           </div>
         </div>
         <p class="intro">
@@ -176,7 +176,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <a class="mode-link" href="./kafe.html?v=kd30#samle">Åpne nedlastet økt</a>
+        <a class="mode-link" href="./kafe.html?v=kd34#samle">Åpne nedlastet økt</a>
         </div>
       </section>
       <section id="host" hidden>
@@ -309,6 +309,19 @@
                 <span id="sizeHint"></span>
               </div>
             </div>
+            <div id="boardNavigation" role="group" aria-label="Tavleutsnitt" hidden>
+              <button id="followView" aria-pressed="true" title="Følg elevens bevegelser på tavla">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M10 1v4m0 10v4M1 10h4m10 0h4"/></svg>
+                Følg elev
+              </button>
+              <button id="handView" aria-pressed="false" aria-keyshortcuts="H" title="Dra i tavla for å se deg rundt (H)">
+                <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M6 11V5a1.5 1.5 0 013 0v5-7a1.5 1.5 0 013 0v7-6a1.5 1.5 0 013 0v6-4a1.5 1.5 0 013 0v7a7 7 0 01-12 5l-4-5a1.6 1.6 0 012-2l2 2z"/></svg>
+                Hånd <kbd>H</kbd>
+              </button>
+              <button id="homeView" title="Vis tavla der den startet">Til startfeltet</button>
+              <select id="viewAreas" aria-label="Finn arbeid på tavla" title="Gå til arbeid som er synlig på dette tidspunktet" hidden></select>
+              <span id="viewHint"></span>
+            </div>
             <div class="screen-space">
             <div class="film-stage">
               <canvas
@@ -316,7 +329,7 @@
                 width="1280"
                 height="720"
                 tabindex="0"
-                aria-label="Filmbilde. Bruk mellomrom for å spille av eller pause."
+                aria-label="Filmbilde. Bruk mellomrom for å spille av eller pause. Trykk H for håndverktøyet og dra i tavla eller bruk piltastene."
               ></canvas>
             </div>
             </div>
@@ -357,7 +370,7 @@
             <p id="trackMessage" role="status"></p>
             </div>
             <details class="shortcut-help"><summary>Hurtigtaster</summary>
-              Mellomrom – spill av eller pause · ← og → – fem sekunder · 1–4 – mikrofon · N – notat · B – bokmerke · F – fullskjerm · + og − – hastighet
+              Mellomrom – spill av eller pause · ← og → – fem sekunder · 1–4 – mikrofon · H – veksle mellom hånd og elevens utsnitt · N – notat · B – bokmerke · F – fullskjerm · + og − – hastighet
             </details>
             <div class="actions" id="bookmarks" hidden></div>
             <details class="review-tools">
@@ -504,6 +517,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=kd33"></script>
+    <script type="module" src="./kafe.js?v=kd34"></script>
   </body>
 </html>

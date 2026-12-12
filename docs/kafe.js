@@ -1,18 +1,18 @@
 import { progressText } from "./kafe-vurdering.js?v=fag1";
-import { roundLabel } from "./kafe-samle.js?v=kd33";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd33";
-import { copyLibrary } from "./kafe-elevfil.js?v=kd33";
+import { roundLabel } from "./kafe-samle.js?v=kd34";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd34";
+import { copyLibrary } from "./kafe-elevfil.js?v=kd34";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
-import { hostRoom } from "./kafe-host.js?v=kd33";
-import { joinStudent } from "./kafe-student.js?v=kd33";
-import { openReview } from "./kafe-review.js?v=kd33";
+import { hostRoom } from "./kafe-host.js?v=kd34";
+import { joinStudent } from "./kafe-student.js?v=kd34";
+import { openReview } from "./kafe-review.js?v=kd34";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=kd33";
+} from "./kafe-store.js?v=kd34";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
@@ -112,7 +112,7 @@ function review(session, persist, hint) {
       : hint || "",
   );
   openReview(session, { persist, status, demo, onExit(next) {
-    if (demo) {location.href="./proveklasse.html?v=kd30";return;}
+    if (demo) {location.href="./proveklasse.html?v=kd34";return;}
     home();
     if (next) browser?.next();
   } });
@@ -176,12 +176,12 @@ if (demo) {
   $("home").hidden = true;
   $("pupilCopies").hidden = true;
   status("Henter tre korte prøveopptak …");
-  import("./prove-data.js?v=kd33").then(m => m.exampleSession()).then(s =>
+  import("./prove-data.js?v=kd34").then(m => m.exampleSession()).then(s =>
     review(s, true, "Prøveøkt med syntetisk tale. Last ned prosjektet hvis du vil beholde øvingsnotatene.")
   ).catch(e => {
     status(e.message);
     const back = el("a", "mode-link", "Tilbake til demoklassen");
-    back.href = "./proveklasse.html?v=kd30";
+    back.href = "./proveklasse.html?v=kd34";
     $("status").append(" ", back);
   });
 } else if (projectId) {

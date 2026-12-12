@@ -1,5 +1,7 @@
-import { placementOf, readPlacement } from "./kafe-kort.js";
-import { grid, validMath } from "./kafe-regning.js?v=kd33";
+import { allowsDuel, isDuelSheet } from "./kafe-duellbrett.js?v=kd34";
+import { placementOf, readPlacement } from "./kafe-kort.js?v=kd34";
+import { sheetPhoto, sheetSettings } from "./kafe-bakgrunn.js?v=kd34";
+import { grid } from "./kafe-regning.js?v=kd34";
 import { prepareImage } from "./kafe-room.js";
 
 // Keep a normal JPEG for playback, printing and older clients. A small JPEG
@@ -7,9 +9,8 @@ import { prepareImage } from "./kafe-room.js";
 // the interactive board. Only files created here bypass normal image cleanup.
 const generated = new WeakMap();
 export const sheetCalculator = file => generated.get(file);
-const prefix = "KAFEREGNING1\n";
 export function taskImage(file) {
-  return generated.has(file) || placementOf(file)
+  return generated.has(file) || isDuelSheet(file) || placementOf(file)
     ? { id: crypto.randomUUID(), title: file.name.slice(0, -4), blob: file }
     : prepareImage(file);
 }
@@ -21,37 +22,23 @@ export function jpeg(canvas) {
   }, "image/jpeg", 0.96));
 }
 
-export function teacherSheet(number, photo, terms, calculator) {
-  const data = new TextEncoder().encode(prefix + JSON.stringify({ number, calculator, terms }));
-  if (data.length > 65000) throw Error("Regnetavlen er full. Legg til en ny tavle.");
-  const size = data.length + 2;
-  const file = new File([
-    photo.slice(0, 2), new Uint8Array([255, 254, size >> 8, size & 255]), data, photo.slice(2),
-  ], "Regnetavle " + number + ".jpg", { type: "image/jpeg" });
+export function teacherSheet(number, photo, terms, calculator, marks = []) {
+  const data = { number, calculator, terms };
+  if (marks.some(m => m.ox || m.oy)) data.backdrop=marks;
+  const file = new File(sheetPhoto(photo,data), "Regnetavle " + number + ".jpg", {type:"image/jpeg"});
   generated.set(file, calculator);
   return file;
-}
-
-async function settings({ blob, title }) {
-  if (!/^Regnetavle \d+$/.test(title)) return;
-  const bytes = new Uint8Array(await blob.slice(0, 65006).arrayBuffer());
-  if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255 || bytes[3] !== 254) return;
-  const end = 4 + bytes[4] * 256 + bytes[5];
-  if (end > bytes.length || end < 7) return;
-  const text = new TextDecoder().decode(bytes.subarray(6, end));
-  if (!text.startsWith(prefix)) return;
-  let data;
-  try { data = JSON.parse(text.slice(prefix.length)); } catch { return; }
-  if (typeof data?.calculator !== "boolean" || !Array.isArray(data.terms) || data.terms.length > 400 ||
-      !data.terms.every(m => m?.kind === "math" && !m.strike && validMath(m))) return;
-  return { calculator: data.calculator, terms: data.terms };
 }
 
 // Only the assignment received from the teacher grants calculator access.
 // Never infer permissions from a page advertised by another pupil.
 export async function readSheets(task) {
   if (task) for (const item of task.images) {
-    const sheet = await settings(item);
+    if (await allowsDuel(item)) {
+      item.duel = true;
+      continue;
+    }
+    const sheet = /^Regnetavle \d+$/.test(item.title) && await sheetSettings(item.blob);
     if (sheet) item.sheet = sheet;
     else {
       const placement = await readPlacement(item.blob);

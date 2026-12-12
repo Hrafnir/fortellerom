@@ -1,4 +1,4 @@
-import { newSession } from "./kafe-store.js?v=kd33";
+import { newSession } from "./kafe-store.js?v=kd34";
 import { newAssessment } from "./kafe-vurdering.js?v=fag1";
 
 export const criteria = [
@@ -89,6 +89,17 @@ export async function exampleSession() {
         ],
       };
     }),
+  );
+  // Follow Siri out to the working area, then back to the original image.
+  // The calculation remains available via "Finn arbeid" after she returns.
+  const right = { image: "house", ox: 920, color: "#234880" };
+  s.people[0].drawings.push(
+    { kind: "view", image: "house", t: 3, x: right.ox, y: 0, ms: 600 },
+    { ...right, kind: "text", t: 3.1, x: 350, y: 170, text: "Trekanten på toppen" },
+    { ...right, kind: "pen", t: 3.2, points: [[255,550,0],[505,328,120],[755,550,240],[255,550,360]] },
+    { ...right, kind: "pen", t: 3.6, points: [[505,328,0],[505,550,100]] },
+    { ...right, kind: "text", t: 3.7, x: 350, y: 670, text: "8 m · 2 m ÷ 2 = 8 m²" },
+    { kind: "view", image: "house", t: 5.5, x: 0, y: 0, ms: 500 },
   );
   s.assessment = newAssessment(s);
   let selected = criteria;

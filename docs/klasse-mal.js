@@ -1,9 +1,9 @@
-import { restorePicture } from "./kafe-kort.js";
+import { restorePicture } from "./kafe-kort.js?v=kd34";
 import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=fag1";
-import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd33";
-import { fixedTerms } from "./kafe-regning.js?v=kd33";
-import { drawBoard } from "./kafe-board.js?v=kd33";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd33";
+import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd34";
+import { fixedTerms } from "./kafe-regning.js?v=kd34";
+import { drawBoard } from "./kafe-board.js?v=kd34";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd34";
 import { downloadBlob } from "./kafe-film.js";
 
 // Separate from recording and project archives. No session, seats, private
@@ -61,6 +61,7 @@ function content(task) {
     invalid();
   return {
     text: task.text,
+    ...(task.duel === true && { duel: true }),
     pictures: [],
     boards: task.boards.map(({ marks, calculator }) => {
       if (
@@ -138,10 +139,10 @@ export async function readTemplate(file) {
         canvas.width = 1440;
         canvas.height = 810;
         const ctx = canvas.getContext("2d");
-        drawBoard(ctx, null, b.marks, "math-draft", Infinity);
+        drawBoard(ctx, null, b.marks, "math-draft", Infinity, {x:0,y:0});
         b.photo = await jpeg(canvas);
         b.terms = fixedTerms(ctx, b.marks);
-        teacherSheet(n + 1, b.photo, b.terms, b.calculator);
+        teacherSheet(n + 1, b.photo, b.terms, b.calculator, b.marks);
       }
       data.tasks.push(task);
     }

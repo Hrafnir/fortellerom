@@ -7,11 +7,12 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=kd33";
+} from "./kafe-store.js?v=kd34";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd33";
+import { setupPlayer } from "./kafe-player.js?v=kd34";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=kd33";
+import { makeStage } from "./kafe-stage.js?v=kd34";
+import { reviewNavigation } from "./kafe-utsyn.js?v=kd34";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -64,6 +65,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   const resumeFilm = s.project?.editing;
   s.project ||= { editing: false, filmPosition: null };
   const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save: () => save(true) });
+  const navigation = reviewNavigation(canvas, render);
   const stage = makeStage(
     s,
     canvas,
@@ -159,7 +161,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   function render(force = false) {
     const shot = current();
     stage.sync(position, playing, force, shot, speed);
-    stage.draw(position, shot, !playing && position === 0);
+    stage.draw(position, shot, !playing && position === 0, navigation.display);
     display();
   }
   function pause() {
@@ -192,7 +194,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     if (position >= s.duration) seek(0);
     opening = true;
     try {
-      await stage.prepare(position);
+      await stage.prepare(position, current(), navigation.display);
       if (closed || exporting) return;
       playing = true;
       origin = performance.now() - position * 1000 / speed;
@@ -341,8 +343,8 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
   }
   canvas.onpointerdown = (e) => {
-    if (layout.mode !== "free" || exporting || !e.isPrimary || e.button !== 0)
-      return;
+    if (exporting || !e.isPrimary || e.button !== 0) return;
+    if (navigation.start(e, point(e)) || layout.mode !== "free") return;
     const shot = structuredClone(current()),
       [x, y] = point(e);
     const b = !shot.boardFront && shot.boxes.findLast((b) => {
@@ -373,6 +375,8 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     render();
   };
   canvas.onpointermove = (e) => {
+    if (exporting) return;
+    if (!drag && !boardDrag) return navigation.move(e, point(e));
     if (boardDrag && e.isPrimary) {
       const [x, y] = point(e);
       const box = layout.freeBoard;
@@ -387,9 +391,10 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     const travel = 1 - stage.boxRect(b).width;
     b.x = clamp((x - dx) / travel, 0, 1) * (1 - b.size);
     b.y = clamp(y - dy, 0, 1 - b.size);
-    stage.draw(position, drag.shot);
+    stage.draw(position, drag.shot, false, navigation.display);
   };
-  canvas.onpointerup = () => {
+  canvas.onpointerup = (e) => {
+    if (!drag && !boardDrag) return navigation.end(e, point(e));
     if (boardDrag) {
       boardDrag = null;
       save(true);
@@ -400,7 +405,8 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       commit(shot);
     }
   };
-  canvas.onpointercancel = canvas.onlostpointercapture = () => {
+  canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+    navigation.end(e);
     if (boardDrag) {
       layout.freeBoard = boardDrag.before;
       boardDrag = null;
@@ -412,7 +418,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     }
   };
   canvas.onkeydown = (e) => {
-    if (exporting) return;
+    if (exporting || navigation.arrow(e)) return;
     if (layout.mode !== "free") return;
     const dirs = {
       ArrowLeft: [-1, 0],
@@ -500,6 +506,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     }
     pause();
     const before = position;
+    navigation.reset();
     exporting = new AbortController();
     const controls = [
       ...$("review").querySelectorAll("button,input,textarea,select"),
@@ -561,6 +568,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     seek(position);
   };
   function setMode(next, initial = false) {
+    navigation.reset();
     if (editing !== next) {
       if (!initial) pause();
       position = next ? s.project.filmPosition ?? position : assessment.position;
@@ -590,6 +598,12 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       document.querySelector("dialog[open]") || exporting || closed || $("review").inert ||
       e.target.isContentEditable || e.target.closest("textarea,[role=textbox]")) return;
     const key = e.key.toLowerCase();
+    if (key === "h" && !e.target.closest("input:not([type=range]),select") &&
+        !$("boardNavigation").hidden && !drag && !boardDrag) {
+      e.preventDefault();
+      if (!e.repeat) $("handView").click();
+      return;
+    }
     // Focus stays on the last rating, microphone or timeline after clicking.
     // Suppress its native Space action as well as page scrolling.
     if (key === " " || e.code === "Space") {

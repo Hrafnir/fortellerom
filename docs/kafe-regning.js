@@ -1,3 +1,4 @@
+import { inView, placed } from "./kafe-plan.js?v=kd34";
 import { parseFormula } from "./kafe-formel.js?v=regn4";
 
 // x, y and w are thousandths of the board. Each committed term or strike
@@ -267,14 +268,14 @@ export function layoutMath(ctx, marks) {
 // Stored teacher backgrounds are already painted. Share only the geometry
 // needed to select factors, without any editor state or previous revisions.
 export function fixedTerms(ctx, marks) {
-  return layoutMath(ctx, marks).filter(m => m.kind === "math" && !m.strike)
-    .map(({ x, y, w, sign, upper, lower, color }) => ({ kind: "math", x, y, w, sign, upper, lower, color }));
+  return layoutMath(ctx, marks.map(m => inView(m))).filter(m => m.kind === "math" && !m.strike)
+    .map(({ x, y, w, sign, upper, lower, color }) => placed({ kind: "math", x, y, w, sign, upper, lower, color }));
 }
 
 // A strike follows the factor when the formula moves. Printed teacher
 // backgrounds are fixed, so those use the recorded position instead.
 export function strikeKey(m) {
-  return m.target ? [m.target, m.part, m.line, m.factor, m.value].join(":") : [m.x, m.y, m.w].join(":");
+  return m.target ? [m.target, m.part, m.line, m.factor, m.value].join(":") : [m.x+(m.ox||0), m.y+(m.oy||0), m.w].join(":");
 }
 
 function strikesFor(ctx, m, implicit = true) {
@@ -340,16 +341,18 @@ export function drawMath(ctx, m) {
   ctx.restore();
 }
 
-export function grid(ctx) {
+export function grid(ctx, view = {x:0,y:0}) {
   ctx.save();
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
+  const dx = ((view.x % 25) + 25) % 25;
+  const dy = ((view.y % 200) + 200) % 200;
   for (let i = 0; i <= 40; i++) {
     ctx.fillStyle = "#eaf1f5";
-    ctx.fillRect(Math.round(i * width / 40), 0, 1, height);
+    ctx.fillRect(Math.round((i * 25 - dx) * width / 1000), 0, 1, height);
     ctx.fillStyle = i % 5 ? "#eaf1f5" : "#c9dde3";
-    ctx.fillRect(0, Math.round(i * height / 25), width, 1);
+    ctx.fillRect(0, Math.round((i * 40 - dy) * height / 1000), width, 1);
   }
   ctx.restore();
 }

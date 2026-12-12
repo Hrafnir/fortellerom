@@ -1,7 +1,7 @@
 import { el } from "./view.js";
-import { makeBoard } from "./kafe-board.js?v=kd33";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd33";
-import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd33";
+import { makeBoard } from "./kafe-board.js?v=kd34";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd34";
+import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd34";
 
 function prepareSheet(previous, allowed, save) {
   const dialog = el("dialog", "sheet-dialog");
@@ -59,7 +59,7 @@ export function sheetPicker(box, actions, list, changed) {
     if (value) next.set(id, value);
     else next.delete(id);
     for (const [key, data] of next)
-      next.set(key, { ...data, file: teacherSheet(key, data.photo, data.terms, allowed) });
+      next.set(key, { ...data, file: teacherSheet(key, data.photo, data.terms, allowed, data.marks) });
     sheets.clear();
     for (const [key, data] of next) sheets.set(key, data);
     option.hidden = !sheets.size;

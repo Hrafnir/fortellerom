@@ -1,10 +1,11 @@
+import { inView, placed, onScreen } from "./kafe-plan.js?v=kd34";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js";
-import { factorAt, halfLine, layoutMath, makeFormula, nearestRow, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd33";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd33";
+import { factorAt, halfLine, layoutMath, makeFormula, nearestRow, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd34";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd34";
 
-export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo }) {
+export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow }) {
   const panel = el("div", "math-panel");
   panel.innerHTML = '<div class="math-line">' +
     '<span class="math-info" role="status"></span>' +
@@ -149,13 +150,18 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
 
   function lastFormula() {
-    return raw.findLast(m => m.kind === "math" && m.formula && mine(m));
+    return raw.findLast(m => m.kind === "math" && m.formula && mine(m) && onScreen(m));
   }
   function startEdit(mark, span) {
     if (!mark) return;
     if (edit !== mark) {
       if (edit && input.value !== edit.source) {
         report("Lagre eller avbryt endringen først.");
+        return;
+      }
+      const first = visible.find(m => m.group === mark && m.part === 0);
+      if (!first || first.x < 0 || first.x + mark.w > 1000) {
+        report("Bruk Hånd for å få hele regnestykket på tavlen før du retter.");
         return;
       }
       // Go back to the same line and draft when the correction is done.
@@ -181,11 +187,11 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   cancel.onclick = exitEdit;
   function compose(preview) {
     const formula = makeFormula(ctx, visible, { text: input.value, row, left, color: color.value, edit, preview });
-    if (!preview && !validMath(formula)) throw Error("Sjekk regnestykket eller del det opp.");
+    if (!preview && !validMath(placed(formula))) throw Error("Sjekk regnestykket eller del det opp.");
     const updated = edit ? raw.map(m => m === edit ? formula : m) : [...raw, formula];
     const layout = layoutMath(ctx, updated);
     const line = layout.filter(m => m.kind === "math" && !m.strike && m.y === formula.y).sort((a, b) => a.x - b.x);
-    if (line.some((m, i) => m.x + m.w > 1000 || (i && m.x < line[i - 1].x + line[i - 1].w)))
+    if (line.some((m, i) => (m.group === formula && (m.x < 0 || m.x + m.w > 1000)) || (i && m.x < line[i - 1].x + line[i - 1].w)))
       throw Error("Ikke nok plass på linjen. Del opp regnestykket.");
     return { formula, layout };
   }
@@ -218,6 +224,16 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (!commit()) return;
     const first = visible.find(m => m.y === row && m.x === start && m.group && mine(m.group));
     const next = nextMathRow(visible, row, start, first?.group.w);
+    if (!next && continueBelow && first && row >= 700) {
+      if (!continueBelow(row-500)) return;
+      const more = nextMathRow(visible,500,start,first.group.w);
+      row = more ?? 500;
+      left = start;
+      if (!more) fullRow=row;
+      paint();
+      focus();
+      return;
+    }
     if (!next) {
       fullRow = row;
       paint();
@@ -350,10 +366,11 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (edit && text === edit.source) return null;
     return { kind: "math", text, x, y, color: edit?.color ?? color.value, formula: edit?.formula };
   }
-  function preview(marks, placed) {
+  function preview(marks, layoutCells) {
+    const fixed = sheet?.terms.map(term=>inView(term,viewport?.())).filter(onScreen);
     if (!sheet) return;
     raw = marks;
-    visible = [...sheet.terms, ...placed.filter(m => m.kind === "math")];
+    visible = [...fixed, ...layoutCells.filter(m => m.kind === "math" && onScreen(m))];
     hitAreas = visible;
     const drawn = new Set(visible.filter(m => m.strike).map(strikeKey));
     myStrikes = raw.filter(m => m.kind === "math" && m.strike && mine(m) && drawn.has(strikeKey(m)));
@@ -382,7 +399,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     }
     try {
       const { formula, layout } = compose(true);
-      hitAreas = [...sheet.terms, ...layout.filter(m => m.kind === "math")];
+      hitAreas = [...fixed, ...layout.filter(m => m.kind === "math" && onScreen(m))];
       const active = hitAreas.filter(m => m.group === formula);
       lines = caretLines(ctx, active, input.value);
       const pos = caretPosition(lines, activeEnd(), preferred);
@@ -400,7 +417,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       showCaret(x, row, true);
       report(e.message);
       return {
-        layout: edit ? layoutMath(ctx, raw.filter(m => m !== edit)) : placed,
+        layout: edit ? layoutMath(ctx, raw.filter(m => m !== edit)) : layoutCells,
         writing: writing(input.value, Math.min(992, x)),
       };
     }
@@ -506,5 +523,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     cursor.hidden = target.hidden = true;
     ctx.canvas.classList.remove("math-writing");
   }
-  return { select, switchMode, point, hover, canEdit, hasFormula, drag, selectToken, deactivate, preview, editing, finish };
+  function resetPosition() {
+    if(!pending()) restore();
+    dragAnchor=undefined;
+    hover();
+  }
+  return { resetPosition, select, switchMode, point, hover, canEdit, hasFormula, drag, selectToken, deactivate, preview, editing, finish };
 }

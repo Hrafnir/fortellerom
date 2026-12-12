@@ -1,12 +1,13 @@
-import { strikeKey, validMath } from "./kafe-regning.js?v=kd33";
+import { validOrigin, validView } from "./kafe-plan.js?v=kd34";
+import { strikeKey, validMath } from "./kafe-regning.js?v=kd34";
 
-import { validObject } from "./kafe-objekt.js?v=kd33";
-export const maxMarks = 400;
+import { validObject } from "./kafe-objekt.js?v=kd34";
+export const maxMarks = 1600;
 export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
 export function validMark(m, images) {
   if (
-    !m ||
+    !m || !validOrigin(m) ||
     !Number.isFinite(m.t) ||
     m.t < 0 ||
     !(m.image === null || images.some((i) => i.id === m.image))
@@ -14,6 +15,7 @@ export function validMark(m, images) {
     return false;
   if (m.card !== undefined && (m.kind !== "shape" || m.removed)) return false;
   if (m.object !== undefined && !["text", "shape"].includes(m.kind)) return false;
+  if (m.kind === "view") return validView(m);
   if (m.kind === "undo" || m.kind === "redo") return true;
   if (m.kind === "laser") return coord(m.x) && coord(m.y);
   if (!/^#[a-f0-9]{6}$/i.test(m.color)) return false;
@@ -50,7 +52,7 @@ export function markHistory(marks, image, time) {
   let laser;
   for (const m of marks || []) {
     if (m.t > time) break;
-    if (m.image !== image) continue;
+    if (m.image !== image || m.kind === "view") continue;
     if (m.kind === "laser") laser = m;
     else if (m.kind === "undo") {
       if (past.length) future.push(past.pop());

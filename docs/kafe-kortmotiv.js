@@ -1,4 +1,4 @@
-import { slotRect, tray } from "./kafe-kort.js";
+import { slotRect, tray } from "./kafe-kort.js?v=kd34";
 
 export const example = {
   mode: "cafe",

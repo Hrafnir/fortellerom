@@ -1,7 +1,8 @@
-import { sheetCalculator } from "./kafe-regneark.js?v=kd33";
+import { isDuelSheet } from "./kafe-duellbrett.js?v=kd34";
+import { sheetCalculator } from "./kafe-regneark.js?v=kd34";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=kd33";
+import { listSessions } from "./kafe-store.js?v=kd34";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
 import { setupRubric } from "./klasse-fag.js?v=kd30";
 import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
@@ -23,7 +24,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=kd30#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=kd34#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];
@@ -148,7 +149,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       )
         return;
       message.textContent = "Lager oppgavemal …";
-      const { saveTemplate } = await import("./klasse-mal.js?v=kd33");
+      const { saveTemplate } = await import("./klasse-mal.js?v=kd34");
       const groups = tables();
       const tasks = common()
         ? [{ text: $("commonTask").value, ...commonPictures.material() }]
@@ -182,7 +183,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     $("templateFile").value = "";
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
-      const { readTemplate } = await import("./klasse-mal.js?v=kd33");
+      const { readTemplate } = await import("./klasse-mal.js?v=kd34");
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
       if (
@@ -256,6 +257,10 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
         const calculator = t.files.map(sheetCalculator).find(value => value !== undefined);
         if (calculator !== undefined)
           item.append(el("p", "quiet", "Regnetavle · Kalkulator " + (calculator ? "på" : "av")));
+        if (t.files.some(isDuelSheet))
+          item.append(el("p", "quiet", cloud
+            ? "Koordinatduellen er på. Elevene inviterer hverandre to og to ved bordet."
+            : "Koordinatduellen krever privat innlevering eller en delt bordfil med påkoblet gruppe."));
         for (const file of t.files) {
           const img = el("img");
           img.alt = img.title = file.name;

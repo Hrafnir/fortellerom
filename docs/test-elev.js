@@ -1,5 +1,5 @@
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd33";
-import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd33";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd34";
+import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd34";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
@@ -12,12 +12,13 @@ import {
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { receiptTag } from "./kafe-status.js?v=kd30";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=kd33";
-import { imageAt } from "./kafe-store.js?v=kd33";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd33";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=kd33";
+import { readBackdrop } from "./kafe-bakgrunn.js?v=kd34";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=kd34";
+import { imageAt } from "./kafe-store.js?v=kd34";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd34";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd34";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
-import { fetchTask } from "./kafe-oppgaver.js?v=kd33";
+import { fetchTask } from "./kafe-oppgaver.js?v=kd34";
 import {
   watchTask,
   showPrompt,
@@ -34,7 +35,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd33";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd34";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -79,9 +80,9 @@ function calculatorAllowed() {
 }
 
 function mathSheet(id) {
-  const prepared = plan.images.find(i => i.id === id)?.sheet;
+  const prepared = plan.images.find(i => i.id === id)?.sheet ?? images.find(i=>i.id===id)?.sheet;
   if (!prepared && !pupilSheet(id)) return;
-  return { terms: prepared?.terms || [], calculator: calculatorAllowed() };
+  return { terms: prepared?.terms || [], backdrop: prepared?.backdrop, calculator: calculatorAllowed() };
 }
 
 async function createPage(button, math = false, duplicate = false) {
@@ -96,6 +97,7 @@ async function createPage(button, math = false, duplicate = false) {
     if (origin) {
       if (!origin.blob) throw Error("Vent til bildet er ferdig lastet.");
       page.blob = origin.blob;
+      if (math) page.sheet = mathSheet(selected);
       page.placement = plan.images.find(i => i.id === selected)?.placement ?? origin.placement;
       if (!math) {
         page.id = crypto.randomUUID();
@@ -1101,6 +1103,7 @@ async function finish() {
     if (!used.has(item.id)) continue;
     const picture = new Image();
     picture.onload = paintReplay;
+    readBackdrop(picture, item.blob).then(paintReplay);
     pictures.set(item.id, picture);
     picture.src = URL.createObjectURL(item.blob);
   }

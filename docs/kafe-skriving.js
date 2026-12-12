@@ -1,11 +1,16 @@
-import { validObject } from "./kafe-objekt.js?v=kd33";
-import { rows } from "./kafe-regning.js?v=kd33";
+import { validOrigin } from "./kafe-plan.js?v=kd34";
+import { validObject } from "./kafe-objekt.js?v=kd34";
+import { rows } from "./kafe-regning.js?v=kd34";
 
 // Only the visible board entry travels. In particular, a maths editor's
 // suspended draft, selection, calculator input and undo history stay local.
 export function writingEntry(value) {
   if (!value || typeof value !== "object") return;
+  if (!validOrigin(value)) return;
   const { kind, image, text, color, x, y } = value;
+  const origin = {};
+  if (value.ox) origin.ox=value.ox;
+  if (value.oy) origin.oy=value.oy;
   if (
     !(image === null || (typeof image === "string" && image.trim() && image.length <= 80)) ||
     typeof color !== "string" ||
@@ -13,7 +18,7 @@ export function writingEntry(value) {
   )
     return;
   if (kind === "shape") {
-    const shape = { kind, image, x, y, color };
+    const shape = { kind, image, x, y, color, ...origin };
     for (const key of [
       "form",
       "angle",
@@ -35,7 +40,7 @@ export function writingEntry(value) {
     return;
   }
   if (typeof text !== "string") return;
-  const entry = { kind, image, text, color, x, y };
+  const entry = { kind, image, text, color, x, y, ...origin };
   if (kind === "math") {
     if (
       text.length > 160 ||

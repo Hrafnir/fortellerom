@@ -15,7 +15,7 @@ import {
   readPlacement,
   restorePicture,
   paintCards,
-} from "../docs/kafe-kort.js";
+} from "../docs/kafe-kort.js?v=kd34";
 import { validMark, visibleMarks } from "../docs/kafe-ink.js";
 import { writingEntry } from "../docs/kafe-skriving.js";
 import { taskImage } from "../docs/kafe-regneark.js";
