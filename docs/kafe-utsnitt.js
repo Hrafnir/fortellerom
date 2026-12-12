@@ -35,12 +35,12 @@ export async function openFraming(video, source) {
         <span class="crop-handle" aria-hidden="true"></span>
       </div>
     </div>
-    <fieldset class="frame-settings"><legend>Kamerautsnitt</legend>
+    <details class="crop-options"><summary>Juster kamerabildet</summary><fieldset class="frame-settings"><legend>Kamerautsnitt</legend>
       <div class="frame-formats" aria-label="Bildeformat"></div>
       <label>Størrelse på rammen<input type="range" min="40" max="100" value="100" step="1"></label>
       <p>Dra rammen over det du vil ha med. Bruk hjørnet eller skyveknappen for å endre størrelse.</p>
     </fieldset>
-    <output class="frame-dimensions"></output>`;
+    <output class="frame-dimensions"></output></details>`;
   const view = root.querySelector(".frame-view"),
     frame = root.querySelector(".crop-frame"),
     settings = root.querySelector("fieldset"),
@@ -60,6 +60,9 @@ export async function openFraming(video, source) {
     interval,
     canvasTrack,
     capture;
+  const options=root.querySelector(".crop-options");
+  options.hidden=!supported;
+  options.ontoggle=()=>{frame.hidden=!options.open||locked};
   video.before(root);
   view.prepend(video);
   video.srcObject = source;
@@ -194,7 +197,8 @@ export async function openFraming(video, source) {
       () => {
         drag = null;
       };
-  frame.hidden = settings.hidden = !supported;
+  settings.hidden = !supported;
+  frame.hidden=true;
   video.addEventListener("resize", update);
   update();
 
@@ -266,6 +270,7 @@ export async function openFraming(video, source) {
     }
     locked = true;
     drag = null;
+    options.hidden=true;
     frame.hidden = settings.hidden = true;
     view.style.aspectRatio = capture.width + " / " + capture.height;
     view.style.maxWidth =

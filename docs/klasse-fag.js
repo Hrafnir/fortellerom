@@ -1,5 +1,5 @@
 import { el, icon } from "./view.js";
-import { fillScale } from "./kafe-vurderingspanel.js?v=fag1";
+import { fillScale } from "./kafe-vurderingspanel.js?v=kd30";
 import {
   makeTemplate, restoreTemplate, savedTemplate, selectedRubric, subjects,
   subjectIds, templateKey, templates, visibleSections,
@@ -24,7 +24,7 @@ export function setupRubric() {
     notice.textContent = "";
     $("stepIssue").textContent = "";
     try {
-      count.textContent = rubric().criteria.length + " valgt";
+      count.textContent = rubric().subject + " · " + rubric().criteria.length + " valgt";
     } catch (e) {
       count.textContent = "Sjekk valgene";
       notice.textContent = e.message;
@@ -132,7 +132,7 @@ export function setupRubric() {
 
   subject.onchange = () => {
     choose(subject.value);
-    $("gradeSettings").open = true;
+    $("gradeSettings").open = ["tverrfaglig", "egne"].includes(subject.value);
   };
   extra.oninput = scale.onchange = changed;
   $("saveCriteria").onclick = () => {
@@ -161,5 +161,12 @@ export function setupRubric() {
 
   subject.value = "generell";
   choose(subject.value);
+  rubric.exportPlan = () => ({id:subject.value,...savedTemplate(current.template,extra.value,Number(scale.value))});
+  rubric.applyPlan = data => {
+    const imported=restoreTemplate(data.id,data);
+    if(!imported)throw Error("Kriteriene i oppgavemalen kunne ikke leses.");
+    drafts.clear();current=null;extra.value="";subject.value=data.id;
+    drafts.set(data.id,imported);choose(data.id);$("gradeSettings").open=false;
+  };
   return rubric;
 }

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="./kafe-player.css?v=tavle1" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
     <link rel="stylesheet" href="./kafe-vurdering.css?v=2" />
+    <link rel="stylesheet" href="./kafe-3.css?v=kd30" />
   </head>
   <body>
     <header class="topbar">
@@ -18,14 +19,14 @@
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </div>
       <nav aria-label="Velg modus">
-        <a href="./klasse.html?v=regn4">Lærersiden</a>
+        <a href="./klasse.html?v=kd30">Lærersiden</a>
         <a href="./">Presentasjonsstudio</a>
       </nav>
     </header>
     <main class="cafe">
       <h1 id="roomHeading" hidden>Kafédialog</h1>
-      <p id="status" role="status" aria-live="polite"></p>
-      <section id="home">
+      <p id="status" role="status" aria-live="polite">Åpner Kafédialog …</p>
+      <section id="home" hidden>
         <section id="deskBrowser" aria-labelledby="browserTitle">
           <div class="browser-header">
             <div>
@@ -40,6 +41,7 @@
               <button id="changeFolder" type="button">Bytt økt</button>
             </div>
           </div>
+          <div id="overviewGrades" hidden></div>
           <div id="fileDrop">
             <svg viewBox="0 0 160 110" width="160" height="110" aria-hidden="true" class="folder-art">
               <ellipse cx="80" cy="99" rx="64" ry="6" fill="#dae9de"/>
@@ -116,7 +118,7 @@
                 hele klassens elevfiler her.
               </p>
             </div>
-            <a class="mode-link" href="./klasse.html?v=regn4">Åpne klasserommet</a>
+            <a class="mode-link" href="./klasse.html?v=kd30">Åpne klasserommet</a>
           </div>
         </div>
         <p class="intro">
@@ -174,7 +176,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <a class="mode-link" href="./kafe.html?v=regn4#samle">Åpne nedlastet økt</a>
+        <a class="mode-link" href="./kafe.html?v=kd30#samle">Åpne nedlastet økt</a>
         </div>
       </section>
       <section id="host" hidden>
@@ -448,11 +450,17 @@
               <section id="feedbackView" hidden>
                 <label>Dette mestrer du<textarea id="strengths" rows="4" maxlength="4000"></textarea></label>
                 <label>Dette kan du jobbe videre med<textarea id="nextStep" rows="4" maxlength="4000"></textarea></label>
+                <details id="quickFeedback"><summary>Sett inn en formulering</summary>
+                  <label>Styrke<select id="positiveChoice"></select></label>
+                  <label>Råd for videre arbeid<select id="nextChoice"></select></label>
+                  <small>Tilpass formuleringen til elevens bidrag før du deler.</small>
+                </details>
                 <button id="copyFeedback">Kopier tilbakemelding</button>
                 <p id="copyResult" role="status"></p>
               </section>
               <div class="assessment-foot">
                 <label class="all-notes"><input type="checkbox" id="studentDone" /> Ferdig vurdert</label>
+                <button type="button" class="primary" id="finishNext">Ferdig og videre</button>
                 <button id="exportGrades" title="Alle elevene ved bordet, med private notater">Last ned CSV</button>
               </div>
             </div>
@@ -496,6 +504,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=regn4"></script>
+    <script type="module" src="./kafe.js?v=kd30"></script>
   </body>
 </html>

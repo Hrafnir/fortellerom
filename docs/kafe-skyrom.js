@@ -36,7 +36,7 @@ export async function roomKeys(secret) {
   return { topic, key };
 }
 
-async function seal(key, data) {
+export async function seal(key, data) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const bytes = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, data);
   const result = new Uint8Array(iv.length + bytes.byteLength);
@@ -57,7 +57,7 @@ export async function unseal(key, box) {
 
 export function createCloudTransport(
   handlers,
-  { cloudRoom, claimHost, realtimeUrl, publicKey, getStatus, Socket = WebSocket },
+  { cloudRoom, claimHost, realtimeUrl, publicKey, getStatus, suggestCount, Socket = WebSocket },
 ) {
   const { id, onOpen, onLink, onDrop, onPacket, onBoard, onOffline } = handlers;
   const seen = new Map();
@@ -389,6 +389,16 @@ export function createCloudTransport(
         return retry(joinMessage);
       if (event === "phx_reply" && ref === "1" && payload?.status === "ok") {
         s.reads = elect(s).catch((error) => electionError(s, error));
+      } else if (event === "broadcast" && payload?.event === "seat-suggestion" && suggestCount) {
+        // Anyone with this table's room key can send a hint. It is never
+        // an instruction to change the roster, vote, or start recording.
+        const box = payload.payload?.box;
+        if (typeof box !== "string" || box.length > 512) return;
+        unseal(keys.key, box).then(packet => {
+          if (s === active && packet?.type === "suggest" && [1, 2, 3].includes(packet.count) &&
+              Number.isFinite(packet.at) && Math.abs(Date.now() - packet.at) < 60000)
+            suggestCount(packet.count);
+        }).catch(() => {});
       } else if (event === "broadcast" && payload?.event === "board") {
         const box = payload.payload?.box;
         if (typeof box !== "string") return;

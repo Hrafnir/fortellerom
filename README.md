@@ -14,13 +14,30 @@ Fortellerom lar elever lage muntlige presentasjoner i nettleseren. En scene kan 
 
 Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektfiler kan flyttes mellom maskiner. Privat nettlesermodus og sletting av nettleserdata kan fjerne kladden. Ved åpning av en fil beholdes den eksisterende kladden til brukeren velger **Rediger denne filen** og bekrefter byttet.
 
-## Kafédialog 2.0
+## Kafédialog 3.0
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=regn4) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=regn4) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=regn4)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=kd30) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=kd30) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=kd30)
+
+### Første gang med Kafédialog
+
+[Prøv demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd30) uten lærernøkkel, kamera eller mikrofon. Se oppgaven, følg ti fiktive bord, prøv felles start og skriv på elevtavlen. Under **Vurder bord 8** kan du lytte til tre korte eksempelopptak med syntetisk tale. Demoklassen bruker et fast eksempel. Last ned prosjektet hvis du vil beholde vurderingen din.
+
+1. Velg **Ny økt** på lærersiden. Øverst ser du hvordan elevene skal levere. Aktiver privat innlevering hvis oppgaven og bildene skal følge kodene. Velg fag og åpne vurderingskriteriene hvis du vil endre forslaget.
+2. Fordel elevene eller velg antall bord. Under **Del** kan du laste ned en `.kafemal` med oppgaven, bilder, redigerbare regnetavler og valgte kriterier. Klasseliste, koder, lærernøkkel, vurderinger og opptak følger ikke med. Sjekk selv at tekst og bilder kan deles. En kollega velger **Åpne oppgavemal** på sin lærerside og får et nytt oppsett.
+3. Del elevlenken, klassekoden og bordkodene. Elevene trykker **Jeg er klar** på hver sin maskin. Ved fravær kan læreren foreslå antallet på et privat bord. Én elev bekrefter det og alle som er til stede trykker **Jeg er klar** på nytt.
+4. Etterpå åpner du ZIP-filen eller elevfilene under **Åpne opptak eller prosjekt**. Se hvor mange elevspor som er vurdert, og fortsett med neste bord. **Ferdig →** markerer eleven som vurdert og går videre til neste elev. Under **Tilbakemelding** kan du sette inn en formulering og skrive den om.
+
+### Tekst, figurer og tankekart
+
+- Velg **Tekstboks** og klikk på bildet eller tavlen. Start en linje med `1)`, `1.`, `*` eller `-` og et mellomrom. Enter fortsetter listen. Trykk Enter på et tomt punkt for å avslutte. Du kan også markere flere linjer og velge listeformat.
+- Velg **Figur** og dra for å tegne en pil, linje, sirkel, ellipse, trekant eller et rektangel. For **Mangekant** klikker du på hjørnene og velger **Lukk formen**. På regnetavlen kan du slå av og på **Fest til rutenett**.
+- Velg **Tankekart**, skriv hovedtemaet og velg **Ny gren**. Klikk på en ledig plass eller på en av dine egne tekstbokser. Grenene følger boksene når du flytter dem.
+- Bruk **Velg** for å flytte, rotere, endre størrelse eller slette egne elementer. Dobbeltklikk for å skrive videre. **Dupliser tavle** kopierer bakgrunnen og dine egne synlige bidrag. Medelevenes bidrag forblir på originalen.
+- Under gjennomgangen kan du spole tilbake til før en endring, og velge hvilke bidrag som vises i filmen for hver elev.
 
 ### Regnetavle
 
-[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=regn4). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
+[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd30). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
 
 **For læreren**
 
@@ -54,10 +71,10 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 3. Skriv et notat eller lag et bokmerke. Notatet knyttes til eleven og tidspunktet da du begynte å skrive. Trykk på tidspunktet for å høre de fem foregående sekundene. Kladder følger eleven selv når du bytter mikrofon. Bruk **Kriterier**, **Tilbakemelding** og **Ferdig vurdert** for hver elev.
 4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
 5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
-6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=regn4#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd30#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
 7. Nettleseren lagrer arbeidet lokalt. Lagre en ny prosjektfil etter videre redigering. Del bare med kolleger som skal ha innsyn, via skolens godkjente løsning. Prosjektfilen har kontrollsum, men er ikke passordbeskyttet. Kopier redigeres hver for seg. Hvis du trenger en ferdig film uten vurderinger, bruk **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
-[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn4#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd30#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
@@ -81,7 +98,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn4#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd30#samle)
 
 ### Automatisk innlevering med Supabase
 
@@ -93,7 +110,9 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 **Oppgaver og bilder.** Velg **Ny økt** og skriv en felles oppgave eller velg **Ulike oppgaver**. Under **Del** kan du se hvilke oppgaver og bilder som følger med ved privat innlevering. Ved en åpen økt velger du **Del oppgave og bilder**, sjekker klassekoden og trykker **Send oppgave og bilder til …**. Elever som allerede er inne ser endringene etter omtrent 12 sekunder pluss nedlastingstid. Nytt innhold erstatter oppgave og bilder ved de valgte bordene. Tomme bordfelt lar tidligere delinger stå.
 
-**Følg bordene** viser ferske meldinger fra elevmaskiner på den automatiske Supabase-tilkoblingen. Du ser hvor mange som er klare, tar opp eller har hentet oppgaven. Statusen er veiledende og forsvinner etter 18 sekunder uten oppdatering. Læreren deltar ikke i opptaket. Sjekk alltid **Innleveringer** for bekreftede filer.
+Oppfølgingen starter når du åpner en privat økt. Bordene viser hvem som er klare, tar opp eller har hentet oppgaven. Etter 18 sekunder uten oppdatering regnes elevmaskinen som frakoblet. Læreren deltar ikke i opptaket. Du kan sette oppfølgingen på pause.
+
+**Innleveringer** viser serverens bekreftede filer. For å vise et navn ved en levering må lærersiden ha mottatt en kryptert status fra elevmaskinen og kunne koble den til en bekreftet fil. Koblingen oppbevares midlertidig mens du følger økten. Hvis du åpner økten igjen senere, kan du se antall filer uten navn. Flere opptak kan tilhøre samme elev. Ved avbrutt opplasting kan eleven prøve igjen på samme maskin eller gi deg den lokale `.kafe`-filen.
 
 **Avbrudd.** To faner med samme bord i samme nettleserprofil bruker én plass. Fortsett i den første fanen, eller lukk den og velg **Prøv igjen** i den andre. Før start forsvinner en frakoblet elev normalt fra Supabase-bordet etter omtrent 15 sekunder. Kontroller antallet og trykk start på nytt. En avbrutt opplasting som mangler data, vises som stoppet etter 15 minutter. Hent elevens lokale kopi før du eventuelt bekrefter sletting av de uferdige delene.
 
@@ -149,7 +168,7 @@ Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med 
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
-[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=regn4#samle)
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd30#samle)
 
 ### Tidligere klasseøkter på ChatGPT Sites
 

@@ -1,5 +1,5 @@
 import { el } from "./view.js";
-import { makeBoard } from "./kafe-board.js?v=regn4";
+import { makeBoard } from "./kafe-board.js?v=kd30";
 import { mathEditor } from "./kafe-regneverktoy.js?v=regn4";
 import { jpeg, teacherSheet } from "./kafe-regneark.js";
 
@@ -66,32 +66,46 @@ export function sheetPicker(box, actions, list, changed) {
     allow.checked = sheets.size > 0 && allowed;
   }
   function edit(id, item) {
-    prepareSheet(sheets.get(id), allow.checked, (data, allowed) => {
-      update(id, data, allowed);
-      if (!item) {
-        const row = el("li", "sheet-file"), title = "Regnetavle " + id;
-        const change = el("button", "subtle", "Rediger"), remove = el("button", "subtle", "Fjern");
-        change.type = remove.type = "button";
-        change.setAttribute("aria-label", "Rediger " + title);
-        remove.setAttribute("aria-label", "Fjern " + title);
-        change.onclick = () => edit(id, row);
-        remove.onclick = () => {
-          update(id, null, allow.checked);
-          row.remove();
-          changed();
-          open.focus();
-        };
-        row.append(el("span", "", title), change, remove);
-        list.append(row);
-        number = id;
-      }
-      changed();
-    });
+    prepareSheet(sheets.get(id), allow.checked, (data, allowed) => put(id,item,data,allowed));
+  }
+  function put(id, item, data, allowed) {
+    update(id, data, allowed);
+    if (!item) {
+      const row = el("li", "sheet-file"),
+        title = "Regnetavle " + id;
+      const change = el("button", "subtle", "Rediger"),
+        remove = el("button", "subtle", "Fjern");
+      change.type = remove.type = "button";
+      change.setAttribute("aria-label", "Rediger " + title);
+      remove.setAttribute("aria-label", "Fjern " + title);
+      change.onclick = () => edit(id, row);
+      remove.onclick = () => {
+        update(id, null, allow.checked);
+        row.remove();
+        changed();
+        open.focus();
+      };
+      row.append(el("span", "", title), change, remove);
+      list.append(row);
+      number = id;
+    }
+    changed();
   }
   allow.onchange = () => {
     update(0, null, allow.checked);
     changed();
   };
   open.onclick = () => edit(number + 1);
-  return () => Array.from(sheets.values(), sheet => sheet.file);
+  const files = () => Array.from(sheets.values(), (sheet) => sheet.file);
+  files.material = () =>
+    Array.from(sheets.values(), ({ marks }) => ({ marks, calculator: allow.checked }));
+  files.replace = (items) => {
+    sheets.clear();
+    number = 0;
+    for (const row of list.querySelectorAll(".sheet-file")) row.remove();
+    option.hidden = true;
+    allow.checked = false;
+    for (const data of items) put(number + 1, null, data, data.calculator);
+  };
+  return files;
 }

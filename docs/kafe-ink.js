@@ -1,5 +1,6 @@
 import { strikeKey, validMath } from "./kafe-regning.js?v=regn4";
 
+import { validObject } from "./kafe-objekt.js?v=kd30";
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
@@ -11,10 +12,12 @@ export function validMark(m, images) {
     !(m.image === null || images.some((i) => i.id === m.image))
   )
     return false;
+  if (m.object !== undefined && !["text", "shape"].includes(m.kind)) return false;
   if (m.kind === "undo" || m.kind === "redo") return true;
   if (m.kind === "laser") return coord(m.x) && coord(m.y);
   if (!/^#[a-f0-9]{6}$/i.test(m.color)) return false;
   if (m.kind === "math") return validMath(m);
+  if (m.kind === "shape" || m.object !== undefined) return validObject(m);
   if (m.kind === "text")
     return (
       coord(m.x) &&
@@ -67,12 +70,13 @@ export function visibleMarks(marks, image, time, tools) {
   // Toggling a factor is a separate event. Keep older strokes in history
   // for playback and undo, but only show the latest state in this layer.
   const latest = new Map();
-  const key = m => m.strike ? strikeKey(m) : m.formula;
+  const key = m => m.kind === "math" ? (m.strike ? strikeKey(m) : m.formula) :
+    m.object ? "obj/" + m.kind + "/" + m.object : null;
   for (const m of past) {
-    if (m.kind === "math" && key(m)) latest.set(key(m), m);
+    if (key(m)) latest.set(key(m), m);
   }
   const visible = latest.size
-    ? past.filter(m => m.kind !== "math" || !key(m) || (!m.removed && latest.get(key(m)) === m))
+    ? past.filter(m => !key(m) || (!m.removed && latest.get(key(m)) === m))
     : past;
   if (laser && time < laser.t + laserLifetime) visible.push(laser);
   return tools ? visible.filter((m) => tools[m.kind] !== false) : visible;

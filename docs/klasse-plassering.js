@@ -329,6 +329,9 @@ export function seatPlanner(tables, { allowFour = true } = {}) {
   sizeSelect.value = String(tableSize);
   rebuild();
   return {
+    clear(){
+      seats=emptySeats(tableSize);roster.value="";rebuild();roster.oninput();
+    },
     get size() {
       return tableSize;
     },

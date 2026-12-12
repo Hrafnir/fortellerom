@@ -1,5 +1,5 @@
 import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
-import { assessmentPanel } from "./kafe-vurderingspanel.js?v=fag1";
+import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd30";
 import { waveforms } from "./kafe-lydspor.js?v=2";
 import { clock } from "./project.js";
 import { el, icon } from "./view.js";
@@ -7,17 +7,17 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=regn4";
+} from "./kafe-store.js?v=kd30";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=2";
+import { setupPlayer } from "./kafe-player.js?v=kd30";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=regn4";
+import { makeStage } from "./kafe-stage.js?v=kd30";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
 const stamp = (t) => clock(t) + "," + String(Math.floor((t % 1) * 10));
-export function openReview(s, { persist, status, onExit }) {
+export function openReview(s, { persist, status, onExit, demo = false }) {
   const canvas = $("filmCanvas"),
     slider = $("timeline"),
     filmLayout = s.edit?.layout || initialLayout(s),
@@ -104,6 +104,11 @@ export function openReview(s, { persist, status, onExit }) {
     clearTimeout(saveTimer);
     saveTimer = null;
     remember();
+    if (demo) {
+      durable=change;
+      $("localSave").textContent="Prøveøkt · Lagres bare ved nedlasting";
+      return;
+    }
     const revision = change;
     storage = storage.then(async (saved) => {
       try {
@@ -278,6 +283,7 @@ export function openReview(s, { persist, status, onExit }) {
   const boardTools = [
     ["pen", "Penn"],
     ["text", "Tekst"],
+    ["shape", "Figurer og piler"],
     ["laser", "Laserpeker"],
     ["math", "Regnestykker"],
   ];
@@ -537,6 +543,12 @@ export function openReview(s, { persist, status, onExit }) {
       if (!document.activeElement?.matches("textarea")) flush();
     },
     time: () => position,
+    nextPupil(id) {
+      pause();selectSpeaker(id);
+      const row=assessment.students.find(r=>r.id===id);
+      seek(row.draft ? row.draft.t-5 : person(id).offset);
+      $("speakerHeading").scrollIntoView({block:"nearest"});
+    },
     jump(n) {
       seek(n.t - 5);
       selectSpeaker(n.person);

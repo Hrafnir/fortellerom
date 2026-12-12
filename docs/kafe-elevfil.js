@@ -7,7 +7,7 @@ import {
   restore,
   listSessions,
   deleteSession,
-} from "./kafe-store.js?v=regn4";
+} from "./kafe-store.js?v=kd30";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 
@@ -134,6 +134,8 @@ export function startCopy({
           downloadStarted = true;
         } catch {}
       }
+      session.localStatus=(saved?"Kopi lagret i denne nettleseren. ":"Nettleseren kunne ikke lagre kopien. ")+
+        (downloadStarted?"Kontroller filen i Nedlastinger.":"Last ned en sikkerhetskopi før du lukker siden.");
       await library.show(session, saved, downloadStarted, file);
       return session;
     },

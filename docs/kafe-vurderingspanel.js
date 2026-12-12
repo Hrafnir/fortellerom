@@ -16,7 +16,7 @@ export function fillScale(select, value) {
   select.value = String(value);
 }
 
-export function assessmentPanel(session, { save, jump, time }) {
+export function assessmentPanel(session, { save, jump, time, nextPupil }) {
   const a = session.assessment;
   $("assessmentSubject").textContent = a.subject || "";
   $("assessmentSubject").hidden = !a.subject;
@@ -39,11 +39,22 @@ export function assessmentPanel(session, { save, jump, time }) {
     lastSecond = Math.floor(at);
     $("noteTarget").textContent = person(row.id).name + " · " + clock(at);
   }
+  const nextRow = () => {
+    const i = a.students.indexOf(row);
+    return [...a.students.slice(i + 1), ...a.students.slice(0, i)].find((r) => !r.done);
+  };
   function progress() {
+    const next = nextRow();
+    $("finishNext").textContent = next
+      ? (row.done ? "Neste · " : "Ferdig → ") + person(next.id).name
+      : row.done
+        ? "Bordet er vurdert"
+        : "Marker ferdig";
+    $("finishNext").disabled = !next && row.done;
     $("studentDone").checked = row.done;
     $("reviewProgress").textContent = progressText(session);
     for (const b of $("trackList").children)
-      b.classList.toggle("assessed", a.students.find(r => r.id === b.dataset.id).done);
+      b.classList.toggle("assessed", a.students.find((r) => r.id === b.dataset.id).done);
   }
   function notes() {
     const visible = session.notes.filter(n => $("allNotes").checked || row.id === n.person)
@@ -210,6 +221,49 @@ export function assessmentPanel(session, { save, jump, time }) {
       if (source === row) $("copyResult").textContent = "Tilbakemeldingen er kopiert.";
     } catch {
       if (source === row) $("copyResult").textContent = "Marker teksten og kopier den manuelt.";
+    }
+  };
+  function phrases(id, field, options) {
+    const select = $(id),
+      target = $(field);
+    select.replaceChildren(
+      new Option("Velg en formulering …", ""),
+      ...options.map((s) => new Option(s, s)),
+    );
+    select.onchange = () => {
+      if (!select.value) return;
+      const next = [target.value.trimEnd(), select.value].filter(Boolean).join("\n");
+      select.value = "";
+      if (next.length > target.maxLength) {
+        $("copyResult").textContent = "Teksten er for lang. Kort den ned før du legger til mer.";
+        return;
+      }
+      target.value = next;
+      target.oninput();
+      target.focus();
+      target.setSelectionRange(next.length, next.length);
+    };
+  }
+  phrases("positiveChoice", "strengths", [
+    "Du forklarer hvordan du tenker, og gjør det lett å følge resonnementet ditt.",
+    "Du bygger videre på det en medelev sier og tilfører et nytt perspektiv.",
+    "Du bruker fagbegreper presist når du forklarer eksemplene dine.",
+    "Du bruker tavlen til å vise sammenhenger som er viktige for forklaringen.",
+  ]);
+  phrases("nextChoice", "nextStep", [
+    "Vis med et konkret eksempel hvorfor du mener dette.",
+    "Spør en medelev hvordan de kom fram til svaret, og sammenlign løsningene deres.",
+    "Forklar med egne ord hva fagbegrepene betyr.",
+    "Bruk tavlen til å vise ett steg om gangen, og forklar hvorfor hvert steg er nødvendig.",
+  ]);
+  $("finishNext").onclick = () => {
+    const next = nextRow();
+    row.done = true;
+    progress();
+    save();
+    if (next) {
+      nextPupil(next.id);
+      tab("observe");
     }
   };
   $("studentDone").onchange = () => {

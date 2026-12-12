@@ -1,5 +1,5 @@
 import { validAssessment } from "./kafe-vurdering.js?v=fag1";
-import { maxMarks, validMark } from "./kafe-ink.js?v=regn4";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd30";
 import { validShot } from "./kafe-cut.js?v=sky2";
 import { validLayout } from "./kafe-layout.js?v=tavle1";
 import { validGain } from "./kafe-gain.js?v=tavle1";
@@ -244,7 +244,7 @@ async function readSession(file, verify) {
         Array.isArray(tools) ||
         !Object.entries(tools).every(
           ([kind, visible]) =>
-            ["pen", "text", "laser", "math"].includes(kind) &&
+            ["pen", "text", "laser", "math", "shape"].includes(kind) &&
             typeof visible === "boolean",
         ))
     )

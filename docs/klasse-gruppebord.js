@@ -1,8 +1,8 @@
 import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
-import { createCloudTransport } from "./kafe-skyrom.js?v=2";
+import { createCloudTransport } from "./kafe-skyrom.js?v=kd30";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { createGroupBoard } from "./kafe-gruppetavle.js?v=regn4";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd30";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,
@@ -55,6 +55,23 @@ export function openGroupDesk({
   retry.hidden = true;
   $("groupConnection").after(retry);
 
+  const confirmSize = el("button", "primary");
+  confirmSize.id = "confirmGroupSize";
+  confirmSize.type = "button";
+  confirmSize.hidden = true;
+  $("practiceStart").before(confirmSize);
+  const canResize = n => state?.connected && state.phase === "waiting" &&
+    state.count > n && state.members.length === n && !closed;
+  function offerSize(n) {
+    if (!canResize(n)) return;
+    confirmSize.textContent = "Er alle her? Bekreft " + n + (n === 1 ? " elev" : " elever");
+    confirmSize.hidden = false;
+    confirmSize.onclick = () => {
+      confirmSize.hidden = true;
+      if (canResize(n)) room.setCount(n);
+    };
+  }
+
   async function join() {
     retry.hidden = true;
     $("groupSize").disabled = true;
@@ -104,6 +121,13 @@ export function openGroupDesk({
       $("practiceStart").disabled = !canStart();
       return;
     }
+    if(canStart()&&state?.phase==="waiting"){
+      $("pupilState").textContent=ready()?"Du er klar":"Kamera på";
+      const others=state.members.filter(p=>!p.ready&&p.id!==id).map(p=>p.name);
+      $("uploadState").textContent=ready()
+        ? "Du er klar. "+(others.length?"Venter på "+others.join(", ")+".":state.members.length<state.count?"Venter på resten av gruppen.":"Venter på felles start.")
+        : "Sjekk mikrofonen og trykk «Jeg er klar». Når alle er klare, teller vi ned fra fem.";
+    }
     $("practiceStart").textContent = ready()
       ? "Jeg er ikke klar likevel"
       : "Jeg er klar";
@@ -133,6 +157,8 @@ export function openGroupDesk({
     }
   }
   function render(next) {
+    if (!next.connected || next.phase !== "waiting" || next.members.length !== state?.members.length ||
+        next.count !== state?.count) confirmSize.hidden = true;
     state = next;
     const { members, count, phase, connected } = next;
     retry.hidden =
@@ -230,6 +256,7 @@ export function openGroupDesk({
             createCloudTransport(callbacks, {
               cloudRoom,
               claimHost,
+              suggestCount: n => { if (generation === current) offerSize(n); },
               getStatus: () => ({ ready: ready(), count: state?.count || count, ...getStatus?.() }),
               realtimeUrl: REALTIME_URL,
               publicKey: PUBLIC_KEY,
@@ -342,6 +369,7 @@ export function openGroupDesk({
     },
     close() {
       closed = true;
+      confirmSize.remove();
       generation++;
       clearTimeout(waitTimer);
       room?.close();

@@ -11,10 +11,11 @@ import {
 } from "./klasse-elevvisning.js?v=regn1";
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=regn4";
-import { imageAt } from "./kafe-store.js?v=regn4";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=regn4";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=regn4";
+import { receiptTag } from "./kafe-status.js?v=kd30";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=kd30";
+import { imageAt } from "./kafe-store.js?v=kd30";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd30";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd30";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
 import { fetchTask } from "./kafe-oppgaver.js?v=regn1";
 import {
@@ -33,9 +34,9 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=regn4";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd30";
 
-import { openFraming } from "./kafe-utsnitt.js";
+import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";
 const $ = (id) => document.getElementById(id);
 pupilView({ practice: true });
@@ -77,21 +78,34 @@ function mathSheet(id) {
   return { terms: prepared?.terms || [], calculator: !local || plan.images.some(i => i.sheet?.calculator) };
 }
 
-async function createPage(button, math = false) {
+async function createPage(button, math = false, duplicate = false) {
   button.disabled = true;
   try {
+    const origin = duplicate && images.find((i) => i.id === selected);
+    const edits = duplicate ? board.copyMarks() : [];
     const page = math
-      ? await newSheet(images.filter(i => mathSheet(i.id)).length + 1)
+      ? await newSheet(images.filter((i) => mathSheet(i.id)).length + 1)
       : await newPage(images);
     if (recorder && recorder.state !== "recording") return;
+    if (origin) {
+      if (!origin.blob) throw Error("Vent til bildet er ferdig lastet.");
+      page.blob = origin.blob;
+      if (!math) {
+        page.id = crypto.randomUUID();
+        page.title = ("Kopi · " + origin.title).slice(0, 150);
+      }
+    }
     ownPages.push(page);
     if (groupDesk) {
       groupDesk.setOwnImages(ownBackgrounds());
       if (selected !== page.id) groupDesk.select(page.id);
     } else showBoardImages(page.id);
-    $("choices").querySelector('[data-image="' + page.id + '"]')?.focus();
-  } catch {
-    help("Kunne ikke lage en ny tavle. Prøv igjen.");
+    if (duplicate) board.pasteMarks(edits, page.id);
+    $("choices")
+      .querySelector('[data-image="' + page.id + '"]')
+      ?.focus();
+  } catch (e) {
+    help(e.message || "Kunne ikke lage en ny tavle. Prøv igjen.");
   } finally {
     button.disabled = false;
   }
@@ -162,7 +176,7 @@ let boardFile,
   fetching,
   conversation,
   cloudRoom,
-  taskRevision,
+  taskRevision, liveTag,
   round,
   attendance = 0;
 if (local) {
@@ -187,7 +201,7 @@ if (local) {
     $("submissionInfo").hidden =
       !pair?.cloud || !$("submissionFallback").hidden;
     $("submissionInfo").textContent = pair?.cloud
-      ? "Du får en lokal kopi. Når du avslutter, sendes navn, lyd, video og tavle til læreren via privat lagring i Supabase. Serverkopien slettes når læreren kvitterer eller senest etter sju dager."
+      ? "Du får en lokal kopi. Når du avslutter, sendes navn, lyd, video og tavle til læreren via privat lagring. Serverkopien slettes når læreren kvitterer eller senest etter sju dager."
       : "";
     $("ownPictureLabel").textContent =
       $("joinMethod").value === "local"
@@ -195,7 +209,7 @@ if (local) {
         : "Bilder å dele med gruppen (valgfritt)";
     const automatic =
       pair?.cloud || privateLink
-        ? "Navnet ditt og tavlen deles med gruppen via Supabase. Dere starter sammen."
+        ? "Navnet ditt og tavlen deles med gruppen. Dere starter sammen."
         : pair || $("taskPicker").open
           ? "Lokalt opptak. Dere finner hverandre via PeerJS og deler filene med læreren selv."
           : "Skriv inn kodene for å se hvordan dere kobles sammen.";
@@ -364,6 +378,56 @@ function practiceBoard() {
   });
 }
 let board = practiceBoard();
+const desk=$("desk");
+function actionButton(text, anchor, callback) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "board-action";
+  b.textContent = text;
+  b.onclick = () => callback(b);
+  anchor.before(b);
+  return b;
+}
+const bar = document.createElement("div");
+bar.className = "actions board-actions";
+$("picture").before(bar);
+bar.append(
+  actionButton("Dupliser tavle", $("picture"), (b) => createPage(b, !!mathSheet(selected), true)),
+);
+bar.firstChild.title = "Kopier bakgrunnen og dine egne bidrag. Originalen beholdes.";
+const full = actionButton("Fullskjerm", $("picture"), async () => {
+  if (document.fullscreenElement) {
+    await document.exitFullscreen();
+    return;
+  }
+  if (!desk.classList.contains("focus-board") && desk.requestFullscreen) {
+    try {
+      await desk.requestFullscreen();
+      return;
+    } catch {}
+  }
+  desk.classList.toggle("focus-board");
+  syncFull();
+});
+bar.append(full);
+function syncFull() {
+  const open = !!document.fullscreenElement || desk.classList.contains("focus-board");
+  full.textContent = open ? "Avslutt fullskjerm" : "Fullskjerm";
+  if (open) $("picture").scrollIntoView({ block: "center" });
+}
+document.addEventListener("fullscreenchange", syncFull);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && desk.classList.contains("focus-board")) {
+    desk.classList.remove("focus-board");
+    syncFull();
+  }
+});
+const mini = actionButton("Skjul kamerabilde", $("endMine"), (b) => {
+  const small = desk.classList.toggle("mini-camera");
+  b.textContent = small ? "Vis kamerabilde" : "Skjul kamerabilde";
+  b.setAttribute("aria-pressed", String(small));
+});
+mini.id = "miniCamera";
 function choose(id) {
   const changed = selected !== id;
   selected = id;
@@ -400,6 +464,7 @@ const addPupilFiles = enablePupilPictures(
   },
 );
 $("practiceStart").before($("deskChecks").content);
+$("practiceStart").before($("uploadState"));
 $("groupName").after($("recordingClock"));
 if (local) {
   $("joinMethod").onchange();
@@ -573,6 +638,7 @@ function takeSeparateRecordings(count, sharedImages) {
   $("boardMode")?.remove();
   groupDesk.close();
   groupDesk = null;
+  $("groupReadiness").remove();
   $("groupLobby").remove();
   $("joinMethod").value = "local";
   $("joinMethod").onchange();
@@ -634,7 +700,7 @@ function enterDesk() {
       plan.resolution +
       "p · " +
       (cloudRoom
-        ? "Du får en lokal kopi. Når du avslutter, leveres navn, lyd, video og tavle privat til læreren via Supabase."
+        ? "Du får en lokal kopi. Når du avslutter, leveres navn, lyd, video og tavle privat til læreren."
         : "Lagres bare på din maskin. Gi .kafe-filen til læreren etterpå.");
     $("generatedCode").parentElement.hidden = true;
     $("prompt").setAttribute("aria-live", "polite");
@@ -681,12 +747,13 @@ function enterDesk() {
       getStatus: () => ({
         phase: recorder?.state === "recording" ? "recording"
           : stoppedAt !== undefined ? "stopped" : "waiting",
-        revision: taskRevision || null,
+        revision: taskRevision || null, name, tag:liveTag||null, failed:!!session?.delivery && !session.delivery.sent && !delivery?.pending,
       }),
       onSeparate: (count) => takeSeparateRecordings(count, sharedImages),
       canStart: () => !!framing && !picturesBusy && !recorder,
       prepare: prepareRecorder,
     });
+    $("practiceStart").before($("groupReadiness"));
     $("choices").before($("sharedView").content.cloneNode(true));
     $("followGroup").onchange = () => {
       const follow = $("followGroup").checked;
@@ -705,7 +772,7 @@ function enterDesk() {
   } else
     showBoardImages(boardEpoch === undefined ? ownImages[0]?.id : selected);
   if (cloudRoom) followTeacher();
-  $("pupilState").textContent = framing ? "Klar" : "Ved bordet";
+  $("pupilState").textContent = framing ? "Kamera på" : "Ved bordet";
   help(
     shared
       ? "Slå på kamera og mikrofon. Alle ved bordet trykker «Jeg er klar» på sin maskin."
@@ -829,7 +896,7 @@ $("camera").onclick = async () => {
     button.hidden = true;
     $("practiceStart").hidden = false;
     groupDesk?.updateStart();
-    $("pupilState").textContent = "Klar";
+    $("pupilState").textContent = groupDesk ? "Kamera på" : "Klar";
     help(
       groupDesk
         ? "Si noe og se at måleren beveger seg. Trykk «Jeg er klar». Når alle er klare, teller vi ned fra fem."
@@ -837,7 +904,8 @@ $("camera").onclick = async () => {
           ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
           : "Velg utsnittet du vil ha med, og start når du er klar.",
     );
-    $("practiceStart").focus();
+    $("practiceStart").focus({preventScroll:true});
+    $("practiceStart").scrollIntoView({block:"center"});
   } catch (e) {
     cameraSetup(cameraHelp(e));
   } finally {
@@ -916,6 +984,8 @@ function startRecording(shared) {
       library: copies,
     });
     person = copy.person;
+    liveTag=null;
+    if(cloudRoom)receiptTag(copy.session.id).then(tag=>{liveTag=tag});
     stoppedAt = undefined;
     recorder.ondataavailable = (e) => {
       copy.append(e.data, stoppedAt ?? elapsed(), recorder.mimeType);
@@ -1024,14 +1094,15 @@ async function finish() {
     picture.src = URL.createObjectURL(item.blob);
   }
   paintReplay();
+  if(document.fullscreenElement===desk)await document.exitFullscreen().catch(()=>{});
+  desk.classList.remove("focus-board","mini-camera");
   $("student").hidden = true;
   $("replay").hidden = false;
   $("replayTitle").focus();
   if (session.delivery) {
     $("downloadPractice").textContent = "Last ned sikkerhetskopi";
     $("downloadPractice").className = "";
-    $("replayMessage").textContent =
-      "Sjekk at sikkerhetskopien ligger i Nedlastinger.";
+    $("replayMessage").textContent = session.localStatus || "Sjekk at sikkerhetskopien ligger i Nedlastinger.";
   } else if (local)
     $("replayMessage").textContent =
       "Gi .kafe-filen fra Nedlastinger til læreren. Du kan laste den ned igjen her.";

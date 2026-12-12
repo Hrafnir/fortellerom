@@ -1,0 +1,519 @@
+.demo3 {
+  max-width: 1040px;
+  margin: auto;
+}
+.demo3 nav {
+  margin: 16px 0;
+}
+.demo-head,
+.demo-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.demo-head strong {
+  color: var(--kd-fir);
+  background: var(--kd-mint);
+  border-radius: 8px;
+  padding: 6px 11px;
+}
+.demo-row {
+  margin-top: 16px;
+}
+.demo-row > * {
+  flex: 1 1 320px;
+  max-width: 100%;
+  min-width: 0;
+}
+.demo-row .actions {
+  margin-top: 18px;
+}
+.demo3 #demoDetail {
+  margin-top: 16px;
+}
+.desk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 10px;
+}
+.desk-grid .desk3 {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  padding: 15px;
+  color: var(--kd-fir);
+  background: white;
+}
+.desk-grid .desk3[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--kd-fir);
+}
+.desk-grid .attention3 {
+  background: var(--kd-gold);
+  color: var(--kd-amber);
+}
+.desk3 span {
+  font-size: 0.92rem;
+}
+@media (min-width: 930px) {
+  .desk-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+.object-stage {
+  position: relative;
+  container-type: inline-size;
+}
+.object-stage textarea.board-editor {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  resize: none;
+  display: block;
+  min-height: 0;
+  min-width: 0;
+  border: 2px solid #207965;
+  border-radius: 4px;
+  font:
+    500 16px/1.3 system-ui,
+    sans-serif;
+  padding: 0.6cqw;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-tools .object-bar,
+.object-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+.board-tools .object-bar {
+  flex-basis: 100%;
+  background: #eef5ef;
+  padding: 6px;
+  border-radius: 12px;
+}
+.board-tools .object-bar :is(button, select) {
+  font-size: 0.88rem;
+  width: auto;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+.board-tools button {
+  min-height: 40px;
+  padding: 7px 12px;
+}
+.board-tools [hidden],
+.object-stage [hidden] {
+  display: none !important;
+}
+#conversationCodes.desk-grid {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr));
+}
+@media (min-width: 1020px) {
+  #conversationCodes.desk-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+#conversationCodes .desk3 {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--kd-line);
+  background: #f9fbf9;
+  color: var(--kd-fir);
+  border-radius: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#conversationCodes .desk3[open] {
+  grid-column: span 2;
+  background: white;
+  border-color: var(--kd-fir);
+}
+#conversationCodes .desk3 summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 6px;
+  cursor: pointer;
+}
+#conversationCodes summary > div:first-child strong::after {
+  content: " ⌄";
+  font-weight: 400;
+}
+#conversationCodes .conversation-digits {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+}
+#conversationCodes .conversation-digits small {
+  display: none;
+}
+#conversationCodes .group-share-code {
+  font-size: 1.1rem;
+}
+#conversationCodes summary > span,
+#conversationCodes summary > small {
+  grid-column: 1/-1;
+  text-align: left;
+}
+#conversationCodes .table-delivery,
+#conversationCodes .table-task {
+  border: none;
+  margin: 0;
+  padding: 0;
+  font-weight: 500;
+  color: var(--kd-muted);
+  font-size: 0.84rem;
+}
+#conversationCodes .desk3.attention3,
+#deskIssues {
+  background: var(--kd-gold);
+  color: var(--kd-amber);
+  border-color: #edcf96;
+}
+#conversationCodes .desk-advice:not(:empty),
+#conversationCodes .desk-people:not(:empty) {
+  margin: 8px 0;
+  font-size: 0.91rem;
+}
+#conversationCodes .table-links {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#conversationResult > :is(.section-title, p),
+#conversationSetup :is(#monitorState, #monitorTools, #conversationClass) {
+  margin-block: 8px;
+}
+#conversationSetup #conversationClass {
+  padding: 9px 14px;
+}
+#conversationClass #classCodeDisplay {
+  font-size: 1.9rem;
+}
+#conversationSetup #monitorState {
+  color: var(--kd-muted);
+  font-size: 0.86rem;
+}
+#teacher:has(#conversationSetup:not([hidden])) #conversationState:empty {
+  display: none;
+}
+#desk .crop-options {
+  margin: 6px 0;
+}
+#desk .crop-options summary {
+  font-size: 0.95rem;
+}
+@media (max-width: 470px) {
+  #conversationCodes .desk3[open] {
+    grid-column: auto;
+  }
+  #conversationCodes.desk-grid {
+    grid-template-columns: 1fr;
+  }
+}
+#desk .board-actions {
+  gap: 6px;
+  margin: 0;
+}
+#desk .board-action {
+  font-size: 0.9rem;
+  min-height: 38px;
+  padding: 7px 11px;
+}
+#desk:not(.in-session) #miniCamera,
+#desk.mini-camera .camera-framing {
+  display: none;
+}
+#desk:is(:fullscreen, .focus-board) {
+  background: #f4f6f1;
+  overflow: auto;
+  height: 100dvh;
+  padding: 12px;
+  max-width: none;
+}
+#desk.focus-board {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+#desk:is(:fullscreen, .focus-board) .equipment {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+}
+#desk:is(:fullscreen, .focus-board) .equipment .camera-framing {
+  max-width: 144px;
+}
+#desk:is(:fullscreen, .focus-board) #workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+#desk:is(:fullscreen, .focus-board) .task-card {
+  padding: 10px;
+}
+#desk:is(:fullscreen, .focus-board) #picture {
+  width: min(100%, 134vh);
+  margin: auto;
+}
+#desk:is(:fullscreen, .focus-board) .board-actions {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 5;
+}
+#desk .task-card {
+  min-width: 0;
+}
+#desk .camera-framing details summary {
+  cursor: pointer;
+}
+#desk.in-session #groupReadiness,
+#desk #uploadState:empty {
+  display: none;
+}
+#desk #groupReadiness {
+  color: var(--kd-fir);
+  font-size: 0.95rem;
+}
+#desk .equipment:has(#practiceStart:not([hidden])) {
+  position: sticky;
+  top: 5px;
+  align-self: start;
+  z-index: 3;
+}
+@media (max-width: 890px) {
+  #desk .equipment:has(#practiceStart:not([hidden])) {
+    position: static;
+  }
+}
+.template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  color: var(--kd-muted);
+  font-size: 0.93rem;
+}
+.template-actions span {
+  flex: 1 1 260px;
+}
+#templateProblem:empty,
+#templateSaved:empty {
+  display: none;
+}
+#overviewGrades {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  background: var(--kd-mint);
+  border-radius: 14px;
+  margin-block: 16px;
+}
+#overviewGrades progress {
+  accent-color: var(--kd-fir);
+  width: min(180px, 100%);
+  height: 13px;
+}
+#overviewGrades details {
+  width: 100%;
+}
+#overviewGrades p {
+  margin: 0.45em 0;
+  font-size: 0.95rem;
+}
+#assessment .assessment-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#finishNext {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#quickFeedback select {
+  max-width: 100%;
+  min-width: 0;
+}
+#quickFeedback label {
+  margin-top: 9px;
+}
+#quickFeedback summary {
+  color: var(--kd-fir);
+}
+#quickFeedback small {
+  font-size: 0.9rem;
+  color: var(--kd-muted);
+}
+#review .review-speakers {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: white;
+  padding-bottom: 6px;
+}
+#review .review-speakers:has(#editHint:not([hidden])) {
+  position: static;
+}
+/* Kafédialog 3 – felles arbeidsflater */
+:root {
+  --kd-fir: #164f40;
+  --kd-mint: #e4f2e7;
+  --kd-line: #d5e2d9;
+  --kd-muted: #4b665c;
+  --kd-gold: #fff4de;
+  --kd-amber: #824408;
+}
+body {
+  color: #183c34;
+  background: #f4f6f1;
+}
+.topbar {
+  min-height: 60px;
+  padding-block: 10px;
+}
+.topbar .brand {
+  font-size: 1.42rem;
+  letter-spacing: -0.045em;
+}
+.topbar .brand::after {
+  content: "3.0";
+  color: var(--kd-fir);
+  background: var(--kd-mint);
+  font-size: 0.74rem;
+  padding: 0.23em 0.55em;
+  border-radius: 6px;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+.topbar nav .studio3 {
+  font-weight: 500;
+  color: var(--kd-muted);
+  font-size: 0.87rem;
+}
+.cafe :is(button, .action, select) {
+  font-weight: 650;
+  border-radius: 10px;
+}
+.cafe :is(p, small) {
+  line-height: 1.45;
+}
+.cafe :is(button, .action):focus-visible {
+  outline: 3px solid #2d897a;
+  outline-offset: 3px;
+}
+.cafe .panel.card {
+  box-shadow: none;
+  border-color: var(--kd-line);
+  border-radius: 16px;
+  background: white;
+}
+.cafe button.primary {
+  background: var(--kd-fir);
+  color: white;
+}
+main.cafe:has(.workspace-teacher) {
+  padding-block: 20px 45px;
+}
+#teacherHome .welcome3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--kd-muted);
+}
+#teacherHome #demoClass {
+  color: #fff;
+  background: var(--kd-fir);
+}
+#teacherHome #demoClass:hover {
+  background: #0d3c32;
+}
+.demo3 nav [aria-pressed="true"] {
+  border-color: var(--kd-fir);
+  background: var(--kd-mint);
+  color: var(--kd-fir);
+}
+.demo3 nav a.action {
+  background: white;
+  color: var(--kd-fir);
+  border: 1px solid var(--kd-line);
+}
+#teacherHome .welcome3 strong {
+  color: var(--ink);
+}
+#setupDelivery {
+  padding: 12px 18px;
+  margin-bottom: 14px;
+  background: var(--kd-mint);
+  scroll-margin: 16px;
+}
+#setupDelivery.local3 {
+  background: var(--kd-gold);
+  color: var(--kd-amber);
+}
+#setupDelivery .section-title {
+  margin: 0;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.94rem;
+}
+#setupDelivery .section-title strong {
+  flex: 1 1 290px;
+}
+#setupDelivery #teacherDelivery {
+  background: white;
+  border: 0;
+  margin: 10px 0 0;
+  padding: 14px;
+  border-radius: 12px;
+}
+#gradeSettings summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#gradeSettings summary::after {
+  content: "Endre";
+  margin-left: auto;
+  color: var(--kd-fir);
+}
+#gradeSettings[open] summary::after {
+  content: "Skjul";
+}
+#stepActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: white;
+  padding-block: 10px;
+  border-top: 1px solid var(--kd-line);
+}
+@media (max-width: 680px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .topbar nav {
+    flex-wrap: wrap;
+  }
+  #teacherHome .teacher-choices {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,4 +1,4 @@
-import { maxMarks, validMark } from "./kafe-ink.js?v=regn4";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd30";
 
 // Pull one small window at a time. This also works with the JSON-only manual
 // connection and keeps a large picture from filling up the classroom link.

@@ -1,0 +1,630 @@
+import {
+  gridPosition,
+  polygon,
+  drawObject,
+  forms,
+  hit,
+  linePrefix,
+  localPoint,
+  papers,
+} from "./kafe-objekt.js?v=kd30";
+import { el } from "./view.js";
+
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
+function sized(form, dx, dy, x, y) {
+  if (form === "circle") {
+    const w = Math.min(Math.round(Math.max(dx, dy * 0.5625)), 1000 - x, Math.floor((1000 - y) * 0.5625));
+    return [w, Math.round(w / 0.5625)];
+  }
+  const min = form === "line" || form === "arrow" ? 0 : 10;
+  return [clamp(dx, min, 1000 - x), clamp(dy, min, 1000 - y)];
+}
+
+export function objectEditor({
+  canvas,
+  tools,
+  color,
+  hint,
+  before,
+  setMode,
+  paint,
+  mine,
+  record,
+  undo,
+  redo,
+}) {
+  const container = canvas.parentElement;
+  container.classList.add("object-stage");
+  function button(title, handler, parent) {
+    const b = el("button", "", title);
+    b.type = "button";
+    b.onclick = handler;
+    if (parent) parent.append(b);
+    else before.before(b);
+    return b;
+  }
+  const choose = button("Velg", () => setMode("pick"));
+  const text = button("Tekstboks", () => setMode("box"));
+  const shape = button("Figur ▾", () => setMode(mode === "shape" ? "pick" : "shape"));
+  const mapTool = button("Tankekart", () => setMode("map"));
+  const snap = button("Fest til rutenett", () => {
+    snap.setAttribute("aria-pressed", String(!snapping()));
+  });
+  snap.hidden = true;
+  snap.setAttribute("aria-pressed", "true");
+  const snapping = () => math && snap.getAttribute("aria-pressed") === "true";
+  const shapes = el("div", "object-bar"),
+    bar = el("div", "object-bar");
+  const field = el("textarea", "board-editor");
+  field.hidden = shapes.hidden = bar.hidden = true;
+  field.maxLength = 1200;
+  field.placeholder = "Skriv her …";
+  field.setAttribute("aria-label", "Rediger tekst på tavlen");
+  container.append(field);
+  hint.before(shapes, bar);
+  let form = "rect",
+    mode = "pen",
+    selected,
+    drag,
+    typing = false,
+    debounce,
+    math = false;
+  let vertices = [],
+    parent;
+  const buttons = [];
+  for (const [id, name] of Object.entries(forms)) {
+    const b = button(
+      name,
+      () => {
+        form = id;
+        setMode("shape");
+      },
+      shapes,
+    );
+    buttons.push([b, id]);
+  }
+  const closePoly = button(
+    "Lukk formen",
+    () => {
+      const box = polygon(vertices);
+      if (!box) {
+        hint.textContent = "Marker minst tre forskjellige hjørner.";
+        return;
+      }
+      const item = {
+        ...box,
+        object: crypto.randomUUID(),
+        kind: "shape",
+        color: color.value,
+        form: "polygon",
+        angle: 0,
+        flip: false,
+        reverse: false,
+      };
+      if (!record(item)) return;
+      vertices = [];
+      setMode("pick");
+      selected = item;
+      display();
+      paint();
+    },
+    shapes,
+  );
+  const undoPoly = button(
+    "Angre hjørne",
+    () => {
+      vertices.pop();
+      display();
+      paint();
+    },
+    shapes,
+  );
+  const typeTools = el("div", "object-options");
+  bar.append(typeTools);
+  function select(label, options, fn) {
+    const s = el("select");
+    s.setAttribute("aria-label", label);
+    for (const [id, name] of Object.entries(options)) s.add(new Option(name, id));
+    s.onchange = () => fn(s.value);
+    typeTools.append(s);
+    return s;
+  }
+  const paper = select(
+    "Bakgrunn",
+    { clear: "Gjennomsiktig", yellow: "Gul lapp", mint: "Grønn lapp", blue: "Blå lapp" },
+    (v) => change({ paper: v }),
+  );
+  const size = select("Tekststørrelse", { 30: "Liten", 42: "Middels", 56: "Stor" }, (v) =>
+    change({ size: Number(v) }),
+  );
+  function list(numbered) {
+    if (!typing) open();
+    const start = field.selectionStart,
+      end = field.selectionEnd;
+    const a = field.value.slice(0, start).lastIndexOf("\n") + 1,
+      b = field.value.indexOf("\n", end);
+    const lines = field.value.slice(a, b < 0 ? undefined : b).split("\n");
+    const strip = lines.every((l) => (numbered ? /^\d+[.)] /.test(l) : /^• /.test(l)));
+    const value = lines
+      .map((l, i) => (strip ? "" : numbered ? i + 1 + ") " : "• ") + l.replace(/^(\d+[.)]|[-*•]) /, ""))
+      .join("\n");
+    field.setRangeText(value, a, b < 0 ? field.value.length : b, "end");
+    field.focus();
+    input();
+  }
+  button("1) Liste", () => list(true), typeTools);
+  button("• Punkter", () => list(false), typeTools);
+  const edit = button("Skriv", () => open(), typeTools);
+  const done = button(
+    "Ferdig",
+    () => {
+      finish();
+      setMode("pick");
+    },
+    typeTools,
+  );
+  const branch = button(
+    "Ny gren",
+    () => {
+      if (!selected.text.trim()) {
+        hint.textContent = "Gi boksen en tekst først.";
+        field.focus();
+        return;
+      }
+      const id = selected.object;
+      finish();
+      setMode("map");
+      parent = id;
+      display();
+    },
+    typeTools,
+  );
+  const unlink = button("Fjern forbindelse", () => change({ parent: null }), typeTools);
+  function resize(by) {
+    const m = selected;
+    const [w, h] = sized(m.form, m.w * by, m.h * by, 0, 0);
+    if (m.kind === "text" && (w < 90 || h < 48)) return;
+    change({ w, h, x: Math.min(m.x, 1000 - w), y: Math.min(m.y, 1000 - h) });
+  }
+  button("−", () => resize(0.85), bar).setAttribute("aria-label", "Forminsk");
+  button("+", () => resize(1.15), bar).setAttribute("aria-label", "Forstørr");
+  button("Roter ↻", () => change({ angle: (selected.angle + 15) % 360 }), bar);
+  button(
+    "Slett",
+    () => {
+      clearTimeout(debounce);
+      remove();
+      reset();
+      paint();
+    },
+    bar,
+  );
+  function remove() {
+    if (original())
+      record({ kind: selected.kind, object: selected.object, color: selected.color, removed: true });
+  }
+  function original() {
+    return selected && mine().find((o) => o.object === selected.object);
+  }
+  function position() {
+    const m = selected;
+    if (!typing || !m) return;
+    Object.assign(field.style, {
+      left: m.x / 10 + "%",
+      top: m.y / 10 + "%",
+      width: m.w / 10 + "%",
+      height: m.h / 10 + "%",
+      transform: "rotate(" + m.angle + "deg)",
+      fontSize: "max(13px," + m.size * 0.05625 + "cqw)",
+      color: m.color,
+      background: m.paper === "clear" ? "#ffffffed" : papers[m.paper],
+    });
+  }
+  function display() {
+    choose.setAttribute("aria-pressed", String(mode === "pick"));
+    text.setAttribute("aria-pressed", String(mode === "box" || typing));
+    shape.setAttribute("aria-pressed", String(mode === "shape"));
+    shapes.hidden = mode !== "shape";
+    choose.hidden = false;
+    mapTool.setAttribute("aria-pressed", String(mode === "map"));
+    snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
+    closePoly.hidden = undoPoly.hidden = form !== "polygon";
+    closePoly.disabled = vertices.length < 3;
+    undoPoly.disabled = !vertices.length;
+    for (const [b, id] of buttons) b.setAttribute("aria-pressed", String(form === id));
+    bar.hidden = !selected;
+    field.hidden = !typing;
+    typeTools.hidden = selected?.kind !== "text";
+    unlink.hidden = !selected?.parent;
+    edit.hidden = typing;
+    done.hidden = !typing;
+    if (selected) {
+      color.value = selected.color;
+      if (selected.kind === "text") {
+        paper.value = selected.paper;
+        size.value = String(selected.size);
+      }
+    }
+    if (typing)
+      hint.textContent =
+        "Start en linje med 1) eller * og mellomrom. Enter fortsetter listen. Tomt punkt avslutter.";
+    else if (mode === "pick")
+      hint.textContent = selected
+        ? "Dra for å flytte. Dra i hjørnet for å endre størrelsen."
+        : "Velg din egen figur eller tekst. Dobbeltklikk for å skrive.";
+    else if (mode === "box")
+      hint.textContent = "Klikk der du vil skrive, eller i en tekstboks du har laget.";
+    else if (mode === "shape")
+      hint.textContent = "Dra på tavlen for å tegne en figur. Du kan også trykke én gang.";
+    if (mode === "map" && !typing)
+      hint.textContent = parent
+        ? "Klikk for å skrive en ny gren, eller velg en annen tekstboks for å koble dem sammen."
+        : "Klikk for å lage et hovedtema, eller velg en tekstboks som utgangspunkt.";
+    if (mode === "shape" && form === "polygon")
+      hint.textContent = "Klikk på hjørnene i rekkefølge og velg «Lukk formen».";
+    position();
+  }
+  function reset() {
+    clearTimeout(debounce);
+    typing = false;
+    selected = drag = null;
+    field.hidden = bar.hidden = true;
+  }
+  function push() {
+    clearTimeout(debounce);
+    if (!selected) return;
+    if (selected.kind === "text" && !selected.text.trim()) return;
+    const old = original();
+    if (!old || Object.keys(selected).some((k) => selected[k] !== old[k])) record({ ...selected });
+  }
+  function finish() {
+    if (typing) {
+      if (!selected.text.trim()) remove();
+      else push();
+    }
+    vertices = [];
+    parent = null;
+    reset();
+    display();
+    paint();
+  }
+  function change(patch) {
+    if (!selected) return;
+    Object.assign(selected, patch);
+    display();
+    push();
+    paint();
+  }
+  function input() {
+    if (!typing) return;
+    const b = field.selectionStart;
+    if (!field.matches(":disabled") && /^(?:[-*]) $/.test(field.value.slice(0, b).split("\n").at(-1)))
+      field.setRangeText("• ", b - 2, b, "end");
+    if (field.value.length > 1200) field.value = field.value.slice(0, 1200);
+    selected.text = field.value;
+    if (field.scrollHeight > field.clientHeight + 2 && canvas.clientHeight) {
+      selected.h = Math.min(1000, Math.ceil((1000 * (field.scrollHeight + 6)) / canvas.clientHeight));
+      selected.y = Math.min(selected.y, 1000 - selected.h);
+      position();
+    }
+    clearTimeout(debounce);
+    debounce = setTimeout(push, 450);
+  }
+  field.oninput = input;
+  field.onkeydown = (e) => {
+    if (e.isComposing) return;
+    if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+      e.preventDefault();
+      finish();
+      setMode("pick");
+      choose.focus();
+      return;
+    }
+    if (e.key !== "Enter" || e.shiftKey) return;
+    const b = field.selectionStart,
+      a = field.value.slice(0, b).lastIndexOf("\n") + 1;
+    const prefix = linePrefix(field.value.slice(a, b));
+    if (prefix === null) return;
+    e.preventDefault();
+    if (!prefix) field.setRangeText("", a, b, "end");
+    else {
+      field.setRangeText("\n" + prefix, b, field.selectionEnd, "end");
+      const pos = field.selectionStart,
+        match = prefix.match(/^(\d+)([.)])/);
+      if (match) {
+        const tail = field.value.slice(pos).split("\n");
+        for (let i = 1; i < tail.length; i++) {
+          const n = Number(match[1]) + i - 1;
+          if (!tail[i].startsWith(n + match[2] + " ")) break;
+          tail[i] = n + 1 + tail[i].slice(String(n).length);
+        }
+        field.value = field.value.slice(0, pos) + tail.join("\n");
+        field.setSelectionRange(pos, pos);
+      }
+    }
+    input();
+  };
+  field.onblur = () => {
+    if (typing) push();
+  };
+  function open() {
+    typing = true;
+    field.value = selected.text;
+    display();
+    paint();
+    field.focus({ preventScroll: true });
+  }
+  function transition(next) {
+    if (typing) finish();
+    reset();
+    vertices = [];
+    parent = null;
+    mode = next;
+    display();
+  }
+  const pick = (x, y) =>
+    mine()
+      .filter((m) => m.object)
+      .reverse()
+      .find((m) => hit(m, x, y));
+  function point(x, y, e) {
+    if (!["pick", "box", "shape", "map"].includes(mode)) return false;
+    e.preventDefault();
+    if (typing) finish();
+    const prev = selected,
+      target = pick(x, y);
+    if (snapping() && mode !== "pick") [x, y] = gridPosition(x, y);
+    if (mode === "map") {
+      if (target?.kind === "text") {
+        if (!parent) {
+          parent = target.object;
+          selected = { ...target };
+          display();
+          paint();
+          return true;
+        }
+        const nodes = new Map(
+          mine()
+            .filter((m) => m.kind === "text" && m.object)
+            .map((m) => [m.object, m]),
+        );
+        const seen = new Set([target.object]);
+        for (let id = parent; id; id = nodes.get(id)?.parent) {
+          if (seen.has(id)) {
+            hint.textContent = "Velg en annen gren for å unngå en sirkel.";
+            return true;
+          }
+          seen.add(id);
+        }
+        selected = { ...target };
+        change({ parent });
+        parent = null;
+        setMode("pick");
+        return true;
+      }
+      selected = {
+        object: crypto.randomUUID(),
+        kind: "text",
+        x: clamp(x - 110, 0, 780),
+        y: clamp(y - 65, 0, 870),
+        w: 220,
+        h: 130,
+        angle: 0,
+        text: "",
+        paper: parent ? "yellow" : "mint",
+        size: 42,
+        color: color.value,
+        ...(parent && { parent }),
+      };
+      parent = null;
+      open();
+      return true;
+    }
+    if (mode === "shape" && form === "polygon") {
+      if (vertices.length >= 3 && Math.hypot(x - vertices[0][0], y - vertices[0][1]) < 15)
+        closePoly.click();
+      else if (vertices.length < 32) {
+        vertices.push([x, y]);
+        display();
+        paint();
+      } else hint.textContent = "Velg «Lukk formen» etter 32 hjørner.";
+      return true;
+    }
+    if (mode === "box") {
+      if (target?.kind === "text") selected = { ...target };
+      else
+        selected = {
+          object: crypto.randomUUID(),
+          kind: "text",
+          x: Math.min(x, 620),
+          y: Math.min(y, 770),
+          w: 380,
+          h: 230,
+          angle: 0,
+          text: "",
+          paper: "yellow",
+          size: 42,
+          color: color.value,
+        };
+      open();
+      return true;
+    }
+    if (mode === "shape") {
+      selected = {
+        kind: "shape",
+        form,
+        object: crypto.randomUUID(),
+        x,
+        y,
+        w: 0,
+        h: 0,
+        flip: false,
+        reverse: false,
+        angle: 0,
+        color: color.value,
+      };
+      drag = { type: "new", x, y };
+    } else {
+      const [u, v] = prev ? localPoint(prev, x, y) : [0, 0];
+      const handle = prev && Math.hypot(u - prev.w / 2, v - (prev.h * 0.5625) / 2) < 18;
+      const obj = handle ? prev : target;
+      selected = obj ? { ...obj } : null;
+      if (selected) {
+        if (e.detail > 1 && obj.kind === "text") {
+          open();
+          return true;
+        }
+        drag = { type: handle ? "size" : "move", x, y, old: { ...selected } };
+      }
+    }
+    if (drag) {
+      drag.id = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
+      canvas.focus({ preventScroll: true });
+    }
+    display();
+    paint();
+    return true;
+  }
+  function move(x, y, e) {
+    if (!drag || drag.id !== e.pointerId) return false;
+    const o = selected,
+      { old, type } = drag;
+    if (snapping() && type !== "move") [x, y] = gridPosition(x, y);
+    if (type === "new") {
+      o.x = Math.min(x, drag.x);
+      o.y = Math.min(y, drag.y);
+      [o.w, o.h] = sized(form, Math.abs(x - drag.x), Math.abs(y - drag.y), o.x, o.y);
+      o.flip = drag.x > x !== drag.y > y;
+      o.reverse = drag.x > x;
+    } else if (type === "move") {
+      let a = old.x + x - drag.x,
+        b = old.y + y - drag.y;
+      if (snapping() && Math.hypot(x - drag.x, y - drag.y) > 3) [a, b] = gridPosition(a, b);
+      o.x = clamp(a, 0, 1000 - o.w);
+      o.y = clamp(b, 0, 1000 - o.h);
+    } else {
+      const [u, v] = localPoint(old, x, y);
+      [o.w, o.h] = sized(
+        o.form,
+        Math.max(o.kind === "text" ? 90 : 8, u + old.w / 2),
+        Math.max(o.kind === "text" ? 48 : 8, v / 0.5625 + old.h / 2),
+        o.x,
+        o.y,
+      );
+    }
+    paint();
+    return true;
+  }
+  function end(e) {
+    if (!drag || (e && drag.id !== e.pointerId)) return;
+    if (e?.type === "pointercancel") {
+      reset();
+      paint();
+      return;
+    }
+    if (e?.type === "pointerup") {
+      const r = canvas.getBoundingClientRect();
+      move(
+        clamp(((e.clientX - r.left) * 1000) / r.width, 0, 1000),
+        clamp(((e.clientY - r.top) * 1000) / r.height, 0, 1000),
+        e,
+      );
+    }
+    const m = selected;
+    if (drag.type === "new" && Math.abs(m.w) + Math.abs(m.h) < 23) {
+      m.x = clamp(drag.x - 80, 0, 840);
+      m.y = clamp(drag.y - 143, 0, 715);
+      [m.w, m.h] = sized(form, 160, form === "line" ? 0 : 165, m.x, m.y);
+      m.flip = form === "arrow";
+      m.reverse = false;
+    }
+    drag = null;
+    push();
+    setMode("pick");
+    selected = { ...m };
+    display();
+    paint();
+  }
+  canvas.tabIndex = 0;
+  canvas.addEventListener("dblclick", (e) => {
+    if (mode !== "pick" || selected?.kind !== "text" || typing) return;
+    e.preventDefault();
+    open();
+  });
+  canvas.addEventListener("keydown", (e) => {
+    if (tools.inert || typing || !["pick", "shape", "box"].includes(mode)) return;
+    const arrow = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      (e.shiftKey ? redo : undo)();
+      return;
+    }
+    if (e.key === "Escape") {
+      setMode("pick");
+      return;
+    }
+    if (!selected) return;
+    if (["Backspace", "Delete"].includes(e.key)) {
+      e.preventDefault();
+      remove();
+      reset();
+      paint();
+    } else if (arrow) {
+      e.preventDefault();
+      change({
+        x: clamp(selected.x + arrow[0], 0, 1000 - selected.w),
+        y: clamp(selected.y + arrow[1], 0, 1000 - selected.h),
+      });
+    } else if (e.key === "Enter" && selected.kind === "text") open();
+  });
+  color.addEventListener("change", () => change({ color: color.value }));
+  return {
+    point,
+    move,
+    end,
+    transition,
+    finish,
+    reset,
+    sheet(value) {
+      math = value;
+      snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
+    },
+    overlay(visible, layout, mathDraft) {
+      if (vertices.length)
+        return {
+          layout: mathDraft?.layout || layout,
+          outline() {
+            const ctx = canvas.getContext("2d");
+            ctx.save();
+            ctx.strokeStyle = ctx.fillStyle = color.value;
+            ctx.lineWidth = 3;
+            const pixels = vertices.map(([x, y]) => [
+              (x * canvas.width) / 1000,
+              (y * canvas.height) / 1000,
+            ]);
+            ctx.beginPath();
+            ctx.moveTo(...pixels[0]);
+            for (const p of pixels.slice(1)) ctx.lineTo(...p);
+            ctx.stroke();
+            for (const [x, y] of pixels) {
+              ctx.beginPath();
+              ctx.arc(x, y, 6, 0, 2 * Math.PI);
+              ctx.fill();
+            }
+            ctx.restore();
+          },
+        };
+      if (!selected) return mathDraft;
+      const source = original();
+      const drawn = (mathDraft?.layout || layout).filter((m) => m !== source);
+      return {
+        layout: drawn,
+        outline() {
+          mathDraft?.outline?.();
+          if (!typing) drawObject(canvas.getContext("2d"), selected, true);
+        },
+      };
+    },
+  };
+}

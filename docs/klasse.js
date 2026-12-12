@@ -1,6 +1,6 @@
-import { sheetPicker } from "./klasse-regnetavle.js?v=regn4";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd30";
 import { taskImage } from "./kafe-regneark.js";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=regn4";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd30";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -13,9 +13,9 @@ import {
   groupCodePanel,
 } from "./klasse-gruppekoder.js?v=sky2";
 import { pupilView } from "./klasse-elevvisning.js";
-import { studentMode } from "./klasse-elev.js";
-import { seatPlanner } from "./klasse-plassering.js?v=sky2";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=regn1";
+import { studentMode } from "./klasse-elev.js?v=kd30";
+import { seatPlanner } from "./klasse-plassering.js?v=kd30";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd30";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -94,9 +94,10 @@ function picturePicker(input, title) {
           : n + " bilder valgt";
     list.hidden = !n;
   };
-  input.onchange = () => {
+  input.onchange = () => appendFiles(input.files);
+  function appendFiles(files){
     const batch = document.createDocumentFragment();
-    for (const file of input.files) {
+    for (const file of files) {
       const item = el("li"),
         remove = el("button", "subtle", "Fjern");
       remove.type = "button";
@@ -125,7 +126,12 @@ function picturePicker(input, title) {
   });
   updateCount();
   actions.append(count);
-  return () => [...sheets(), ...selected.values()];
+  const files=()=>[...sheets(), ...selected.values()];
+  files.material=()=>({pictures:[...selected.values()],boards:sheets.material()});
+  files.replace=({pictures=[],boards=[]}={})=>{
+    selected.clear();list.replaceChildren();sheets.replace(boards);appendFiles(pictures);
+  };
+  return files;
 }
 const commonPictures = picturePicker($("commonPics"), "Bilder og tavler til alle");
 const fields = Array.from({ length: 10 }, (_, i) => {
@@ -308,7 +314,7 @@ if (!serverMode && !invited) {
       files: common ? commonPictures() : group.pictures(),
     };
   }));
-  setupWorkspace(rooms, planner, fields);
+  setupWorkspace(rooms, planner, fields, commonPictures);
 }
 let selectedPublication, lastBoardDownload;
 const showPublication =

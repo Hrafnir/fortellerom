@@ -1,5 +1,5 @@
 import { el } from "./view.js";
-import { imageAt } from "./kafe-store.js?v=tavle1";
+import { imageAt } from "./kafe-store.js?v=kd30";
 import { isPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { reviewShot } from "./kafe-cut.js?v=bord1";
 import { MIN_DB, MAX_DB } from "./kafe-gain.js?v=tavle1";

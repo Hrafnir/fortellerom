@@ -1,10 +1,10 @@
 import { sheetCalculator } from "./kafe-regneark.js";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=regn4";
+import { listSessions } from "./kafe-store.js?v=kd30";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
-import { setupRubric } from "./klasse-fag.js?v=fag1";
-import { monitorClass } from "./klasse-bordstatus.js?v=2";
+import { setupRubric } from "./klasse-fag.js?v=kd30";
+import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
 
 const $ = id => document.getElementById(id);
 const date = t => new Date(t).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
@@ -23,7 +23,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=regn4#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=kd30#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];
@@ -31,7 +31,7 @@ async function recent() {
   }));
 }
 
-export function setupWorkspace(rooms, planner, fields) {
+export function setupWorkspace(rooms, planner, fields, commonPictures) {
   const teacher = $("teacher"), title = document.querySelector("main h1");
   const plan = $("plan"), setup = $("conversationSetup"), result = $("conversationResult");
   let page = "home", step = 0, taskTarget, stopMonitor, urls = [], reused = false;
@@ -73,6 +73,7 @@ export function setupWorkspace(rooms, planner, fields) {
   $("conversationForm").after($("registrationProblem"));
   teacher.insertBefore($("conversationState"), setup);
   $("conversationCodes").before($("monitorTools"), $("monitorState"));
+  $("monitorTools").prepend($("deskIssues"));
   $("monitorTools").prepend($("openTaskSetup"));
   $("codeScreen").querySelector("form").onsubmit = e => { e.preventDefault(); $("codeScreen").close(); };
   // A new, empty setup must not send material or a roster from an earlier class.
@@ -80,6 +81,20 @@ export function setupWorkspace(rooms, planner, fields) {
     if (!confirm("Tømme oppsettet i denne fanen? Allerede opprettede økter og lagrede prosjekter beholdes.")) return;
     history.replaceState(null, "", location.pathname + location.search + "#forbered");
     location.reload();
+  };
+  function deliverySummary() {
+    $("deliveryChoice").textContent = rooms.enabled()
+      ? "Automatisk innlevering · Oppgaven sendes til bordene. Elevene beholder en kopi."
+      : "Lokal lagring · Korte koder deler ikke oppgaven. Elevene må levere filene til deg.";
+    $("setupDelivery").classList.toggle("local3", !rooms.enabled());
+    $("editDelivery").textContent = !$("setupAccess").hidden ? "Lukk" :
+      rooms.enabled() ? "Endre" : "Aktiver innlevering";
+    $("editDelivery").setAttribute("aria-expanded", String(!$("setupAccess").hidden));
+  }
+  $("editDelivery").onclick = () => {
+    $("setupAccess").hidden = !$("setupAccess").hidden;
+    if (!rooms.enabled()) $("teacherAccess").open = true;
+    deliverySummary();
   };
   function readyState() {
     $("newSession").disabled = $("conversationForm").hidden || $("makeConversationCodes").disabled;
@@ -121,6 +136,91 @@ export function setupWorkspace(rooms, planner, fields) {
     return named.length ? named : Array.from({ length: Number($("conversationCount").value) },
       (_, i) => ({ number: i + 1, count: planner.size }));
   }
+  $("shareTemplate").onclick = async () => {
+    const b = $("shareTemplate"),
+      message = $("templateSaved");
+    b.disabled = true;
+    try {
+      if (
+        !confirm(
+          "Sjekk at oppgavetekst, bilder, tavler og kriterier ikke inneholder personopplysninger. Last ned malen?",
+        )
+      )
+        return;
+      message.textContent = "Lager oppgavemal …";
+      const { saveTemplate } = await import("./klasse-mal.js?v=kd30");
+      const groups = tables();
+      const tasks = common()
+        ? [{ text: $("commonTask").value, ...commonPictures.material() }]
+        : groups
+            .map((t) => fields[t.number - 1])
+            .map((g) => ({ text: g.task.value, ...g.pictures.material() }));
+      await saveTemplate({
+        title: $("classTitle").value,
+        minutes: Number($("minutes").value),
+        size: planner.size,
+        count: groups.length,
+        resolution: Number($("conversationResolution").value),
+        common: common(),
+        rubric: rubric.exportPlan(),
+        tasks,
+      });
+      message.textContent =
+        "Malen er sendt til Nedlastinger. Kollegaen velger «Åpne oppgavemal» på lærersiden.";
+    } catch (e) {
+      message.textContent = e.message;
+    } finally {
+      b.disabled = false;
+    }
+  };
+  $("openTemplate").onclick = () => $("templateFile").click();
+  $("templateFile").onchange = async () => {
+    const file = $("templateFile").files[0];
+    if (!file) return;
+    const b = $("openTemplate");
+    b.disabled = true;
+    $("templateFile").value = "";
+    try {
+      $("templateProblem").textContent = "Leser oppgavemalen …";
+      const { readTemplate } = await import("./klasse-mal.js?v=kd30");
+      const data = await readTemplate(file);
+      $("templateProblem").textContent = "";
+      if (
+        !confirm(
+          "Åpne «" +
+            (data.title || "Oppgavemal") +
+            "» som ny økt? Dette erstatter skjemaet og klasselisten i denne fanen. Lagrede økter beholdes.",
+        )
+      )
+        return;
+      planner.clear();
+      $("assignSeats").open = false;
+      $("conversationSize").value = String(data.size);
+      $("conversationSize").dispatchEvent(new Event("change"));
+      $("conversationCount").value = String(data.count);
+      $("classTitle").value = data.title;
+      $("minutes").value = String(data.minutes);
+      $("conversationResolution").value = String(data.resolution);
+      $("resolution").value = String(data.resolution);
+      rubric.applyPlan(data.rubric);
+      $(data.common ? "common" : "different").click();
+      const shared = data.common ? data.tasks[0] : undefined;
+      $("commonTask").value = shared?.text || "";
+      commonPictures.replace(shared);
+      fields.forEach((g, i) => {
+        const item = data.common ? undefined : data.tasks[i];
+        g.task.value = item?.text || "";
+        g.pictures.replace(item);
+      });
+      reused = false;
+      $("templateSaved").textContent = "";
+      view("setup");
+    } catch (e) {
+      $("templateProblem").textContent = e.message;
+    } finally {
+      b.disabled = false;
+    }
+  };
   function clearPreview() {
     $("taskPreview").replaceChildren();
     urls.forEach(url => URL.revokeObjectURL(url));
@@ -147,9 +247,9 @@ export function setupWorkspace(rooms, planner, fields) {
         ? "Oppgave eller bilder sendes til " + prepared.length + " av " + groups.length + " bord."
         : "Elevene får en ren tavle uten oppgavetekst.")
       : "Bare lokal lagring. Elevene må selv dele opptakene med deg. " +
-        (prepared.length ? "Korte lokale koder deler ikke oppgaver eller bilder. Aktiver privat innlevering på startsiden eller bruk bordfiler under flere valg." : "");
+        (prepared.length ? "Korte lokale koder deler ikke oppgaver eller bilder. Aktiver innlevering øverst eller bruk bordfiler under flere valg." : "");
     clearPreview();
-    if (cloud && prepared.length) {
+    if (prepared.length) {
       for (const t of (common() ? prepared.slice(0, 1) : prepared)) {
         const item = el("article", "preview-task");
         item.append(el("strong", "", common() ? "Oppgave til alle" : "Bord " + t.number), el("p", "", t.task));
@@ -208,7 +308,7 @@ export function setupWorkspace(rooms, planner, fields) {
     if (page === "setup" && !$("registrationProblem").hidden && step !== 2) $("cancelRegistration").click();
     $("assignedDelivery").hidden = true;
     $("conversationForm").classList.toggle("inactive-form", step !== 2 || update);
-    $("workSteps").scrollIntoView({ block: "nearest" });
+    if (page === "setup") $("setupDelivery").scrollIntoView({ block: "start" });
     showGroups();
   }
   ["task", "desk", "start"].forEach((id, i) => $(id + "Step").onclick = () => move(i));
@@ -245,7 +345,13 @@ export function setupWorkspace(rooms, planner, fields) {
   function stop() {
     stopMonitor?.();
     stopMonitor = null;
+    $("deskIssues").hidden=true;
     $("watchClass").textContent = "Følg bordene";
+    for(const row of result.querySelectorAll(".desk3")){
+      row.classList.remove("attention3");
+      if(row.querySelector(".live-board")) row.querySelector(".desk-status").textContent="Oppfølging av";
+      row.querySelector(".desk-advice").textContent=row.querySelector(".desk-people").textContent="";
+    }
     $("watchClass").setAttribute("aria-pressed", "false");
     $("monitorState").hidden = true;
     for (const line of result.querySelectorAll(".live-board")) line.hidden = true;
@@ -254,15 +360,21 @@ export function setupWorkspace(rooms, planner, fields) {
     stop();
     const set = rooms.active();
     if (!set) return view("home");
+    result.firstTile=$("conversationCodes").firstElementChild;
     title.textContent = label(set);
     $("watchClass").hidden = $("goToDelivery").hidden = !set.cloud;
     $("conversationTitle").textContent = "Bord og koder · " + set.tables.length + " bord";
+    if(set.cloud)$("watchClass").click();
   }
   function view(next) {
     stop();
     clearPreview();
     page = next;
     const creating = next === "setup", updating = next === "update";
+    $("setupDelivery").hidden = !creating;
+    $("setupAccess").hidden = true;
+    $(creating ? "setupAccess" : "accessSlot").append($("teacherDelivery"));
+    deliverySummary();
     $("teacherHome").hidden = next !== "home";
     $("toHome").hidden = next === "home";
     $("conversationState").hidden = next === "home";
@@ -279,12 +391,13 @@ export function setupWorkspace(rooms, planner, fields) {
   }
   $("conversationResult").addEventListener("tablesChanged", () => {
     if (page === "home") { rooms.suspend(); list(); }
-    else if (page === "monitor") monitor();
+    else if (page === "monitor" && result.firstTile !== $("conversationCodes").firstElementChild) monitor();
     else if (page === "update" && rooms.active() !== taskTarget) view("home");
     else if (page === "setup") {
       $("taskSharing").hidden = true;
-      if ($("conversationForm").hidden) view("home");
-      else if (step === 2) preview();
+      if (rooms.enabled()) $("setupAccess").hidden = true;
+      deliverySummary();
+      if (step === 2 && !$("conversationForm").hidden) preview();
     }
   });
   $("conversationResult").addEventListener("tablesCreated", () => { reused = true; view("monitor"); });
@@ -321,13 +434,13 @@ export function setupWorkspace(rooms, planner, fields) {
   };
   $("watchClass").onclick = () => {
     if (stopMonitor) return stop();
-    $("watchClass").textContent = "Avslutt oversikt";
+    $("watchClass").textContent = "Sett oppfølging på pause";
     $("watchClass").setAttribute("aria-pressed", "true");
     $("monitorState").hidden = false;
     stopMonitor = monitorClass(rooms.active(), $("monitorState"));
   };
   window.addEventListener("pagehide", stop);
-  window.addEventListener("pageshow", () => { if (page === "home") recent(); });
+  window.addEventListener("pageshow", () => { if (page === "home") recent(); else if(page==="monitor")monitor(); });
   window.addEventListener("focus", () => { if (page === "home") recent(); });
   view("home");
   if (location.hash === "#forbered" || location.hash === "#elevfordeling") {

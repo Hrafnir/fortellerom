@@ -1,6 +1,8 @@
 import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn4";
+import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd30";
+import { objectEditor } from "./kafe-objektverktoy.js?v=kd30";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=regn4";
+import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=kd30";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -48,7 +50,11 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay) {
   if (img) contain(ctx, img, 0, 0, w, h);
   else if (id === "math-draft") grid(ctx);
   const visible = layers
-    .flatMap(({ drawings, tools }) => visibleMarks(drawings, id, time, tools))
+    .flatMap(({ drawings, tools }) => {
+      const layer=visibleMarks(drawings,id,time,tools);
+      if(layer.some(m=>m.parent))drawConnections(ctx,layer);
+      return layer;
+    })
     .sort((a, b) => a.t - b.t);
   const lasers = [];
   const layout = visible.some(m => m.kind === "math") ? layoutMath(ctx, visible) : visible;
@@ -58,6 +64,7 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay) {
       lasers.push(m);
       continue;
     }
+    if (m.object) { drawObject(ctx,m); continue; }
     if (m.kind === "math") {
       drawMath(ctx, m);
       continue;
@@ -99,11 +106,9 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   const canvas = el("canvas"),
     ctx = canvas.getContext("2d"),
     pen = el("button", "", "Penn"),
-    textTool = el("button", "", "Tekst"),
     laser = el("button", "", "Laserpeker"),
     undo = el("button", "", "Angre"),
     redo = el("button", "", "Gjør om"),
-    input = el("input"),
     color = el("input"),
     hint = el("span", "board-help"),
     peerChoices = el("fieldset", "board-peers"),
@@ -111,26 +116,21 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   canvas.width = mathEditor ? 1440 : 960;
   canvas.height = mathEditor ? 810 : 540;
   canvas.setAttribute("aria-label", "Tavle for tegning og tekst");
-  input.placeholder = "Skriv tekst og trykk på tavlen";
-  input.maxLength = 120;
-  input.setAttribute("aria-label", "Tekst til tavlen");
   color.type = "color";
   color.value = "#284da2";
   color.setAttribute("aria-label", "Farge");
-  for (const b of [pen, textTool, laser, undo]) b.type = "button";
+  for (const b of [pen, laser, undo]) b.type = "button";
   redo.type = "button";
-  redo.hidden = true;
+  redo.hidden = false;
   peerChoices.hidden = true;
   peerChoices.append(el("legend", "", "Vis tavlebidrag fra"), peerNames);
   container.replaceChildren(canvas);
   tools.replaceChildren(
     pen,
-    textTool,
     laser,
     color,
     undo,
     redo,
-    input,
     hint,
     peerChoices,
   );
@@ -150,6 +150,9 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     marks.push(...draft);
     laser.hidden = true;
   }
+  const objects = objectEditor({ canvas,tools,color,hint,before:laser,setMode,paint,
+    mine:()=>visibleMarks(marks,image,Infinity),
+    record:m=>add({...m,image,t:time()}),undo:()=>undo.click(),redo:()=>redo.click() });
   const math = mathEditor?.({
     ctx, tools, color, hint, setMode, paint,
     mine: mark => marks.includes(mark),
@@ -175,12 +178,12 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     const now = active ? time() : Infinity;
     if (!redo.hidden) {
       const history = markHistory(marks, image, now);
-      undo.disabled = !active || math.editing() || !history.past.length;
-      redo.disabled = !active || math.editing() || !history.future.length;
+      undo.disabled = !active || math?.editing() || !history.past.length;
+      redo.disabled = !active || math?.editing() || !history.future.length;
     }
     const layers = peers.filter((p) => !muted.has(p.id));
     layers.push({ drawings: stroke ? [...marks, stroke] : marks });
-    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? math?.preview : null);
+    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible,layout)=>objects.overlay(visible,layout,math?.preview(visible,layout)) : null);
     if (glowing && active) animation = requestAnimationFrame(paint);
     else if (active) {
       // A peer's clock can be slightly ahead of this browser.
@@ -230,26 +233,24 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     paint();
   }
   function setMode(value) {
+    objects.transition(value);
     mode = value;
     canvas.style.cursor = "";
     pen.setAttribute("aria-pressed", String(mode === "pen"));
-    textTool.setAttribute("aria-pressed", String(mode === "text"));
     laser.setAttribute("aria-pressed", String(mode === "laser"));
-    input.hidden = mode !== "text";
     color.hidden = mode === "laser";
-    if (active)
+    if (active && ["pen","laser"].includes(mode))
       hint.textContent = {
         pen: "Dra for å tegne på tavlen.",
-        text: "Skriv teksten og trykk der den skal stå.",
         laser: "Trykk der du vil peke. Lyspunktet forsvinner av seg selv.",
       }[mode];
     math?.switchMode(mode);
-    if (mode === "text") input.focus();
+    paint();
   }
   function setActive(value) {
     active = value;
     tools.inert = !active;
-    for (const b of [pen, textTool, laser, undo, input, color])
+    for (const b of [pen, laser, undo, color])
       b.disabled = !value;
     if (active) setMode(mode);
     else {
@@ -284,6 +285,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
     const [x, y] = point(e),
       t = time();
+    if (objects.point(x,y,e)) return;
     if (mode === "math" || mode === "strike") {
       e.preventDefault();
       if (math.point(x, y, e.shiftKey)) canvas.setPointerCapture(e.pointerId);
@@ -291,23 +293,6 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     }
     if (mode === "laser") {
       add({ kind: "laser", image, t, x, y });
-      return;
-    }
-    if (mode === "text") {
-      if (!input.value.trim()) {
-        input.focus();
-        return;
-      }
-      add({
-        kind: "text",
-        image,
-        t,
-        x,
-        y,
-        color: color.value,
-        text: input.value.trim(),
-      });
-      input.value = "";
       return;
     }
     stroke = { kind: "pen", image, t, color: color.value, points: [[x, y, 0]] };
@@ -320,6 +305,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   };
   canvas.onpointerleave = () => { if (mode === "strike") math.hover(); };
   canvas.onpointermove = (e) => {
+    if (active && objects.move(...point(e),e)) return;
     if (active && mode === "strike" && e.pointerType !== "touch") {
       math.hover(...point(e));
       return;
@@ -346,15 +332,16 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   canvas.onlostpointercapture =
     canvas.onpointercancel =
     canvas.onpointerup =
-      end;
+      e=>{objects.end(e);end()};
   pen.onclick = () => setMode("pen");
-  textTool.onclick = () => setMode("text");
   laser.onclick = () => setMode("laser");
   undo.onclick = () => {
+    objects.finish();
     if (markHistory(marks, image, Infinity).past.length)
       add({ kind: "undo", image, t: time() });
   };
   redo.onclick = () => {
+    objects.finish();
     if (markHistory(marks, image, Infinity).future.length)
       add({ kind: "redo", image, t: time() });
   };
@@ -363,7 +350,24 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   paint();
   return {
     setPeers,
+    // Copy only my visible, editable work. Other pupils retain their own visibility controls.
+    copyMarks() {
+      objects.finish();
+      if(math&&!math.finish())throw Error("Fullfør regnestykket først.");
+      const items=visibleMarks(marks,image,Infinity).filter(m=>m.kind!=="laser");
+      if(marks.length+items.length>maxMarks)throw Error("Det er ikke nok plass til en kopi i denne økten.");
+      return items;
+    },
+    pasteMarks(items,id) {
+      for(const m of items){
+        const copy={...m,image:id,t:time()};
+        if(m.kind==="pen")copy.points=m.points.map(([x,y])=>[x,y,0]);
+        add(copy);
+      }
+    },
+    flush:()=>objects.finish(),
     snapshot() {
+      objects.finish();
       if (math && !math.finish()) throw Error("Fullfør regnestykket eller avbryt endringen før du lagrer.");
       drawBoard(ctx, picture, marks, image, Infinity);
       const copy = document.createElement("canvas");
@@ -377,6 +381,8 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     setImage(id, url, sheet) {
       end();
       const changed = image !== id;
+      if(changed)objects.finish();
+      objects.sheet(!!sheet);
       image = id;
       picture = url ? new Image() : null;
       if (picture) {
@@ -385,12 +391,13 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       }
       if (math) {
         math.select(id, sheet);
-        redo.hidden = !sheet;
+        redo.hidden = false;
         undo.disabled = !active;
         tools.classList.toggle("math-tools", !!sheet);
         if (sheet && changed) setMode("math");
         else if (!sheet && (mode === "math" || mode === "strike")) setMode("pen");
-        else setMode(mode);
+        else if (changed) setMode(mode);
+        else if (active) math.switchMode(mode);
       }
       paint();
     },
@@ -399,7 +406,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       paint();
     },
     stop() {
-      end();
+      end();objects.finish();
       setActive(false);
       paint();
       hint.textContent = "Tavlen er avsluttet.";

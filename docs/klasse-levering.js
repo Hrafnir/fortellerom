@@ -209,13 +209,13 @@ export function setupDelivery({
     $("teacherAccess").hidden = !!key;
     $("teacherAccount").hidden = !key;
     $("teacherMode").textContent = enabled()
-      ? "Supabase tilkoblet · Privat innlevering er på"
+      ? "Automatisk innlevering er på"
       : key
         ? "Privat innlevering er slått av · Bare lokal lagring"
-        : "Bare lokal lagring · Koble til Supabase før du lager koder for skolen.";
+        : "Lokal lagring · Bruk lærernøkkelen for å dele oppgaver og motta opptak automatisk.";
     $("teacherMode").classList.toggle("connected", enabled());
     $("deliveryMode").textContent = enabled()
-      ? "Elevene beholder en lokal kopi. Serverkopiene i Supabase slettes når du kvitterer, eller sju dager etter at du opprettet økten. Bruk bare med skolens godkjenning."
+      ? "Elevene beholder en lokal kopi. Serverkopiene slettes når du kvitterer, eller sju dager etter at du opprettet økten. Bruk bare med skolens godkjenning."
       : "Nye opptak lagres bare hos elevene. Be dem dele filene med deg etterpå.";
   }
   function updateButtons() {
@@ -303,6 +303,9 @@ export function setupDelivery({
   }
   function showManifest(data) {
     manifest = data;
+    const root=$("conversationCodes");
+    root.lastManifest=data;
+    root.dispatchEvent(new CustomEvent("classreceipts",{detail:data}));
     const version = manifestVersion(data);
     if (receipt && receipt.version !== version) {
       resetReceipt(true);
@@ -351,10 +354,11 @@ export function setupDelivery({
             (u.active ? "Laster opp" : "Stoppet") +
             " · " + sizeText(u.stored) + " av " + sizeText(u.bytes),
         );
-      $("tableDelivery" + table.number).textContent = [
-        count + " opptak" + (expected ? " · " + expected + (expected === 1 ? " plass" : " plasser") : ""),
-        ...details,
-      ].join(" · ");
+      const line = $("tableDelivery" + table.number);
+      const slots = document.createElement("span");
+      slots.dataset.initial = expected ? String(expected) : "";
+      slots.textContent = expected ? " · " + expected + (expected === 1 ? " plass" : " plasser") : "";
+      line.replaceChildren(count + " opptak", slots, ...details.map(detail => " · " + detail));
     }
     updateButtons();
   }
@@ -375,6 +379,8 @@ export function setupDelivery({
       $("deliverySummary").textContent =
         "Kunne ikke oppdatere innleveringene. " + e.message;
       manifest = null;
+      $("conversationCodes").lastManifest=null;
+      $("conversationCodes").dispatchEvent(new CustomEvent("classreceipts",{detail:{}}));
     } finally {
       if (generation === current) {
         loading = false;
@@ -385,6 +391,7 @@ export function setupDelivery({
   function select(set) {
     generation++;
     loading = false;
+    $("conversationCodes").lastManifest=null;
     selected = set?.cloud && key ? set : null;
     $("classDelivery").hidden = !selected;
     manifest = null;
@@ -403,7 +410,7 @@ export function setupDelivery({
     onLoginStart();
     lock(true);
     $("loginProblem").hidden = true;
-    $("teacherMode").textContent = "Kobler til Supabase …";
+    $("teacherMode").textContent = "Kobler til innlevering …";
     access("");
     try {
       if (!/^[a-f0-9]{64}$/.test(candidate))
@@ -439,7 +446,7 @@ export function setupDelivery({
       savedInBrowser = false;
       loginPending = true;
       mode();
-      $("teacherMode").textContent = "Supabase er ikke tilkoblet";
+      $("teacherMode").textContent = "Kunne ikke koble til innlevering";
       access(e.message + " Prøv igjen eller velg lokal lagring.");
       $("teacherAccess").open = !saved || e.status === 403;
       $("recoverLogin").hidden = !savedLogin();

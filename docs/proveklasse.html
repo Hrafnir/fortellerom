@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Demoklasse · Kafédialog</title>
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./kafe.css" />
+    <link rel="stylesheet" href="./klasse.css" />
+    <link rel="stylesheet" href="./kafe-regne.css" />
+    <link rel="stylesheet" href="./kafe-3.css?v=kd30" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><img src="./assets/logo.svg" width="36" height="36" alt="" />Kafédialog</div>
+      <nav><a href="./klasse.html?v=kd30">Avslutt prøveøkten</a></nav>
+    </header>
+    <section id="fileEntry" class="cafe" role="status">
+      <a id="pupilWebLink" href="https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd30">Åpne demoklassen på nett</a>
+    </section>
+    <main class="cafe demo3" hidden>
+      <div class="demo-head">
+        <strong>Prøveøkt · 9B</strong> Fiktive elever. Kamera og mikrofon er av.
+      </div>
+      <nav class="actions" aria-label="Prøv ulike roller">
+        <button data-page="task">Forbered</button><button data-page="tables">Følg klassen</button>
+        <button data-page="student">Elevtavle</button
+        ><a class="action" href="./kafe.html?v=kd30#demo">Vurder bord 8 →</a>
+      </nav>
+      <section class="panel card" id="task">
+        <h1>Arealet av husveggen</h1>
+        <label
+          >Oppgaven elevene får<textarea rows="2" id="instruction" maxlength="600">
+Finn arealet av hele veggen. Se bort fra dør og vinduer.</textarea>
+        </label>
+        <div class="demo-row">
+          <canvas
+            id="picture"
+            width="960"
+            height="540"
+            aria-label="Hus med bredde 8 m og høyder 4 m og 2 m"
+          ></canvas>
+          <div>
+            <h2>Matematikk · 10 bord</h2>
+            <p>Tre plasser per bord. Alle får bildet og leverer automatisk i denne prøveøkten.</p>
+            <details>
+              <summary>Vurderingskriterier</summary>
+              <div id="rubrics"></div>
+            </details>
+            <div class="actions">
+              <button class="primary" id="begin">Start prøveøkten →</button
+              ><button id="asStudent">Prøv som elev</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section id="tables" hidden>
+        <h1 id="attn"></h1>
+        <div id="demoGrid" class="desk-grid"></div>
+        <div id="demoDetail" class="panel card" aria-live="polite"></div>
+      </section>
+      <section id="student" hidden>
+        <h1>Bord 3 · Elevvisning</h1>
+        <p id="prompt"></p>
+        <div id="wait" class="panel card">
+          <p id="waiting" role="status">
+            To fiktive elever venter på deg. Prøv felles start uten kamera og mikrofon.
+          </p>
+          <button id="ready" class="primary">Jeg er klar</button>
+        </div>
+        <div id="board" hidden>
+          <div class="actions">
+            <button id="house">Huset</button><button id="blank">Ren tavle</button
+            ><button id="deliver">Avslutt prøveøkten som elev</button>
+          </div>
+          <div class="picture-stage" id="demoStage"></div>
+          <div class="board-tools" id="demoTools"></div>
+        </div>
+        <div id="receipt" class="panel card" hidden>
+          <h2>Prøven er ferdig</h2>
+          <p>
+            I en ekte økt får du bekreftelse på lokal kopi og innlevering her. Nå kan du vurdere et
+            ferdig eksempel med tre fiktive elever.
+          </p>
+          <a class="action primary" href="./kafe.html?v=kd30#demo">Vurder eksempelopptak</a>
+        </div>
+      </section>
+      <p id="message" role="status"></p>
+    </main>
+    <script src="./klasse-inngang.js" data-module="./proveklasse.js?v=kd30"></script>
+  </body>
+</html>

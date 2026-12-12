@@ -1,25 +1,26 @@
 import { progressText } from "./kafe-vurdering.js?v=fag1";
-import { roundLabel } from "./kafe-samle.js?v=sky2";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=regn4";
-import { copyLibrary } from "./kafe-elevfil.js?v=regn4";
+import { roundLabel } from "./kafe-samle.js?v=kd30";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd30";
+import { copyLibrary } from "./kafe-elevfil.js?v=kd30";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
-import { hostRoom } from "./kafe-host.js";
-import { joinStudent } from "./kafe-student.js";
-import { openReview } from "./kafe-review.js?v=regn4";
+import { hostRoom } from "./kafe-host.js?v=kd30";
+import { joinStudent } from "./kafe-student.js?v=kd30";
+import { openReview } from "./kafe-review.js?v=kd30";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=regn4";
+} from "./kafe-store.js?v=kd30";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
 const projectId = /^#prosjekt\/([a-f0-9-]{36})$/.exec(location.hash)?.[1];
 const code = projectId ? "" : cleanCode(location.hash.slice(1));
 const liveRoom = validCode(code) || new URLSearchParams(location.search).has("rom");
-const copies = copyLibrary($("pupilCopies"));
+const demo = location.hash === "#demo";
+const copies = demo ? null : copyLibrary($("pupilCopies"));
 function status(t) {
   $("status").textContent = t;
 }
@@ -102,7 +103,7 @@ function review(session, persist, hint) {
   room = null;
   browser?.pause();
   $("reviewPeople").textContent = session.people.map((p) => p.name).join(" · ");
-  $("exitReview").textContent = browser?.loaded() ? "Tilbake til bordene" : "Tilbake";
+  $("exitReview").textContent = demo ? "Til demoklassen" : browser?.loaded() ? "Tilbake til bordene" : "Tilbake";
   $("nextDesk").hidden = !browser?.hasNext(session);
   page("review");
   status(
@@ -110,7 +111,8 @@ function review(session, persist, hint) {
       ? "Lokal lagring mislyktes. Lagre prosjektet før du lukker siden."
       : hint || "",
   );
-  openReview(session, { persist, status, onExit(next) {
+  openReview(session, { persist, status, demo, onExit(next) {
+    if (demo) {location.href="./proveklasse.html?v=kd30";return;}
     home();
     if (next) browser?.next();
   } });
@@ -166,10 +168,23 @@ window.addEventListener("beforeunload", (e) => {
 $("roomSetup").hidden = !liveRoom;
 $("deskBrowser").hidden = liveRoom;
 if (validCode(code)) $("joinCode").value = formatCode(code);
-const browser = liveRoom ? null : setupRecordingBrowser(review);
-home();
+const browser = liveRoom || demo ? null : setupRecordingBrowser(review);
+if (!demo) home();
 
-if (projectId) {
+if (demo) {
+  // A projected example must not briefly show real pupil names on the way in.
+  $("home").hidden = true;
+  $("pupilCopies").hidden = true;
+  status("Henter tre korte prøveopptak …");
+  import("./prove-data.js?v=kd30").then(m => m.exampleSession()).then(s =>
+    review(s, true, "Prøveøkt med syntetisk tale. Last ned prosjektet hvis du vil beholde øvingsnotatene.")
+  ).catch(e => {
+    status(e.message);
+    const back = el("a", "mode-link", "Tilbake til demoklassen");
+    back.href = "./proveklasse.html?v=kd30";
+    $("status").append(" ", back);
+  });
+} else if (projectId) {
   history.replaceState(null, "", "#samle");
   restore(projectId).then(s => {
     if (s.pupilCopy) throw Error("Velg et lærerprosjekt.");

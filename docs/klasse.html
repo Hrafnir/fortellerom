@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
     <link rel="stylesheet" href="./klasse-v2.css?v=fag1" />
     <link rel="stylesheet" href="./kafe-regne.css?v=regn4" />
+    <link rel="stylesheet" href="./kafe-3.css?v=kd30" />
   </head>
   <body>
     <header class="topbar">
@@ -19,7 +20,7 @@
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </div>
       <nav hidden>
-        <a href="./">Presentasjonsstudio</a>
+        <a href="./" class="studio3">Presentasjonsstudio</a>
       </nav>
     </header>
     <section id="fileEntry" class="cafe class-main">
@@ -50,24 +51,33 @@
       <p id="message" role="status" aria-live="polite"></p>
       <template id="teacherWorkspace">
         <section id="teacherHome">
+          <div class="welcome3">
+            <div><strong>Første gang?</strong> Prøv med fiktive elever, tavle og vurdering. Du trenger ingen nøkkel.</div>
+            <a class="action" id="demoClass" href="./proveklasse.html?v=kd30">Prøv en demoklasse →</a>
+          </div>
           <div class="teacher-choices">
             <button class="start-choice" type="button" id="newSession">
               <span><strong>Ny økt</strong><span>Lag en oppgave, fordel elever og del koder.</span></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>
             </button>
-            <a class="start-choice" href="./kafe.html?v=regn4#samle" id="reviewHome">
+            <a class="start-choice" href="./kafe.html?v=kd30#samle" id="reviewHome">
               <span><strong>Åpne opptak eller prosjekt</strong><span>Velg en ZIP, elevfiler eller et lagret lærerprosjekt.</span></span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l3-8h16l-3 9H5z"/></svg>
             </a>
           </div>
+          <div class="panel card" id="accessSlot"></div>
+          <div class="template-actions">
+            <button type="button" id="openTemplate">Åpne oppgavemal</button>
+            <input id="templateFile" type="file" accept=".kafemal" hidden>
+            <span>Bruk en kollegas oppgave i din egen klasse.</span>
+          </div><p id="templateProblem" role="alert"></p>
           <section class="panel card" id="sessionList" hidden>
             <h2>Økter og innleveringer</h2><div id="sessionRows"></div>
           </section>
           <section class="panel card" id="recent" hidden>
-            <div class="section-title"><h2>Fortsett vurderingen</h2><a href="./kafe.html?v=regn4#samle">Alle prosjekter</a></div>
+            <div class="section-title"><h2>Fortsett vurderingen</h2><a href="./kafe.html?v=kd30#samle">Alle prosjekter</a></div>
             <div id="recentRows"></div>
           </section>
-          <div class="panel card" id="accessSlot"></div>
           <div id="older"></div>
         </section>
         <button type="button" class="subtle" id="toHome" hidden>← Mine økter</button>
@@ -115,6 +125,9 @@
             <p id="confirmSummary"></p>
             <p id="shareExplanation" class="notice"></p>
             <div id="taskPreview"></div>
+            <div class="template-actions"><button type="button" id="shareTemplate">Del oppgavemal med kollega</button>
+              <span>Last ned oppgaven, bildene, tavlene og kriteriene. Klasseliste, koder, opptak og vurderinger utelates.</span>
+            </div><span id="templateSaved" role="status"></span>
             <details id="rubricPreview">
               <summary id="rubricTitle"></summary>
               <ul id="rubricItems"></ul>
@@ -139,6 +152,7 @@
           <button type="button" id="watchClass" aria-pressed="false">Følg bordene</button>
           <a class="mode-link" id="goToDelivery" href="#classDelivery">Til innleveringer ↓</a>
         </div>
+        <button id="deskIssues" type="button" hidden></button>
         <p id="monitorState" role="status" hidden></p>
         <dialog id="codeScreen" aria-labelledby="screenCode">
           <div class="section-title"><h2 id="screenCode"></h2><form method="dialog"><button>Lukk</button></form></div>
@@ -149,12 +163,12 @@
       <section id="teacher">
         <div class="section-title">
           <div class="actions">
-            <a href="./kafe.html?v=regn4#samle" class="action review-download" target="_blank" rel="noopener">
+            <a href="./kafe.html?v=kd30#samle" class="action review-download" target="_blank" rel="noopener">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l3-8h16l-3 9H5z"/></svg>
               Åpne nedlastet økt
             </a>
             <a class="mode-link" href="./test-elev.html?lokal" data-pupil-link>Åpne elevsiden</a
-            ><a class="mode-link" href="./test-elev.html?prove=1&amp;v=regn4">Prøv som elev</a>
+            ><a class="mode-link" href="./test-elev.html?prove=1&amp;v=kd30">Prøv som elev</a>
             <a class="action" id="login" hidden>Logg inn som lærer</a
             ><button id="logout" hidden>Logg ut</button>
           </div>
@@ -171,8 +185,7 @@
               <summary>Aktiver privat innlevering med lærernøkkel</summary>
               <p>
                 Uten nøkkel lagrer elevene opptak på egen maskin og deler
-                filene med deg. Med nøkkel får du også en privat kopi i
-                Supabase. Bruk bare en tjeneste som skolen har godkjent.
+                filene med deg. Med nøkkel sendes oppgaven til bordene, og opptakene leveres automatisk. Bruk bare en tjeneste som skolen har godkjent.
               </p>
               <form id="teacherLogin">
                 <div class="key-inputs">
@@ -227,7 +240,7 @@
             </div>
             <p id="teacherAccessStatus" role="status"></p>
             <div class="actions" id="loginProblem" hidden>
-              <button type="button" class="primary" id="retryTeacher">Prøv Supabase igjen</button>
+              <button type="button" class="primary" id="retryTeacher">Prøv tilkobling igjen</button>
               <button type="button" id="continueLocal">Bruk lokal lagring denne gangen</button>
               <button type="button" id="recoverLogin" hidden>Glem lagret nøkkel</button>
             </div>
@@ -283,12 +296,12 @@
               Lag nye koder for hver samtale.
             </p>
             <button type="button" id="openTaskSetup" hidden>Del oppgave og bilder</button>
-            <div id="conversationCodes"></div>
+            <div id="conversationCodes" class="desk-grid"></div>
             <div class="actions">
               <button type="button" id="copyConversationCodes">
                 Kopier lenke og alle koder
               </button>
-              <a id="reviewDownloads" class="mode-link" href="./kafe.html?v=regn4#samle" target="_blank" rel="noopener">Åpne nedlastet økt</a>
+              <a id="reviewDownloads" class="mode-link" href="./kafe.html?v=kd30#samle" target="_blank" rel="noopener">Åpne nedlastet økt</a>
             </div>
             <button type="button" id="forgetConversation" class="subtle">
               Fjern kodene fra denne maskinen
@@ -349,6 +362,10 @@
             </button>
             <p id="existingBoardState" role="status"></p>
           </details>
+          <div id="setupDelivery" class="panel card" hidden>
+            <div class="section-title"><strong id="deliveryChoice"></strong><button type="button" id="editDelivery">Endre</button></div>
+            <div id="setupAccess" hidden></div>
+          </div>
           <form id="plan" class="panel card">
             <h2>Forbered klasseøkten</h2>
             <div class="setup">
@@ -477,7 +494,7 @@
               <button id="copyLocalLink" type="button">
                 Kopier elevlenke for lokalt opptak
               </button>
-              <a href="./kafe.html?v=regn4#samle">Åpne nedlastet økt</a>
+              <a href="./kafe.html?v=kd30#samle">Åpne nedlastet økt</a>
             </div>
           </form>
           <section
@@ -598,6 +615,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js?v=regn4"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=kd30"></script>
   </body>
 </html>

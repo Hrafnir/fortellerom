@@ -1,15 +1,15 @@
 import { progressText, planFor } from "./kafe-vurdering.js?v=fag1";
-import { exportRows } from "./kafe-vurderingspanel.js?v=fag1";
+import { exportRows } from "./kafe-vurderingspanel.js?v=kd30";
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { indexRecordings } from "./kafe-bordoversikt.js?v=regn4";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=kd30";
 import { openClassZip } from "./kafe-zip.js?v=bord1";
 import {
   collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
-} from "./kafe-samle.js?v=sky2";
+} from "./kafe-samle.js?v=kd30";
 import {
   decodeSession, listSessions, restore, storeImported,
-} from "./kafe-store.js?v=regn4";
+} from "./kafe-store.js?v=kd30";
 
 const $ = (id) => document.getElementById(id);
 const person = (item) => item.session.people[0];
@@ -92,7 +92,7 @@ export function setupRecordingBrowser(review) {
   async function run(fn) {
     if (busy) return;
     busy = true;
-    const regions = [workspace, drop, $("fileActions"), $("readyProjects"), $("savedProjects")];
+    const regions = [workspace, drop, $("overviewGrades"), $("fileActions"), $("readyProjects"), $("savedProjects")];
     for (const region of regions) region.inert = true;
     try {
       await fn();
@@ -124,7 +124,7 @@ export function setupRecordingBrowser(review) {
   function reset(request = null) {
     clearSync();
     files = [];
-    $("checkResult").hidden = true;
+    $("checkResult").hidden = $("overviewGrades").hidden = true;
     tables = [];
     target = request;
     desk = attempt = returnTo = null;
@@ -510,15 +510,17 @@ export function setupRecordingBrowser(review) {
     returnTo = choose;
     review(project, stored, hint);
   }
-  choose.onclick = () => run(async () => {
+  async function openPicked() {
     const sessions = await verifyPicked();
     if (sessions.length) await openTable({ sessions, ...collectTracks(sessions) });
-  });
+  }
+  choose.onclick = () => run(openPicked);
   // Match the original recording identities, even when a class reuses a table number.
   let reviews = [];
   async function updateReviews() {
     const sessions = (await listSessions().catch(() => [])).filter(s => s.assessment);
     const matches = [];
+    const gradeRows = [];
     for (const table of tables) {
       const found = [];
       for (const round of table.rounds) {
@@ -527,12 +529,104 @@ export function setupRecordingBrowser(review) {
           s.people.every(p => ids.has(p.id)));
         saved.sort((a,b) => (b.lastReview || 0) - (a.lastReview || 0));
         if (saved.length) found.push(saved[0]);
+        const scored = new Set(
+          saved[0]?.assessment.students.filter((p) => p.done).map((p) => p.id) || [],
+        );
+        gradeRows.push({
+          table,
+          round,
+          saved: saved[0],
+          total: ids.size,
+          done: [...ids].filter((id) => scored.has(id)).length,
+        });
       }
       table.progress = found.length === 1 ? progressText(found[0]) :
         found.length ? found.length + " av " + table.rounds.length + " runder åpnet" : "";
       matches.push(...found);
     }
     reviews = matches;
+    const overview = $("overviewGrades");
+    overview.replaceChildren();
+    overview.hidden = !gradeRows.length;
+    const sum = (key) => gradeRows.reduce((n, r) => n + r[key], 0);
+    const total = sum("total"),
+      done = sum("done"),
+      unfinished = gradeRows.find((r) => r.done < r.total);
+    if (total) {
+      const title = el("strong", "", done + " av " + total + " elevspor vurdert");
+      const meter = el("progress");
+      meter.max = total;
+      meter.value = done;
+      meter.setAttribute("aria-label", "Ferdig vurderte elevspor");
+      overview.append(
+        title,
+        meter,
+        el(
+          "span",
+          "",
+          gradeRows.filter((r) => r.done === r.total).length +
+            " av " +
+            gradeRows.length +
+            " bordrunder ferdige",
+        ),
+      );
+      if (unfinished) {
+        const { table, round, saved } = unfinished;
+        const pending = saved?.assessment.students.find((r) => !r.done);
+        const next = el(
+          "button",
+          "primary",
+          "Fortsett · " +
+            table.label +
+            (pending ? " · " + saved.people.find((p) => p.id === pending.id).name : ""),
+        );
+        next.type = "button";
+        next.onclick = () =>
+          run(async () => {
+            showDesk(table);
+            showRound(round);
+            if (!pending) {
+              // Go straight to review only for an unambiguous complete table.
+              if (
+                picked().length === round.tracks.length &&
+                (!round.expected || picked().length === round.expected)
+              )
+                return openPicked();
+              $("deskTitle").scrollIntoView({ block: "center" });
+              requestAnimationFrame(() => $("deskTitle").focus({ preventScroll: true }));
+              return;
+            }
+            const s = await restore(saved.id);
+            if (s.assessment.focus !== pending.id) {
+              s.assessment.focus = pending.id;
+              if (s.assessment.shot) s.assessment.shot.focus = pending.id;
+              s.assessment.position = Math.max(0, (pending.draft?.t ?? 0) - 5);
+            }
+            returnTo = choose;
+            review(s, true);
+          });
+        overview.append(next);
+      }
+      const breakdown = el("details");
+      breakdown.append(el("summary", "", "Se status for hvert bord"));
+      for (const { table, round, done, total, saved } of gradeRows) {
+        const remaining = round.tracks
+          .filter((t) => !saved?.assessment.students.some((r) => r.id === uid(t) && r.done))
+          .map((t) => person(t).name);
+        const label = [
+          table.classCode,
+          table.label,
+          table.rounds.length > 1 && stamp(round.created),
+          done + " av " + total + " vurdert",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        breakdown.append(
+          el("p", "", label + (remaining.length ? " — gjenstår " + remaining.join(", ") : " ✓")),
+        );
+      }
+      overview.append(breakdown);
+    }
     $("classCSV").hidden = !reviews.length;
     $("classCSV").textContent = "Vurderinger · " + reviews.length + " bordrunder (CSV)";
     if (desk) {

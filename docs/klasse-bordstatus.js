@@ -1,5 +1,6 @@
+import { deskSummary, receiptTag } from "./kafe-status.js?v=kd30";
 import { lookupTable, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { roomKeys, unseal } from "./kafe-skyrom.js?v=2";
+import { roomKeys, seal, unseal } from "./kafe-skyrom.js?v=kd30";
 
 // This status is advisory and short-lived. Only the server manifest can
 // confirm an upload or enable a teacher's receipt and deletion controls.
@@ -30,7 +31,7 @@ function valid(r) {
     (r.revision === null || typeof r.revision === "string");
 }
 
-// One receive-only connection for all tables. We don't claim a seat or a host lease.
+// One connection for all tables. We don't claim a seat or a host lease.
 export function monitorClass(set, label) {
   const topics = new Map(), tables = set.tables;
   const url = new URL(REALTIME_URL);
@@ -38,21 +39,162 @@ export function monitorClass(set, label) {
   url.searchParams.set("vsn", "1.0.0");
   let closed = false, socket, retry, heartbeat, ref = 0, lastReply;
   const line = t => document.getElementById("liveBoard" + t.number);
+  const known = new Map(),
+    receipts = new Map(),
+    sizes = new Map();
+  let version = 0;
+  async function delivered(event) {
+    const data = event.detail,
+      rev = ++version;
+    const files = await Promise.all(
+      (data.files || []).map(async (f) => ({ number: f.number, tag: await receiptTag(f.id) })),
+    );
+    if (closed || rev !== version) return;
+    receipts.clear();
+    if (data.files)
+      for (const t of tables) {
+        const parts = (data.unfinished || []).filter((f) => f.number === t.number);
+        receipts.set(t.number, {
+          tags: files.filter((f) => f.number === t.number).map((f) => f.tag),
+          stalled: parts.some((f) => !f.active),
+          uploading: parts.some((f) => f.active),
+        });
+      }
+    draw();
+  }
+  const tableRoot = document.getElementById("conversationCodes");
+  tableRoot.addEventListener("classreceipts", delivered);
+  if (tableRoot.lastManifest) delivered({ detail: tableRoot.lastManifest });
+  // The teacher can suggest the number present. Only the students can
+  // accept the number using the normal room controls and confirm readiness.
+  function offer(row, room, n) {
+    let button = row.querySelector(".suggest-count");
+    if (!n || !room?.joined) {
+      button?.remove();
+      return;
+    }
+    if (button?.dataset.count === String(n)) return;
+    button?.remove();
+    button = document.createElement("button");
+    button.type = "button";
+    button.className = "suggest-count";
+    button.dataset.count = String(n);
+    const title = "Foreslå " + n + (n === 1 ? " elev" : " elever");
+    button.textContent = title;
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const data = new TextEncoder().encode(
+          JSON.stringify({ type: "suggest", count: n, at: Date.now() }),
+        );
+        const box = await seal(room.key, data);
+        if (closed || !button.isConnected) return;
+        if (!room.joined || socket?.readyState !== 1) throw Error();
+        socket.send(
+          JSON.stringify({
+            topic: room.topic,
+            event: "broadcast",
+            ref: String(++ref),
+            payload: { type: "broadcast", event: "seat-suggestion", payload: { box } },
+          }),
+        );
+        button.textContent = "Sendt · Vent på elevene";
+        setTimeout(() => {
+          button.disabled = false;
+          button.textContent = title;
+        }, 10000);
+      } catch {
+        button.textContent = "Prøv igjen";
+        button.disabled = false;
+      }
+    };
+    row.querySelector(".desk-advice").after(button);
+  }
   function draw() {
     const now = performance.now();
-    let subscribed = 0, reporting = 0;
+    let subscribed = 0,
+      reporting = 0;
     for (const room of topics.values()) {
-      for (const [id, report] of room.reports)
-        if (now - report.seen > 18000) room.reports.delete(id);
+      for (const [id, report] of room.reports) if (now - report.seen > 18000) room.reports.delete(id);
       if (room.joined) subscribed++;
       reporting += room.reports.size;
       const box = line(room.table);
       if (!box) continue;
-      box.textContent = room.joined ? deskStatus(room.table, [...room.reports.values()]) : "Venter på tilkobling";
+      box.textContent = room.joined
+        ? deskStatus(room.table, [...room.reports.values()])
+        : "Venter på tilkobling";
       box.classList.toggle("reporting", room.joined && room.reports.size > 0);
     }
-    label.textContent = subscribed + " av " + tables.length + " bord overvåkes · " + reporting +
-      (reporting === 1 ? " elevmaskin" : " elevmaskiner") + " med fersk status. Se «Innleveringer» for bekreftede opptak.";
+    let issues = 0;
+    const marked = [];
+    for (const t of tables) {
+      const row = document.getElementById("deskTile" + t.number);
+      if (!row) continue;
+      const room = [...topics.values()].find((r) => r.table === t);
+      const live = [...(room?.reports.values() || [])];
+      if (!known.has(t.number)) known.set(t.number, new Map());
+      const roster = known.get(t.number);
+      for (const r of live)
+        if (
+          typeof r.name === "string" &&
+          r.name.length <= 60 &&
+          (roster.size < 32 || roster.has(r.id))
+        ) {
+          const tag = typeof r.tag === "string" && /^[a-f0-9]{32}$/.test(r.tag) ? r.tag : null;
+          roster.set(r.id, { id: r.id, name: r.name, tag, phase: r.phase, failed: r.failed === true });
+        }
+      if (live.length && live.every((r) => r.count === live[0].count))
+        sizes.set(t.number, live[0].count);
+      const effective = { ...t, count: sizes.get(t.number) ?? t.count };
+      const { base, issue, advice, missing } = deskSummary(
+        effective,
+        live,
+        roster,
+        receipts.get(t.number),
+      );
+      offer(row, room, issue === "Sjekk fravær" ? live.length : 0);
+      const status = row.querySelector(".desk-status");
+      status.textContent = issue || base;
+      const slots = row.querySelector(".table-delivery [data-initial]");
+      if (slots && effective.count)
+        slots.textContent = " · " + effective.count + (effective.count === 1 ? " plass" : " plasser");
+      row.classList.toggle("attention3", !!issue);
+      if (issue) {
+        issues++;
+        marked.push(row);
+      }
+      const missingText = missing.length ? "Uten bekreftet levering · " + missing.join(", ") : "";
+      row.querySelector(".desk-advice").textContent = [advice, missingText].filter(Boolean).join(" ");
+      row.querySelector(".desk-people").textContent = [...roster.values()]
+        .map((p) => {
+          const ok = p.tag && receipts.get(t.number)?.tags.includes(p.tag);
+          return (
+            p.name +
+            (ok
+              ? " ✓ levert"
+              : live.some((l) => l.id === p.id)
+                ? " · ved bordet"
+                : " · ingen fersk status")
+          );
+        })
+        .join(" / ");
+    }
+    const jump = document.getElementById("deskIssues");
+    jump.hidden = !issues;
+    jump.textContent = issues + " bord trenger deg →";
+    jump.onclick = () => {
+      const row = marked.find((r) => !r.open) || marked[0];
+      row.open = true;
+      row.querySelector("summary").focus();
+    };
+    label.textContent =
+      subscribed +
+      " av " +
+      tables.length +
+      " bord overvåkes · " +
+      reporting +
+      (reporting === 1 ? " elevmaskin" : " elevmaskiner") +
+      " med fersk status. Se «Innleveringer» for bekreftede opptak.";
   }
   const tick = setInterval(draw, 2000);
   for (const t of tables) {
@@ -135,6 +277,12 @@ export function monitorClass(set, label) {
       socket.onclose = socket.onerror = socket.onmessage = socket.onopen = null;
       socket.close();
     }
+    tableRoot.removeEventListener("classreceipts",delivered);
+    for (const slots of tableRoot.querySelectorAll(".table-delivery [data-initial]")) {
+      const n = Number(slots.dataset.initial);
+      slots.textContent = n ? " · " + n + (n === 1 ? " plass" : " plasser") : "";
+    }
+    tableRoot.querySelectorAll(".suggest-count").forEach(button => button.remove());
     topics.clear();
   };
 }

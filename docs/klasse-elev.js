@@ -1,9 +1,9 @@
-import { startCopy, copyLibrary } from "./kafe-elevfil.js";
+import { startCopy, copyLibrary } from "./kafe-elevfil.js?v=kd30";
 import { normalizeGroupCode } from "./kafe-gruppepakke.js";
 import { readConversationCode } from "./kafe-samtalekode.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard } from "./kafe-board.js";
+import { makeBoard } from "./kafe-board.js?v=kd30";
 import {
   openDesk,
   pictureChoices,
@@ -11,7 +11,7 @@ import {
   openCamera,
   cameraHelp,
 } from "./klasse-elevvisning.js";
-import { openFraming } from "./kafe-utsnitt.js";
+import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 const $ = (s) => document.getElementById(s);
 const db = new Promise((ok, fail) => {
   const r = indexedDB.open("fortellerom-klasse-utboks", 1);

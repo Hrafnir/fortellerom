@@ -6,7 +6,7 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
 import { el, icon } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=regn1";
+import { setupDelivery } from "./klasse-levering.js?v=kd30";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";
@@ -46,12 +46,13 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("taskSharing").hidden = !delivery.enabled();
     $("openTaskSetup").hidden = $("publishTask").hidden = !active?.cloud;
     $("taskHint").textContent = active?.cloud
-      ? "Send til den åpne klassen med knappen under. Lager du nye Supabase-koder, følger valgte oppgaver og bilder med."
-      : "Valgte oppgaver og bilder deles automatisk når du lager Supabase-koder.";
+      ? "Send til den åpne klassen med knappen under. Lager du nye klassekoder, følger valgte oppgaver og bilder med."
+      : "Valgte oppgaver og bilder deles automatisk når du oppretter økten.";
     taskStatus("");
     if (!active?.cloud) return;
     $("publishTask").textContent = "Send oppgave og bilder til " + active.classCode;
-    $("openTaskSetup").textContent = "Del oppgave og bilder med " + active.classCode;
+    $("openTaskSetup").textContent = active.tables.some(t => t.taskRevision)
+      ? "Endre oppgave og bilder" : "Del oppgave og bilder med " + active.classCode;
   }
   $("openTaskSetup").onclick = () => {
     $("preparedSetup").open = true;
@@ -153,7 +154,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     updateLinks(delivery.enabled());
     show(latest());
     if (delivery.enabled() && !active)
-      status("Tilkoblet Supabase. Lag nye samtalekoder for å åpne bordene.");
+      status("Innlevering er aktivert. Lag nye samtalekoder for å åpne bordene.");
   }
   async function copy(text, message) {
     try {
@@ -192,12 +193,12 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
       set.resolution +
       "p · " +
       (set.cloud
-        ? "Privat innlevering og lokal kopi · Supabase"
+        ? "Automatisk innlevering og lokal kopi"
         : "Bare lokal lagring");
     $("conversationClass").classList.toggle("local-only", !set.cloud);
     $("classCodeDisplay").textContent = set.classCode;
     // Keep classroom codes in the URL fragment, never send names or room keys.
-    const reviewLink = "./kafe.html?v=2#samle/" + set.classCode;
+    const reviewLink = "./kafe.html?v=kd30#samle/" + set.classCode;
     $("reviewDownloads").href = reviewLink;
     $("conversationSets").replaceChildren(
       ...visible.map((item) => new Option(setLabel(item), item.id)),
@@ -205,7 +206,10 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("conversationSets").value = set.id;
     $("conversationCodes").replaceChildren(
       ...set.tables.map((t) => {
-        const row = el("div", "conversation-row");
+        const row = el("details", "desk3");
+        row.id="deskTile"+t.number;
+        const summary=el("summary");
+        row.append(summary);
         const heading = el("div");
         heading.append(el("strong", "", "Bord " + t.number));
         if (t.names?.length)
@@ -225,11 +229,13 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         review.href = reviewLink + "/" + t.number;
         review.target = "_blank";
         review.rel = "noopener";
-        review.setAttribute("aria-label", "Se opptak fra bord " + t.number);
-        review.append(icon("play"), "Se opptak");
+        review.setAttribute("aria-label",  "Åpne nedlastede filer fra bord " + t.number);
+        review.append(icon("play"), "Åpne filer");
         const actions = el("div", "table-links");
         actions.append(review, open);
-        row.append(heading, code, actions);
+        if (heading.querySelector("small")) row.append(heading.querySelector("small"));
+        summary.append(heading, code, el("span","desk-status",set.cloud?"Venter på elever":"Lokale opptak"));
+        row.append(el("div","desk-advice"),el("div","desk-people"),actions);
         if (set.cloud) {
           const state = el("small", "table-delivery", "Henter status …");
           state.id = "tableDelivery" + t.number;
@@ -238,7 +244,8 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
           const live = el("div", "live-board");
           live.id = "liveBoard" + t.number;
           live.hidden = true;
-          row.append(state, task, live);
+          summary.append(state);
+          row.append(task,live);
         }
         return row;
       }),
