@@ -38,7 +38,6 @@ const instructions = { cafeCards: cafeTask, digestionCards: digestionTask };
 if (direct === "mathSheet")
   instructions.mathSheet =
     "En rettvinklet trekant har kateter på 4 cm og 3 cm. Tegn trekanten og finn lengden på hypotenusen.";
-let duel;
 function view(name) {
   for (const b of document.querySelectorAll("[data-page]")) {
     b.setAttribute("aria-pressed", String(name === b.dataset.page));
@@ -47,12 +46,6 @@ function view(name) {
   const active = board ? document.querySelector('.demo-pages [aria-pressed="true"]')?.id : direct;
   $("prompt").textContent = instructions[active] ?? $("instruction").value;
   if (name === "tables") tables();
-  if (name === "duell" && !duel) {
-    duel = import("./kafe-duell.js?v=kd34").then(({mountDuel}) => mountDuel($("duell"))).catch(()=>{
-      duel = null;
-      $("duell").textContent = "Kunne ikke åpne Koordinatduellen. Last siden på nytt.";
-    });
-  }
 }
 function tables() {
   const count = 2 - Number(two) - Number(delivered);
@@ -121,7 +114,7 @@ function tables() {
     action(
       "Alle har levert. Du kan øve på vurdering med tre korte eksempelopptak.",
       "Vurder bord 8",
-      () => (location.href = "./kafe.html?v=kd34#demo"),
+      () => (location.href = "./kafe.html?v=kd35#demo"),
     );
   else if (count)
     action("Alt i orden her.", "Vis neste bord som trenger deg", () => {
@@ -194,5 +187,5 @@ $("deliver").onclick = () => {
   $("board").hidden = true;
   $("receipt").hidden = false;
 };
-view(location.hash === "#duell" ? "duell" : direct || location.hash === "#elev" ? "student" : "task");
+view(direct || location.hash === "#elev" ? "student" : "task");
 if (direct) $("ready").click();

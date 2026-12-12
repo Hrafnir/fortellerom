@@ -1,9 +1,8 @@
-import { duelSheet } from "./kafe-duellbrett.js?v=kd34";
-import { placementEditor } from "./klasse-kortoppgave.js?v=kd34";
+import { placementEditor } from "./klasse-kortoppgave.js?v=kd35";
 import { placementOf } from "./kafe-kort.js?v=kd34";
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd34";
-import { taskImage } from "./kafe-regneark.js?v=kd34";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd34";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd35";
+import { taskImage } from "./kafe-regneark.js?v=kd35";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd35";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -18,7 +17,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js?v=kd34";
 import { seatPlanner } from "./klasse-plassering.js?v=kd30";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd34";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd35";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -85,11 +84,8 @@ function picturePicker(input, title, task) {
   add.onclick = () => input.click();
   count.setAttribute("role", "status");
   list.setAttribute("aria-label", title);
-  const duel = el("input");
-  duel.type = "checkbox";
-  duel.className = "enable-duel";
   const updateCount = () => {
-    const boards = sheets().length + Number(duel.checked);
+    const boards = sheets().length;
     const n = selected.size + boards;
     count.textContent = boards || [...selected.values()].some(placementOf)
       ? n + " vedlegg"
@@ -154,27 +150,9 @@ function picturePicker(input, title, task) {
   });
   updateCount();
   actions.append(create, count);
-  if (!serverMode) {
-    const option = el("label", "sheet-option");
-    option.append(duel, "Tillat Koordinatduellen");
-    const preview = el("a", "", "Prøv spillet ↗");
-    preview.href = "./proveklasse.html?v=kd34#duell";
-    preview.target = "_blank";
-    preview.rel = "noopener";
-    const row = el("div", "actions");
-    row.append(option, preview);
-    box.append(row, el("small", "", "Legger til et koordinatsystem. To elever på samme bord kan invitere hverandre og spille uten opptak."));
-    duel.onchange = () => {
-      if (duel.checked && !task.value.trim())
-        task.value = "Forklar hvordan dere finner koordinatene til et punkt.";
-      updateCount();
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-  }
-  const files=()=>[...sheets(), ...selected.values(), ...(duel.checked ? [duelSheet()] : [])];
-  files.material=()=>({pictures:[...selected.values()],boards:sheets.material(),duel:duel.checked});
-  files.replace=({pictures=[],boards=[],duel:allowed=false}={})=>{
-    duel.checked = allowed === true && !serverMode;
+  const files=()=>[...sheets(), ...selected.values()];
+  files.material=()=>({pictures:[...selected.values()],boards:sheets.material()});
+  files.replace=({pictures=[],boards=[]}={})=>{
     selected.clear();list.replaceChildren();sheets.replace(boards);appendFiles(pictures);
   };
   return files;

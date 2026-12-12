@@ -1,4 +1,3 @@
-import { allowsDuel, isDuelSheet } from "./kafe-duellbrett.js?v=kd34";
 import { placementOf, readPlacement } from "./kafe-kort.js?v=kd34";
 import { sheetPhoto, sheetSettings } from "./kafe-bakgrunn.js?v=kd34";
 import { grid } from "./kafe-regning.js?v=kd34";
@@ -10,7 +9,7 @@ import { prepareImage } from "./kafe-room.js";
 const generated = new WeakMap();
 export const sheetCalculator = file => generated.get(file);
 export function taskImage(file) {
-  return generated.has(file) || isDuelSheet(file) || placementOf(file)
+  return generated.has(file) || placementOf(file)
     ? { id: crypto.randomUUID(), title: file.name.slice(0, -4), blob: file }
     : prepareImage(file);
 }
@@ -34,10 +33,6 @@ export function teacherSheet(number, photo, terms, calculator, marks = []) {
 // Never infer permissions from a page advertised by another pupil.
 export async function readSheets(task) {
   if (task) for (const item of task.images) {
-    if (await allowsDuel(item)) {
-      item.duel = true;
-      continue;
-    }
     const sheet = /^Regnetavle \d+$/.test(item.title) && await sheetSettings(item.blob);
     if (sheet) item.sheet = sheet;
     else {

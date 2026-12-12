@@ -1,5 +1,3 @@
-import { createDuelPair } from "./kafe-duellrom.js?v=kd34";
-import { mountDuel } from "./kafe-duell.js?v=kd34";
 import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
 import { createCloudTransport } from "./kafe-skyrom.js?v=kd30";
@@ -14,77 +12,6 @@ import { checkRoom } from "./kafe-tilkobling.js";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
-
-// Keep the live game mounted while the pupil switches to the worksheet or
-// the room reconnects. Only a teacher assignment can turn on the lobby.
-function duelLobby(self, send) {
-  const box = el("section", "duel-lobby"),
-    header = el("div", "actions"),
-    status = el("span"),
-    buttons = el("div", "actions"),
-    arena = el("div");
-  status.setAttribute("role", "status");
-  header.append(el("strong", "", "Koordinatduellen"), status, buttons);
-  box.append(header, arena);
-  box.hidden = true;
-  $("prompt").after(box);
-  let game;
-  function action(text, run, primary = false) {
-    const b = el("button", primary ? "primary" : "", text);
-    b.type = "button";
-    b.onclick = run;
-    buttons.append(b);
-    return b;
-  }
-  const pair = createDuelPair({
-    id: self.id, send,
-    onMove: data => game?.receive(data),
-    onChange({ enabled, others, note, current, online }) {
-      box.hidden = !enabled;
-      buttons.replaceChildren();
-      if (current?.phase !== "playing") {
-        game?.destroy();
-        game = undefined;
-        arena.hidden = true;
-      }
-      if (!enabled) return;
-      if (!current) {
-        status.textContent = note || (others.length ? "Velg en motspiller." : "Venter på en annen elev ved bordet.");
-        for (const p of others) action("Inviter " + p.name, () => pair.challenge(p.id), true);
-      } else if (current.phase === "offered") {
-        status.textContent = current.peer.name + " inviterer deg til å spille.";
-        action("Godta", pair.accept, true);
-        action("Avslå", pair.leave);
-      } else if (current.phase === "sent") {
-        status.textContent = "Venter på svar fra " + current.peer.name + " …";
-        action("Avbryt", pair.leave);
-      } else {
-        status.textContent = online ? "Mot " + current.peer.name : "På pause. Venter på kontakt med " + current.peer.name + " …";
-        arena.inert = !online;
-        if (!game) {
-          arena.hidden = false;
-          game = mountDuel(arena, { self, opponent: current.peer, send: pair.move });
-        }
-        const toggle = action(arena.hidden ? "Vis spillet" : "Skjul spillet", () => {
-          arena.hidden = !arena.hidden;
-          toggle.textContent = arena.hidden ? "Vis spillet" : "Skjul spillet";
-          toggle.setAttribute("aria-expanded", String(!arena.hidden));
-        });
-        toggle.setAttribute("aria-expanded", String(!arena.hidden));
-        action("Forlat duellen", pair.leave);
-      }
-    },
-  });
-  return {
-    allow: images => pair.allow(images.some(i => i.duel === true)),
-    roster: pair.roster,
-    receive: pair.receive,
-    close() {
-      pair.allow(false);
-      box.remove();
-    },
-  };
-}
 
 export function openGroupDesk({
   group,
@@ -116,7 +43,6 @@ export function openGroupDesk({
   let seat,
     id,
     board,
-    duel,
     room,
     closed = false,
     state,
@@ -171,8 +97,6 @@ export function openGroupDesk({
     }
     seat = place;
     id = place.id;
-    duel = duelLobby({ id, name }, (to, data) => room?.send(to, data));
-    duel.allow(baseImages);
     board = createGroupBoard({
       id,
       name,
@@ -237,7 +161,6 @@ export function openGroupDesk({
         next.count !== state?.count) confirmSize.hidden = true;
     state = next;
     const { members, count, phase, connected } = next;
-    duel.roster(connected ? members : []);
     retry.hidden =
       connected || phase !== "waiting" || next.connectionIssue !== "room";
     $("groupConnection").textContent = next.status;
@@ -291,7 +214,6 @@ export function openGroupDesk({
     offeredHelp = false;
     for (const member of state?.members || [])
       if (member.id !== id) board.peerLeft(member.id);
-    duel.roster([]);
     room?.close();
     room = state = null;
     const direct = method === "direct";
@@ -351,9 +273,7 @@ export function openGroupDesk({
         if (current === generation) render(next);
       },
       onMessage(peer, message) {
-        if (current !== generation) return;
-        if (message?.type === "duel") duel.receive(peer, message);
-        else board.receive(peer, message);
+        if (current === generation) board.receive(peer, message);
       },
       onPeer(peer, joined) {
         if (current === generation) {
@@ -444,7 +364,6 @@ export function openGroupDesk({
     },
     setBaseImages(items) {
       baseImages = items;
-      duel?.allow(items);
       board?.setBaseImages(items);
     },
     setOwnImages(items) {
@@ -456,7 +375,6 @@ export function openGroupDesk({
       confirmSize.remove();
       generation++;
       clearTimeout(waitTimer);
-      duel?.close();
       room?.close();
       board?.close();
       seat?.release();

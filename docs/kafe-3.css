@@ -459,6 +459,21 @@ body {
   font-size: 1.42rem;
   letter-spacing: -0.045em;
 }
+.topbar a.brand {
+  padding: 0;
+  font-weight: 750;
+  color: #153e35;
+  text-decoration: none;
+}
+/* Keep the logo in place without adding an accidental exit during recording. */
+body:has(
+  #student:not([hidden]) :is(#desk.in-session, #endMine:not([hidden]), #studentRecording:not([hidden])),
+  #host:not([hidden]) #stopSession:not([hidden]),
+  #dashboard:not([hidden]) #stop:not([hidden])
+) .topbar a.brand {
+  pointer-events: none;
+  interactivity: inert;
+}
 .topbar .brand::after {
   content: "3.0";
   color: var(--kd-fir);

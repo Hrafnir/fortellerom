@@ -1,6 +1,6 @@
 import { restorePicture } from "./kafe-kort.js?v=kd34";
 import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=fag1";
-import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd34";
+import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd35";
 import { fixedTerms } from "./kafe-regning.js?v=kd34";
 import { drawBoard } from "./kafe-board.js?v=kd34";
 import { maxMarks, validMark } from "./kafe-ink.js?v=kd34";
@@ -61,7 +61,6 @@ function content(task) {
     invalid();
   return {
     text: task.text,
-    ...(task.duel === true && { duel: true }),
     pictures: [],
     boards: task.boards.map(({ marks, calculator }) => {
       if (

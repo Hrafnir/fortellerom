@@ -66,19 +66,3 @@
 @media(min-width:900px) and (min-height:660px) {
   #desk.in-session .equipment { position: sticky; top: 65px; align-self: start; }
 }
-
-.duel-lobby {
-  padding: 10px;
-  border: 1px solid #a0ccc6;
-  background: #eef9f7;
-  border-radius: 14px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.duel-lobby > .actions { margin: 0; gap: 8px 12px; }
-.duel-lobby:has(.kd-duel):has(> :last-child:not([hidden])) > .actions strong { display: none; }
-.duel-lobby > .actions span { font-size: .94rem; }
-.duel-lobby > .actions .actions { margin: 0 0 0 auto; gap: 6px; }
-.duel-lobby > .actions button { min-height: 36px; padding: 6px 10px; }
-.duel-lobby > :last-child:not([hidden]) { margin-top: 8px; }
-.duel-lobby > [inert] { opacity: .5; }

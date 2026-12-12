@@ -1,5 +1,5 @@
 import { mathEditor } from "./kafe-regneverktoy.js?v=kd34";
-import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd34";
+import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd35";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
@@ -18,7 +18,7 @@ import { imageAt } from "./kafe-store.js?v=kd34";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd34";
 import { pupilDelivery } from "./kafe-elevlevering.js?v=kd34";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
-import { fetchTask } from "./kafe-oppgaver.js?v=kd34";
+import { fetchTask } from "./kafe-oppgaver.js?v=kd35";
 import {
   watchTask,
   showPrompt,
@@ -35,7 +35,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd34";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd35";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";

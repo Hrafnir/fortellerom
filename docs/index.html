@@ -1,307 +1,241 @@
 <!doctype html>
 <html lang="nb">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#143e39" />
-    <meta
-      name="description"
-      content="Lag en muntlig presentasjon med bilder, tekst og egne opptak. Lagre og lever én fil."
-    />
-    <title>Fortellerom – presentasjonsstudio</title>
-    <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./style.css" />
-    <link rel="stylesheet" href="./kafe.css" />
-  </head>
-  <body>
-    <header class="topbar">
-      <div class="brand">
-        <img src="./assets/logo.svg" alt="" width="38" height="38" />Fortellerom
-      </div>
-      <nav aria-label="Prosjektfiler">
-        <a class="mode-link" href="./klasse.html?v=kd34">Kafédialog</a>
-        <button id="newProject" class="subtle" aria-label="Nytt prosjekt">
-          <i data-icon="file"></i><span>Nytt prosjekt</span>
-        </button>
-        <button id="openFile"><i data-icon="folder"></i>Åpne fil</button>
-        <button id="saveFile" class="primary">
-          <i data-icon="download"></i>Lagre fil
-        </button>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f2">
+  <meta name="description" content="Kafédialog er et verktøy for muntlige gruppesamtaler i klassen. Bli med ved bordet ditt eller lag en ny økt for elevene.">
+  <title>Kafédialog · Fortellerom</title>
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./forside.css?v=kd35">
+  <script src="./forside.js?v=kd35" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <defs>
+      <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h15m-6.5-7 7 7-7 7"/></symbol>
+      <symbol id="diag" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M7 5.5v13c0 1 1 1.4 1.8.9l10-6.5c.7-.5.7-1.3 0-1.8l-10-6.5C8 4 7 4.5 7 5.5Z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="pack" viewBox="0 0 24 24"><path d="M9.3 5V4a2.7 2.7 0 0 1 5.4 0v1M4 12a8 7 0 0 1 16 0v7.2A2.8 2.8 0 0 1 17.2 22H6.8A2.8 2.8 0 0 1 4 19.2Z"/><path d="M10.4 9h3.2M7.6 21.8v-6.4a2 2 0 0 1 2-2h4.8a2 2 0 0 1 2 2v6.4M11.2 13.6v2"/></symbol>
+      <symbol id="board" viewBox="0 0 24 24"><path d="M2 4.5h20m-18.5 0V15A1.5 1.5 0 0 0 5 16.5h14a1.5 1.5 0 0 0 1.5-1.5V4.5M12 2v2.5m0 12L8 22m4-5.5 4 5.5M7.5 12l3-3 2.8 2.6L17 8"/></symbol>
+    </defs>
+  </svg>
+  <div class="page">
+    <header>
+      <div class="brand"><img src="./assets/logo.svg" width="40" height="40" alt="">Fortellerom</div>
+      <nav aria-label="Introduksjon">
+        <a href="#guide" class="explain">Slik fungerer det</a>
+        <a class="demo" href="./proveklasse.html?v=kd35"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Prøv demo</a>
       </nav>
     </header>
     <main>
-      <div class="projectbar">
-        <div>
-          <div class="project-name">
-            <h1 id="projectName">Min presentasjon</h1>
-            <button
-              id="rename"
-              class="icon subtle"
-              aria-label="Endre prosjektnavn"
-            >
-              <i data-icon="pencil"></i>
-            </button>
-          </div>
-          <div class="project-meta">
-            <span id="saveStatus" role="status">Åpner kladd …</span
-            ><span class="meta-divider"></span><span id="projectStats"></span>
-          </div>
-        </div>
-        <button id="present"><i data-icon="play"></i>Spill av alle</button>
+      <div class="lead">
+        <h1>Kafé<span>dialog<svg class="underline" aria-hidden="true" viewBox="0 0 340 34" preserveAspectRatio="none"><path d="M6 25Q127-6 333 16M39 29Q180 4 289 21" pathLength="1"/></svg></span></h1>
+        <p>Snakk sammen, tegn på en felles tavle og ta opp samtalen i små grupper.</p>
+        <nav class="roles" aria-label="Velg rolle">
+          <a class="pupil" href="./test-elev.html?v=kd35" aria-describedby="for-pupils">
+            <svg class="icon" aria-hidden="true"><use href="#pack"/></svg>
+            Jeg er elev
+            <svg class="icon arrow" aria-hidden="true"><use href="#next"/></svg>
+          </a>
+          <a class="teacher" href="./klasse.html?v=kd35" aria-describedby="for-teachers">
+            <svg class="icon" aria-hidden="true"><use href="#board"/></svg>
+            Jeg er lærer
+            <svg class="icon arrow" aria-hidden="true"><use href="#next"/></svg>
+          </a>
+        </nav>
+        <span hidden id="for-pupils">Bruk klassekode og bordkode for å bli med.</span>
+        <span hidden id="for-teachers">Lag en oppgave, følg klassen eller vurder opptak.</span>
       </div>
-      <div class="workspace">
-        <aside class="panel scenes" aria-labelledby="sceneHeading">
-          <div class="panel-heading">
-            <h2 id="sceneHeading"><i data-icon="layers"></i>Scener</h2>
-            <span id="sceneCount" class="count"></span>
-          </div>
-          <div id="sceneList" class="scene-list" aria-label="Velg scene"></div>
-          <button id="addScene" class="add">
-            <i data-icon="plus"></i>Legg til scene
+      <div class="scene">
+        <svg class="friends" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 605" role="img" aria-label="Tre smilende snakkebobler med hodetelefoner, briller og en blomst">
+  <defs>
+    <!-- Soft rims, cast shadows and stage lights -->
+    <radialGradient id="sun" cx="39%" cy="27%" r="73%">
+      <stop stop-color="#fff38a"/><stop offset=".4" stop-color="#ffdb48"/><stop offset=".72" stop-color="#ffbf21"/><stop offset=".91" stop-color="#f8961b"/><stop offset="1" stop-color="#f59b2a"/>
+    </radialGradient>
+    <radialGradient id="lilac" cx="34%" cy="25%" r="80%">
+      <stop stop-color="#e4dcff"/><stop offset=".32" stop-color="#cdbdff"/><stop offset=".67" stop-color="#b098fc"/><stop offset=".9" stop-color="#9172eb"/><stop offset="1" stop-color="#a58df6"/>
+    </radialGradient>
+    <radialGradient id="mint" cx="34%" cy="19%" r="79%">
+      <stop stop-color="#b4ffe1"/><stop offset=".47" stop-color="#7ae9b2"/><stop offset=".74" stop-color="#51d299"/><stop offset=".92" stop-color="#22b38a"/><stop offset="1" stop-color="#52cca6"/>
+    </radialGradient>
+    <radialGradient id="satin" cx=".33" cy=".2" r=".78">
+      <stop stop-color="#6b807e"/><stop offset=".35" stop-color="#455756"/><stop offset=".76" stop-color="#243334"/><stop offset=".96" stop-color="#152021"/><stop offset="1" stop-color="#2c3e3f"/>
+    </radialGradient>
+    <linearGradient id="band" x2=".85" y2=".3">
+      <stop stop-color="#142728"/><stop offset=".14" stop-color="#425656"/><stop offset=".35" stop-color="#596865"/><stop offset=".77" stop-color="#2a393b"/><stop offset="1" stop-color="#162222"/>
+    </linearGradient>
+    <linearGradient id="pad" x1="0" y1="0" x2=".88" y2=".4">
+      <stop stop-color="#172728"/><stop offset=".4" stop-color="#283b40"/><stop offset=".66" stop-color="#455053"/><stop offset="1" stop-color="#172226"/>
+    </linearGradient>
+    <linearGradient id="glass" x1=".4" y1="0" x2=".5" y2="1">
+      <stop stop-color="#fffcff" stop-opacity=".48"/><stop offset=".7" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#e5ebff" stop-opacity=".23"/>
+    </linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#fffcec"/><stop offset="1" stop-color="#dbe5dc"/></linearGradient>
+    <linearGradient id="cherry" x2=".3" y2="1"><stop stop-color="#ff9980"/><stop offset="1" stop-color="#e54023"/></linearGradient>
+    <radialGradient id="pupil" cx=".29" cy=".14" r=".86"><stop stop-color="#3c4a47"/><stop offset=".65" stop-color="#152721"/><stop offset="1" stop-color="#101c1c"/></radialGradient>
+    <radialGradient id="warmth"><stop stop-color="#ff694c" stop-opacity=".75"/><stop offset="1" stop-color="#ff7547" stop-opacity="0"/></radialGradient>
+    <radialGradient id="rose"><stop stop-color="#fc7593" stop-opacity=".77"/><stop offset="1" stop-color="#ff79a0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shade"><stop stop-color="#503e32" stop-opacity=".23"/><stop offset=".68" stop-color="#645146" stop-opacity=".06"/><stop offset="1" stop-color="#755838" stop-opacity="0"/></radialGradient>
+    <filter id="blur" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.3"/></filter>
+    <filter id="object-shadow" x="-40%" y="-50%" width="190%" height="220%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="2" dy="5" stdDeviation="4" flood-color="#382a36" flood-opacity=".18"/>
+    </filter>
+    <filter id="rim" x="-20%" y="-25%" width="140%" height="160%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="fuzzy"/>
+      <feOffset dx="3" dy="6" in="fuzzy"/>
+      <feComposite in2="SourceAlpha" operator="arithmetic" k2="-1" k3="1" result="edge"/>
+      <feFlood flood-color="#fffce4" flood-opacity=".68"/><feComposite in2="edge" operator="in"/>
+      <feComposite in2="SourceGraphic" operator="over"/>
+    </filter>
+    <g id="eye">
+      <ellipse rx="15" ry="24" fill="url(#pupil)"/>
+      <ellipse cx="-5.2" cy="-10.5" rx="4.2" ry="5.2" fill="#fff" opacity=".94"/>
+      <circle cx="5" cy="9" r="2.1" fill="#9bb9be" opacity=".48"/>
+    </g>
+    <path id="sparkle" d="M0-28C3-9 6-4 24 0 7 4 4 8 0 28-4 8-6 4-24 0-6-4-4-8 0-28Z"/>
+    <g id="ear">
+      <rect x="-34" y="-66" width="42" height="125" rx="21" fill="url(#pad)"/>
+      <rect x="-21" y="-62" width="20" height="116" rx="10" fill="#172224" opacity=".65"/>
+      <rect x="-13" y="-60" width="36" height="110" rx="18" fill="url(#band)"/>
+      <ellipse cx="14" cy="-5" rx="22" ry="54" fill="url(#satin)"/>
+      <ellipse cx="19" cy="-7" rx="16" ry="42" fill="#101f22" opacity=".85"/>
+      <ellipse cx="20.5" cy="-7" rx="15.5" ry="41" fill="url(#satin)"/>
+      <path d="M30-27Q25-48 19-45" stroke="#899895" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M17-12v10m5-18V6m5-19v12" fill="none" stroke="#a9f6ca" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M-10-63Q-5-76 8-61" fill="none" stroke="#20302d" stroke-width="7"/>
+    </g>
+    <g id="flower">
+      <g fill="url(#white)"><ellipse cy="-19" rx="12" ry="19"/><ellipse cy="-19" rx="12" ry="19" transform="rotate(60)"/><ellipse cy="-19" rx="12" ry="19" transform="rotate(120)"/><ellipse cy="-19" rx="12" ry="19" transform="rotate(180)"/><ellipse cy="-19" rx="12" ry="19" transform="rotate(240)"/><ellipse cy="-19" rx="12" ry="19" transform="rotate(300)"/></g>
+      <circle r="13" fill="url(#sun)"/>
+    </g>
+  </defs>
+  <g class="shadows" aria-hidden="true">
+    <ellipse fill="url(#shade)" cx="372" cy="562" rx="344" ry="42" opacity=".47"/>
+    <ellipse fill="url(#shade)" cx="203" cy="550" rx="154" ry="27"/>
+    <ellipse fill="url(#shade)" cx="509" cy="561" rx="179" ry="26"/>
+  </g>
+  <g class="accents" fill="#19372f">
+    <path class="squiggle" d="M52 252c-10-43 47-77 49-45 2 28-57-2-3-43 17-13 42-20 63-20" stroke="#123f38" stroke-width="5.6" fill="none" stroke-linecap="round"/>
+    <use href="#sparkle" transform="translate(618 168) rotate(12) scale(1.16)" fill="#ff754b"/>
+    <use href="#sparkle" transform="translate(655 201) rotate(10) scale(.48)"/>
+    <use href="#sparkle" transform="translate(53 463) rotate(-12) scale(.81)" fill="#9272e9"/>
+    <path d="M173 96q-14-26-29-34m14 52-33-8m71-30-6-29" fill="none" stroke="#183e35" stroke-width="7" stroke-linecap="round"/>
+    <path d="M664 290q10-20 24-24m-9 46 20-4" fill="none" stroke="#163e37" stroke-width="7" stroke-linecap="round"/>
+  </g>
+  <!-- The listener -->
+  <g class="friend sunny" data-character="curious">
+    <g transform="translate(350 193) rotate(-9)">
+      <path d="M-169 20C-185-236 175-211 170 19" fill="none" stroke="#142523" stroke-width="24" stroke-linecap="round"/>
+      <path d="M-171 16C-186-249 182-221 173 14" fill="none" stroke="url(#band)" stroke-width="18" stroke-linecap="round"/>
+      <path d="M-170-9C-175-215 120-222 163-53" fill="none" stroke="#91a29a" opacity=".6" stroke-width="2.5" stroke-linecap="round"/>
+      <path filter="url(#rim)" fill="url(#sun)" d="M-166-1C-166-80-100-129-3-128 99-128 163-74 163 2 163 64 121 109 57 127Q55 152 77 175C83 183 76 190 65 187 22 176 0 151-12 131-103 128-166 71-166-1Z"/>
+      <ellipse cx="-133" cy="23" rx="24" ry="65" fill="#b46010" opacity=".28" filter="url(#blur)"/>
+      <ellipse cx="142" cy="15" rx="21" ry="66" fill="#9c4911" opacity=".38" filter="url(#blur)"/>
+      <path d="M-127-56Q-89-117-4-118" stroke="#fffbba" opacity=".39" fill="none" stroke-width="8" filter="url(#soft)"/>
+      <use href="#ear" transform="translate(-158 7) rotate(2) scale(-1 1)"/>
+      <use href="#ear" transform="translate(163 5) rotate(5)"/>
+      <g class="expression">
+        <ellipse cx="-87" cy="38" rx="39" ry="26" fill="url(#warmth)"/><ellipse cx="88" cy="38" rx="42" ry="27" fill="url(#warmth)"/>
+        <g fill="none" stroke="#553114" stroke-width="8" stroke-linecap="round">
+          <path d="M-84-43q13-15 33-9"/><path d="M43-53q17-7 34 8"/>
+        </g>
+        <g class="look"><g class="blink"><use href="#eye" x="-61" y="3"/><use href="#eye" x="55" y="3"/></g></g>
+        <g class="mouth">
+          <path d="M-38 37Q-3 47 31 36C43 32 43 44 36 58 20 96-29 92-43 50Q-47 35-38 37Z" fill="#361d24"/>
+          <path d="M-26 71Q-3 51 23 74Q-1 94-26 71" fill="#f17876"/>
+          <path d="M-31 41Q-1 48 30 39C28 54-26 61-31 41Z" fill="#fffdee"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- The storyteller -->
+  <g class="friend violet" data-character="imagine">
+    <g transform="translate(510 393) rotate(9)">
+      <path filter="url(#rim)" fill="url(#lilac)" d="M-161-17C-161-97-94-128-5-128 104-128 166-87 166-2 166 71 118 116 25 121 11 145-26 167-58 166-66 166-70 159-61 151Q-46 133-47 118C-119 112-163 71-161-17Z"/>
+      <path d="M-126-65Q-101-107-39-111" stroke="#f4ecff" opacity=".32" stroke-width="10" filter="url(#soft)" fill="none"/>
+      <g class="expression">
+        <ellipse cx="-102" cy="44" rx="34" ry="22" fill="url(#rose)"/><ellipse cx="74" cy="47" rx="39" ry="24" fill="url(#rose)"/>
+        <path d="M-98-68q13-9 26-7M36-79q17-5 31 4" stroke="#403258" stroke-width="8" stroke-linecap="round" fill="none"/>
+        <g class="look">
+          <g class="blink">
+            <use href="#eye" transform="translate(-77 -10) scale(.86 .88)"/>
+            <use href="#eye" transform="translate(44 -10) scale(.86 .88)"/>
+          </g>
+        </g>
+        <g filter="url(#object-shadow)" stroke="#1c2634" stroke-linecap="round" stroke-width="10">
+          <path d="M-151-27l24 8M97-19l49-15M-27-18q10-8 21 0" fill="none"/>
+          <circle cx="-77" cy="-12" r="50" fill="url(#glass)"/>
+          <circle cx="45" cy="-12" r="51" fill="url(#glass)"/>
+          <path d="M-125-37q23-39 68-26M-4-36q24-40 67-28" stroke="#838192" opacity=".6" stroke-width="2.8" fill="none"/>
+          <path d="M-113-26q4-13 16-18M10-26q4-13 17-19" stroke="#fff" opacity=".64" stroke-width="6" fill="none"/>
+        </g>
+        <g class="mouth">
+          <path d="M-45 51C-29 74 0 76 18 47" fill="none" stroke="#211b31" stroke-linecap="round" stroke-width="9"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <!-- The questioner -->
+  <g class="friend leafy" data-character="think">
+    <g transform="translate(219 397) rotate(-12)">
+      <path filter="url(#rim)" fill="url(#mint)" d="M-145-14Q-145-111-53-111L32-111C121-111 145-83 145-12V10Q145 106 39 106H-29Q-54 137-95 142C-104 143-108 136-103 129Q-88 110-88 97-145 78-145 7Z"/>
+      <use href="#flower" transform="translate(-98 -90) rotate(-12)" filter="url(#object-shadow)"/>
+      <g class="expression">
+        <ellipse cx="-59" cy="30" rx="36" ry="20" fill="url(#rose)"/><ellipse cx="89" cy="29" rx="33" ry="21" fill="url(#rose)"/>
+        <g fill="#178267"><circle cx="-63" cy="24" r="3.7"/><circle cx="-79" cy="18" r="3.5"/><circle cx="-80" cy="32" r="2.7"/><circle cx="86" cy="22" r="3.6"/><circle cx="100" cy="17" r="3.2"/><circle cx="101" cy="31" r="3"/></g>
+        <path d="M-64-38q14-10 26-8M55-53q12-6 25 1" fill="none" stroke-width="7" stroke="#1b4938" stroke-linecap="round"/>
+        <g class="look">
+          <path d="M-65-1Q-51-23-32-3" stroke="#142820" stroke-width="10" fill="none" stroke-linecap="round"/>
+          <g class="blink"><use href="#eye" transform="translate(68 -10) scale(.92 .96)"/></g>
+        </g>
+        <g class="mouth">
+          <path d="M-18 25Q10 31 44 17C53 13 54 24 49 36 37 72-5 73-21 39Q-27 24-18 25Z" fill="#202624"/>
+          <path d="M-6 56Q17 36 36 55Q15 71-6 56" fill="#fc8d81"/>
+        </g>
+      </g>
+    </g>
+  </g>
+  <g class="bling" pointer-events="none">
+    <use href="#sparkle" fill="#feb523" transform="translate(359 464) rotate(8) scale(1.08)"/>
+    <use href="#sparkle" fill="#ff7848" transform="translate(323 488) rotate(-5) scale(.52)"/>
+    <use href="#sparkle" fill="#5bc8a3" transform="translate(585 84) rotate(-10) scale(.58)"/>
+  </g>
+</svg>
+        <div class="prompt" hidden>
+          <button type="button" id="spark" aria-label="Trykk på oss for å få et samtalespørsmål">
+            <span aria-live="polite" aria-atomic="true">Trykk på oss!</span>
+            <svg class="curve" viewBox="0 0 63 39" aria-hidden="true"><path d="M2 34Q48 43 55 4M41 12 56 2l5 16"/></svg>
+            <svg class="icon again" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-.1 6M4 3v7h7"/></svg>
           </button>
-          <div class="arrange">
-            <button
-              id="moveUp"
-              class="icon"
-              aria-label="Flytt valgt scene opp"
-              title="Flytt opp"
-            >
-              <i data-icon="up"></i>
-            </button>
-            <button
-              id="moveDown"
-              class="icon"
-              aria-label="Flytt valgt scene ned"
-              title="Flytt ned"
-            >
-              <i data-icon="down"></i>
-            </button>
-            <button
-              id="duplicate"
-              class="icon"
-              aria-label="Dupliser valgt scene"
-              title="Dupliser"
-            >
-              <i data-icon="copy"></i>
-            </button>
-            <button
-              id="deleteScene"
-              class="icon"
-              aria-label="Slett valgt scene"
-              title="Slett"
-            >
-              <i data-icon="trash"></i>
-            </button>
-          </div>
-        </aside>
-        <section class="middle" aria-label="Sceneredigering">
-          <div class="canvas-panel">
-            <div class="canvas-tools">
-              <h2 id="activeLabel">Scene 1</h2>
-              <span class="aspect"><i data-icon="screen"></i>16:9</span>
-            </div>
-            <div id="stage" class="stage"></div>
-            <div class="canvas-foot">
-              <button id="playScene" class="subtle">
-                <i data-icon="play"></i>Spill av scene</button
-              ><span id="sceneTime"></span>
-            </div>
-          </div>
-          <div class="panel recording">
-            <div class="record-head">
-              <h2><i data-icon="mic"></i>Opptak</h2>
-              <span id="recordStatus" role="status">Ingen opptak</span>
-            </div>
-            <div class="record-controls">
-              <div class="segmented" aria-label="Velg opptakstype">
-                <button id="micMode" aria-pressed="true">
-                  <i data-icon="mic"></i>Kun lyd
-                </button>
-                <button id="camMode" aria-pressed="false">
-                  <i data-icon="camera"></i>Kamera og lyd
-                </button>
-              </div>
-              <button id="record" class="record-btn">
-                <span class="rec-dot"></span><span id="recordText">Ta opp</span>
-              </button>
-            </div>
-            <p id="recordHint" class="hint">
-              Ta opp det du vil si til denne scenen.
-            </p>
-            <details id="trim" hidden>
-              <summary>Klipp opptaket</summary>
-              <div class="fieldrow">
-                <label
-                  >Start (sek)<input
-                    id="trimStart"
-                    type="number"
-                    min="0"
-                    step="0.1" /></label
-                ><label
-                  >Slutt (sek)<input
-                    id="trimEnd"
-                    type="number"
-                    min="0"
-                    step="0.1"
-                /></label>
-              </div>
-              <button id="resetTrim" class="subtle">Bruk hele opptaket</button>
-            </details>
-          </div>
-        </section>
-        <aside class="panel inspector" aria-labelledby="editHeading">
-          <div class="panel-heading">
-            <h2 id="editHeading"><i data-icon="sliders"></i>Rediger scene</h2>
-          </div>
-          <div class="inspector-tabs" aria-label="Redigeringsverktøy">
-            <button id="contentTab" aria-pressed="true">Innhold</button
-            ><button id="cameraTab" aria-pressed="false">Kamerarute</button>
-          </div>
-          <div id="contentPanel" class="fields">
-            <label
-              >Tittel<input
-                id="sceneTitle"
-                maxlength="140"
-                placeholder="Skriv en tittel"
-            /></label>
-            <label
-              >Tekst<textarea
-                id="sceneBody"
-                maxlength="600"
-                rows="3"
-                placeholder="Legg til tekst …"
-              ></textarea>
-            </label>
-            <label
-              >Tekstplassering<select id="textPosition">
-                <option value="bottom">Nederst til venstre</option>
-                <option value="center">Midtstilt</option>
-                <option value="top">Øverst til venstre</option>
-              </select></label
-            >
-            <div class="field">
-              <span>Bakgrunn</span>
-              <div
-                id="swatches"
-                class="swatches"
-                aria-label="Velg bakgrunn"
-              ></div>
-              <button id="uploadImage">
-                <i data-icon="image"></i>Velg eget bilde
-              </button>
-            </div>
-            <label id="silentDurationField"
-              >Visningstid uten opptak (sek)<input
-                id="silentDuration"
-                type="number"
-                min="1"
-                max="600"
-                step="1"
-                value="5"
-            /></label>
-          </div>
-          <div id="cameraPanel" class="fields" hidden>
-            <p class="hint">
-              Dra ruten på scenen, eller bruk kontrollene her. Plasseringen blir
-              med i avspillingen.
-            </p>
-            <label
-              >Størrelse <output id="camSizeVal"></output
-              ><input id="camSize" type="range" min="10" max="100" step="1"
-            /></label>
-            <label
-              >Vannrett plassering<input
-                id="camX"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-            /></label>
-            <label
-              >Loddrett plassering<input
-                id="camY"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-            /></label>
-            <button id="resetCamera">
-              <i data-icon="reset"></i>Tilbakestill ruten
-            </button>
-          </div>
-        </aside>
+          <button type="button" id="dismiss" aria-label="Lukk spørsmålet" hidden><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button>
+        </div>
       </div>
     </main>
-    <input type="file" id="projectInput" accept=".muntlig" hidden />
-    <input
-      type="file"
-      id="imageInput"
-      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-      hidden
-    />
-    <dialog id="player" class="player-dialog" aria-labelledby="playerTitle">
-      <div class="dialog-head">
-        <div>
-          <span id="playCounter" class="eyebrow"></span>
-          <h2 id="playerTitle"></h2>
-        </div>
-        <button id="closePlayer" class="icon" aria-label="Lukk avspilling">
-          <i data-icon="x"></i>
-        </button>
-      </div>
-      <div id="playerStage" class="stage"></div>
-      <p id="playError" class="player-error" role="status" hidden></p>
-      <div class="player-controls">
-        <button id="previous" class="icon" aria-label="Forrige scene">
-          <i data-icon="previous"></i></button
-        ><button
-          id="togglePlay"
-          class="icon primary"
-          aria-label="Spill av"
-        ></button
-        ><button id="next" class="icon" aria-label="Neste scene">
-          <i data-icon="next"></i></button
-        ><input
-          id="seek"
-          type="range"
-          min="0"
-          step="0.01"
-          value="0"
-          aria-label="Posisjon i scenen"
-        /><span id="playClock"></span>
-      </div>
-      <div class="import-tools" id="importTools" hidden>
-        <button id="editImport">
-          <i data-icon="pencil"></i>Rediger denne filen
-        </button>
-      </div>
-    </dialog>
-    <dialog id="review" aria-labelledby="reviewTitle">
-      <div class="dialog-head">
-        <h2 id="reviewTitle">Se gjennom opptaket</h2>
-      </div>
-      <div id="reviewMedia"></div>
-      <p class="hint">
-        Når du velger «Bruk opptaket», blir det lagt til på scenen.
-      </p>
-      <div class="dialog-actions">
-        <button id="discardTake">Forkast forsøket</button
-        ><button id="keepTake" class="primary">Bruk opptaket</button>
-      </div>
-    </dialog>
-    <dialog id="nameDialog" aria-labelledby="nameTitle">
-      <form method="dialog">
-        <h2 id="nameTitle">Prosjektnavn</h2>
-        <label
-          >Navn på presentasjonen<input id="newName" maxlength="120" required
-        /></label>
-        <div class="dialog-actions">
-          <button value="cancel" formnovalidate>Avbryt</button
-          ><button value="save" class="primary">Lagre navn</button>
-        </div>
-      </form>
-    </dialog>
-    <div id="toast" role="status" hidden></div>
-    <script type="module" src="./app.js"></script>
-  </body>
+    <footer>
+      <a href="./studio.html"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5.5" width="14" height="13" rx="3"/><path d="m16 10 6-3.5v11L16 14"/></svg>Presentasjonsstudio<svg class="icon small" aria-hidden="true"><use href="#diag"/></svg></a>
+      <div class="wave" aria-hidden="true"><canvas></canvas></div>
+      <button type="button" id="motion" hidden>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path class="pause" d="M10 9v6m4-6v6"/><use class="resume" href="#play" transform="translate(3 3) scale(.75)"/></svg><span>Stopp bevegelse</span>
+      </button>
+      <a class="explain short" href="#guide">Slik fungerer det</a>
+    </footer>
+  </div>
+  <dialog id="guide" aria-labelledby="help-title">
+    <noscript><style>#guide form{display:none}#guide .close-help{margin-bottom:1.5rem}</style><a href="./" class="close-help">Tilbake til forsiden</a></noscript>
+    <form method="dialog"><button aria-label="Lukk" autofocus><svg class="icon" aria-hidden="true"><use href="#close"/></svg></button></form>
+    <h2 id="help-title">Slik fungerer det</h2>
+    <ol>
+      <li><strong>Finn bordet</strong>Læreren lager en oppgave og deler ut koder. Som elev skriver du inn klassekoden, bordkoden og navnet ditt.</li>
+      <li><strong>Snakk og tegn sammen</strong>Sjekk kamera og mikrofon. Når alle har trykket «Jeg er klar», starter nedtellingen. Bruk tavla til å forklare hva dere tenker.</li>
+      <li><strong>Ta vare på samtalen</strong>Avslutt opptaket og behold elevfila. Læreren samler opptakene og kan følge hver stemme og se hvordan dere brukte tavla.</li>
+    </ol>
+    <a href="./proveklasse.html?v=kd35">Prøv med en demoklasse<svg class="icon" aria-hidden="true"><use href="#next"/></svg></a>
+    <p>Demoen bruker fiktive elever. Kamera og mikrofon er av.</p>
+  </dialog>
+</body>
 </html>
