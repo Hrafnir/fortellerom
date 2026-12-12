@@ -1,9 +1,9 @@
 import { restorePicture } from "./kafe-kort.js";
 import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=fag1";
-import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd32";
-import { fixedTerms } from "./kafe-regning.js?v=regn4";
-import { drawBoard } from "./kafe-board.js?v=kd32";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd32";
+import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd33";
+import { fixedTerms } from "./kafe-regning.js?v=kd33";
+import { drawBoard } from "./kafe-board.js?v=kd33";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd33";
 import { downloadBlob } from "./kafe-film.js";
 
 // Separate from recording and project archives. No session, seats, private

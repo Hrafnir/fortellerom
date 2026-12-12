@@ -1,18 +1,18 @@
 import { progressText } from "./kafe-vurdering.js?v=fag1";
-import { roundLabel } from "./kafe-samle.js?v=kd32";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd32";
-import { copyLibrary } from "./kafe-elevfil.js?v=kd32";
+import { roundLabel } from "./kafe-samle.js?v=kd33";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd33";
+import { copyLibrary } from "./kafe-elevfil.js?v=kd33";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
-import { hostRoom } from "./kafe-host.js?v=kd32";
-import { joinStudent } from "./kafe-student.js?v=kd32";
-import { openReview } from "./kafe-review.js?v=kd32";
+import { hostRoom } from "./kafe-host.js?v=kd33";
+import { joinStudent } from "./kafe-student.js?v=kd33";
+import { openReview } from "./kafe-review.js?v=kd33";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=kd32";
+} from "./kafe-store.js?v=kd33";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
@@ -176,7 +176,7 @@ if (demo) {
   $("home").hidden = true;
   $("pupilCopies").hidden = true;
   status("Henter tre korte prøveopptak …");
-  import("./prove-data.js?v=kd32").then(m => m.exampleSession()).then(s =>
+  import("./prove-data.js?v=kd33").then(m => m.exampleSession()).then(s =>
     review(s, true, "Prøveøkt med syntetisk tale. Last ned prosjektet hvis du vil beholde øvingsnotatene.")
   ).catch(e => {
     status(e.message);

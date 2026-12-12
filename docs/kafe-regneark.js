@@ -1,5 +1,5 @@
 import { placementOf, readPlacement } from "./kafe-kort.js";
-import { grid, validMath } from "./kafe-regning.js";
+import { grid, validMath } from "./kafe-regning.js?v=kd33";
 import { prepareImage } from "./kafe-room.js";
 
 // Keep a normal JPEG for playback, printing and older clients. A small JPEG

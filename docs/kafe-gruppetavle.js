@@ -1,6 +1,6 @@
 import { placementHeader } from "./kafe-kort.js";
-import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd32";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd32";
+import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd33";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd33";
 
 // Pull one small window at a time. This also works with the JSON-only manual
 // connection and keeps a large picture from filling up the classroom link.

@@ -1,4 +1,4 @@
-import { encodeCheckedSession, saveMeta } from "./kafe-store.js?v=kd32";
+import { encodeCheckedSession, saveMeta } from "./kafe-store.js?v=kd33";
 import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { el } from "./view.js";
 

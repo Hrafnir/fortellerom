@@ -1,5 +1,5 @@
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd32";
-import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd32";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd33";
+import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd33";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
@@ -12,12 +12,12 @@ import {
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { receiptTag } from "./kafe-status.js?v=kd30";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=kd32";
-import { imageAt } from "./kafe-store.js?v=kd32";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd32";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=kd32";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=kd33";
+import { imageAt } from "./kafe-store.js?v=kd33";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd33";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd33";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
-import { fetchTask } from "./kafe-oppgaver.js?v=kd32";
+import { fetchTask } from "./kafe-oppgaver.js?v=kd33";
 import {
   watchTask,
   showPrompt,
@@ -34,7 +34,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd32";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd33";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -398,7 +398,7 @@ function actionButton(text, anchor, callback) {
 }
 const bar = document.createElement("div");
 bar.className = "actions board-actions";
-$("picture").before(bar);
+$("picture").closest(".board-space").before(bar);
 bar.append(
   actionButton("Dupliser tavle", $("picture"), (b) => createPage(b, !!mathSheet(selected), true)),
 );
@@ -417,6 +417,7 @@ const full = actionButton("Fullskjerm", $("picture"), async () => {
   desk.classList.toggle("focus-board");
   syncFull();
 });
+full.classList.add("desk-expand");
 bar.append(full);
 function syncFull() {
   const open = !!document.fullscreenElement || desk.classList.contains("focus-board");

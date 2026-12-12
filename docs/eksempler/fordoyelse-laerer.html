@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Fordøyelsessystemet · Lærerveiledning · Kafédialog</title>
+    <link rel="icon" href="../assets/logo.svg" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../kafe.css" />
+    <link rel="stylesheet" href="../klasse.css" />
+    <link rel="stylesheet" href="../kafe-3.css?v=kd33" />
+    <style>
+      main.cafe { max-width: 1260px; display: grid; gap: 22px; line-height: 1.45; }
+      a { color: var(--kd-fir); text-underline-offset: 0.16em; }
+      .intro-text { display: grid; gap: 10px; }
+      .intro-text h1 { font-size: clamp(1.65rem, 4vw, 3.1rem); }
+      .demo-head { gap: 10px; font-size: 0.94rem; }
+      .actions { margin-top: 6px; }
+      .actions .action:hover { background: var(--kd-fir); text-decoration: underline; }
+      .actions .demo { color: var(--kd-fir); background: white; border: 1px solid var(--kd-line); }
+      .actions .demo:hover { background: var(--kd-mint); }
+      .instructions, footer { font-size: 0.92rem; color: var(--kd-muted); }
+      .solution, .conversation { display: grid; gap: clamp(18px, 2.6vw, 36px); }
+      .solution { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; }
+      figure, ol { margin: 0; }
+      canvas { display: block; width: 100%; height: auto; border-radius: 10px; }
+      figcaption { margin-top: 12px; padding: 12px 14px; background: var(--kd-mint); border-radius: 10px; }
+      figcaption strong { display: block; margin-bottom: 4px; }
+      ol { padding-left: 1.6em; }
+      li::marker { font-weight: 750; color: var(--kd-fir); }
+      li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--kd-line); }
+      .conversation { grid-template-columns: 1fr 1fr; }
+      .conversation strong { color: var(--ink); }
+      .instructions strong { overflow-wrap: anywhere; }
+      @media screen and (max-width: 870px) {
+        .solution, .conversation { grid-template-columns: 1fr; }
+        figure { max-width: 620px; margin: auto; }
+        .topbar { flex-wrap: wrap; }
+      }
+      @page { size: A4 portrait; margin: 12mm; }
+      @media print {
+        :root, body { background: white; color: #111; font-size: 10pt; min-height: 0; }
+        .topbar, .actions, .instructions { display: none; }
+        main.cafe { padding: 0; gap: 4mm; line-height: 1.3; }
+        .intro-text { gap: 1.5mm; }
+        .intro-text h1 { font-size: 22pt; }
+        .demo-head strong { padding: 0; }
+        .cafe .panel.card { padding: 0; border: 0; gap: 2mm; overflow: visible; }
+        .solution, .conversation { gap: 5mm; }
+        .conversation { border-top: 1px solid #999; padding-top: 3mm; }
+        .cafe p { color: #222; line-height: 1.3; }
+        li + li { margin-top: 1.3mm; padding-top: 1.3mm; }
+        figcaption { margin-top: 3mm; padding: 0; }
+        footer { font-size: 9pt; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><img src="../assets/logo.svg" width="36" height="36" alt="" />Kafédialog</div>
+      <button type="button" id="print">Skriv ut fasit</button>
+    </header>
+    <main class="cafe">
+      <header class="intro-text">
+        <div class="demo-head">
+          <strong>Lærerveiledning</strong> Naturfag · 8.–10. trinn · 10–12 min
+        </div>
+        <h1>Fordøyelsessystemet</h1>
+        <p>Hvor blir det av brødskiva med ost? La elevene plassere ni navnekort og følge maten gjennom kroppen.</p>
+        <div class="actions">
+          <a class="action" href="./fordoyelsessystemet.kafemal" download>Last ned oppgavemalen</a>
+          <a class="action demo" href="../proveklasse.html?v=kd33#fordoyelse">Prøv som elev →</a>
+        </div>
+        <p class="instructions">
+          Gå til <a href="../klasse.html?v=kd33">lærersiden</a>, velg <strong>Åpne oppgavemal</strong>
+          og hent filen <strong>fordoyelsessystemet.kafemal</strong> fra Nedlastinger.
+        </p>
+      </header>
+      <section class="panel card">
+        <h2>Fasit · Hva gjør organene?</h2>
+        <div class="solution">
+          <figure>
+            <div id="picture"><noscript>Slå på JavaScript for å se figuren.</noscript></div>
+            <figcaption>
+              <strong>Matens vei på figuren</strong>
+              Munnhule → spiserør → magesekk → tynntarm → tykktarm → endetarm.
+              Maten passerer ikke gjennom leveren, galleblæren eller bukspyttkjertelen.
+            </figcaption>
+          </figure>
+          <ol>
+            <li><strong>Munnhule.</strong> Tennene deler maten i biter. Spyttet begynner å bryte ned stivelsen i brødet.</li>
+            <li><strong>Spiserør.</strong> Muskler i veggen skyver maten ned til magesekken.</li>
+            <li><strong>Lever.</strong> Lager galle som deler store fettdråper i mindre dråper i tynntarmen.</li>
+            <li><strong>Magesekk.</strong> Elter maten og blander den med magesaft. Her starter nedbrytingen av proteiner.</li>
+            <li><strong>Galleblære.</strong> Lagrer galle og slipper den ut i starten av tynntarmen.</li>
+            <li><strong>Bukspyttkjertel.</strong> Sender bukspytt til tynntarmen. Enzymer i bukspyttet bryter ned fett, proteiner og karbohydrater.</li>
+            <li><strong>Tykktarm.</strong> Tar opp vann og salter fra restene av maten. Da blir avføringen fastere.</li>
+            <li><strong>Tynntarm.</strong> Her fortsetter nedbrytingen. Kroppen tar opp de fleste næringsstoffene gjennom tarmveggen.</li>
+            <li><strong>Endetarm.</strong> Lagrer avføringen til vi går på do.</li>
+          </ol>
+        </div>
+      </section>
+      <div class="conversation">
+        <section class="panel card">
+          <h2>Tre elever ved hvert bord</h2>
+          <p><strong>Plasser kortene · 6 min</strong><br />
+            Én elev flytter et kort, én forklarer hva organet gjør, og én stiller et spørsmål.
+            Bytt roller etter hvert kort. Da får alle prøve hver rolle tre ganger.</p>
+          <p><strong>Følg maten · 3 min</strong><br />
+            Be én elev starte i munnen. La de to andre ta over ved magesekken og tynntarmen.
+            Hvilke tre organer hopper de over, og hvorfor?</p>
+          <p><strong>Oppsummer · 1–3 min</strong><br />
+            Velg ett av oppfølgingsspørsmålene. Lytt etter hvordan elevene bruker figuren til å forklare sammenhenger.</p>
+        </section>
+        <section class="panel card">
+          <h2>Spør videre</h2>
+          <p><strong>Hvordan samarbeider tre organer om å fordøye fettet i osten?</strong><br />
+            Leveren lager galle, og galleblæren lagrer og slipper den ut. Gallen fordeler fettet i små dråper.
+            Da får enzymene fra bukspyttkjertelen større overflate å virke på.</p>
+          <p><strong>Hva er forskjellen på å bryte ned maten og å ta opp næringsstoffer?</strong><br />
+            Enzymer bryter for eksempel ned stivelse fra brødet til glukose.
+            Glukosen tas opp når den går gjennom tarmveggen og over i blodet.</p>
+        </section>
+      </div>
+      <footer>
+        Fagkilder hos NDLA ·
+        <a href="https://ndla.no/nb/r/helsefremmende-arbeid-hs-hsf-vg1/fordoyelsesprosessen/c7395b3589">Fordøyelsesprosessen</a> og
+        <a href="https://ndla.no/nb/r/biologi-1/fordoyelsen/44c1058894">Fordøyelsen</a>
+      </footer>
+    </main>
+    <script>
+      document.querySelector("#print").addEventListener("click", () => window.print());
+    </script>
+    <script type="module">
+      import { digestionPicture } from "../kafe-fordoyelse.js?v=kd33";
+      const picture = digestionPicture(true);
+      picture.setAttribute("role", "img");
+      picture.setAttribute("aria-label", "Fordøyelsessystemet med de ni organene nummerert som i fasiten.");
+      document.querySelector("#picture").append(picture);
+    </script>
+  </body>
+</html>

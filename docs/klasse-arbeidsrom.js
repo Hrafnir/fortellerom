@@ -1,7 +1,7 @@
-import { sheetCalculator } from "./kafe-regneark.js?v=kd32";
+import { sheetCalculator } from "./kafe-regneark.js?v=kd33";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=kd32";
+import { listSessions } from "./kafe-store.js?v=kd33";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
 import { setupRubric } from "./klasse-fag.js?v=kd30";
 import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
@@ -148,7 +148,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       )
         return;
       message.textContent = "Lager oppgavemal …";
-      const { saveTemplate } = await import("./klasse-mal.js?v=kd32");
+      const { saveTemplate } = await import("./klasse-mal.js?v=kd33");
       const groups = tables();
       const tasks = common()
         ? [{ text: $("commonTask").value, ...commonPictures.material() }]
@@ -182,7 +182,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     $("templateFile").value = "";
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
-      const { readTemplate } = await import("./klasse-mal.js?v=kd32");
+      const { readTemplate } = await import("./klasse-mal.js?v=kd33");
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
       if (

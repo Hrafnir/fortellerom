@@ -102,22 +102,61 @@ export function localPoint(m, x, y) {
     dy = y * 0.5625 - g.y;
   return [dx * Math.cos(g.a) + dy * Math.sin(g.a), -dx * Math.sin(g.a) + dy * Math.cos(g.a)];
 }
-export function hit(m, x, y) {
+// Distances in the 16:9 plane. A thin line or a point remains selectable
+// even when surrounded by a larger shape, e.g. an altitude in a triangle.
+function hitDistance(m, x, y, pad) {
   const [u, v] = localPoint(m, x, y),
     w = m.w / 2,
     h = (m.h * 0.5625) / 2;
   if (marker(m)) {
     const d = Math.hypot(u, v);
-    if (m.form === "point") return d < m.radius + 10;
+    if (m.form === "point") return Math.max(0, d - m.radius);
     const t = ((Math.atan2(v, u) * 180) / Math.PI + 360) % 360;
-    return d <= 11 || (d < m.radius + 14 && (t <= m.sweep + 8 || t >= 352));
+    return d <= 11 || (d < m.radius + pad && (t <= m.sweep + 8 || t >= 352)) ? 0 : Infinity;
   }
   if (segment(m)) {
     const b = m.flip ? -h : h;
     const t = Math.max(-1, Math.min(1, (w * u + b * v) / Math.max(1, w * w + b * b)));
-    return Math.hypot(u - w * t, v - b * t) < 12;
+    return Math.hypot(u - w * t, v - b * t);
   }
-  return Math.abs(u) <= w + 6 && Math.abs(v) <= h + 6;
+  if (Math.abs(u) > w + pad || Math.abs(v) > h + pad) return Infinity;
+  if (m.kind === "text") return 0;
+  if (m.form === "circle" || m.form === "oval") {
+    if (Math.hypot(u / (w + pad), v / (h + pad)) > 1) return Infinity;
+    return Math.hypot(u / Math.max(w, 1), v / Math.max(h, 1)) < 1 ? pad : pad / 2;
+  }
+  if (m.form === "rect") {
+    const d = Math.max(Math.abs(u) - w, Math.abs(v) - h);
+    return Math.min(pad, Math.abs(d));
+  }
+  // Ignore the empty corners of a polygon's bounding box.
+  const points = m.form === "triangle"
+    ? [[0, -h], [w, h], [-w, h]]
+    : m.vertices.map(([a, b]) => [w * (a / 500 - 1), h * (b / 500 - 1)]);
+  let inside = false, closest = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const [a, b] = points[i], [c, d] = points[(i + 1) % points.length];
+    if ((b > v) !== (d > v) && u < a + (v - b) * (c - a) / (d - b)) inside = !inside;
+    const dx = c - a, dy = d - b;
+    const t = Math.max(0, Math.min(1, ((u - a) * dx + (v - b) * dy) / (dx * dx + dy * dy || 1)));
+    closest = Math.min(closest, Math.hypot(u - a - dx * t, v - b - dy * t));
+  }
+  return inside ? Math.min(pad, closest) : closest;
+}
+export function hit(m, x, y, pad = 15) {
+  return hitDistance(m, x, y, pad) <= pad;
+}
+export function objectAt(marks, x, y, pad = 15) {
+  let found, best = pad;
+  for (const m of marks) {
+    if (!m.object || m.card) continue;
+    const distance = hitDistance(m, x, y, pad);
+    if (distance <= best) {
+      best = distance;
+      found = m;
+    }
+  }
+  return found;
 }
 export function gridPosition(x, y) {
   return [Math.round(x / 25) * 25, Math.round(y / 40) * 40];

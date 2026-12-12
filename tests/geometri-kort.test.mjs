@@ -204,3 +204,24 @@ test("the downloadable example is an editable Spanish assignment with six cards 
   assert.equal(cards.count, 6);
   assert.ok(cards.words.includes("el helado"));
 });
+
+test("Fordøyelsessystemet has nine editable labels and three specific science criteria", async () => {
+  const { digestion, digestionTask } = await import("../docs/kafe-fordoyelse.js");
+  const { digestionSlots } = await import("../docs/kafe-kortplasser.js");
+  const file = await readFile(new URL("../docs/eksempler/fordoyelsessystemet.kafemal", import.meta.url));
+  const end = 12 + file.readUInt32BE(8);
+  const header = JSON.parse(file.subarray(12, end).toString());
+  assert.equal(header.rubric.id, "naturfag");
+  assert.equal(header.rubric.criteria.length, 3);
+  assert.equal(header.names, undefined);
+  assert.equal(header.tasks[0].text, digestionTask);
+  assert.deepEqual(header.tasks[0].pictures, [file.length - end]);
+  const restored = await readPlacement(new Blob([file.subarray(end)]));
+  assert.deepEqual(restored, digestion);
+  assert.equal(new Set(restored.words).size, 9);
+  assert.equal(digestionSlots.length, restored.count);
+  for (const [x, y] of digestionSlots) {
+    assert.ok(x > 95 && x < 1008 - 95 && y > 49 && y < 810 - 49);
+    assert.equal(digestionSlots.filter(([a, b]) => Math.abs(x - a) < 190 && Math.abs(y - b) < 98).length, 1);
+  }
+});

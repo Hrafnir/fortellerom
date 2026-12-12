@@ -1,6 +1,6 @@
-import { strikeKey, validMath } from "./kafe-regning.js?v=regn4";
+import { strikeKey, validMath } from "./kafe-regning.js?v=kd33";
 
-import { validObject } from "./kafe-objekt.js?v=kd32";
+import { validObject } from "./kafe-objekt.js?v=kd33";
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;

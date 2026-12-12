@@ -1,7 +1,8 @@
-import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd32";
-import { house, criteria } from "./prove-data.js?v=kd32";
-import { makeBoard } from "./kafe-board.js?v=kd32";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd32";
+import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
+import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd33";
+import { house, criteria } from "./prove-data.js?v=kd33";
+import { makeBoard } from "./kafe-board.js?v=kd33";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd33";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();
@@ -28,13 +29,22 @@ let two = false,
   delivered = false,
   focus = 4,
   board;
+const direct = new Map([
+  ["#fordoyelse", "digestionCards"],
+  ["#kort", "cafeCards"],
+  ["#regnetavle", "mathSheet"],
+]).get(location.hash);
+const instructions = { cafeCards: cafeTask, digestionCards: digestionTask };
+if (direct === "mathSheet")
+  instructions.mathSheet =
+    "En rettvinklet trekant har kateter på 4 cm og 3 cm. Tegn trekanten og finn lengden på hypotenusen.";
 function view(name) {
   for (const b of document.querySelectorAll("[data-page]")) {
     b.setAttribute("aria-pressed", String(name === b.dataset.page));
     $(b.dataset.page).hidden = name !== b.dataset.page;
   }
-  $("prompt").textContent = $("cafeCards").getAttribute("aria-pressed")==="true" ||
-    (!board && location.hash==="#kort") ? cafeTask : $("instruction").value;
+  const active = board ? document.querySelector('.demo-pages [aria-pressed="true"]')?.id : direct;
+  $("prompt").textContent = instructions[active] ?? $("instruction").value;
   if (name === "tables") tables();
 }
 function tables() {
@@ -121,7 +131,7 @@ $("begin").onclick = () => view("tables");
 $("asStudent").onclick = () => view("student");
 $("ready").onclick = () => {
   $("ready").disabled = true;
-  let seconds = location.hash==="#kort" ? 0 : 5;
+  let seconds = direct ? 0 : 5;
   const tick = () => {
     if (seconds) {
       $("waiting").textContent = "Alle er klare. Tavlen åpner om " + seconds-- + " …";
@@ -143,17 +153,32 @@ $("ready").onclick = () => {
       [$("house"), "house", picture, { ...math, overlay: true, origin: { left: 645, row: 500 } }],
       [$("blank"), null, null, { ...math, overlay: true }],
       [$("mathSheet"), "math-draft", null, math],
-      [$("cafeCards"), "cafe", placementCanvas(example).toDataURL(), { ...math, overlay:true, placement:example }],
+      [
+        $("cafeCards"),
+        "cafe",
+        placementCanvas(example).toDataURL(),
+        { ...math, overlay: true, placement: example },
+      ],
+      [
+        $("digestionCards"),
+        "fordoyelse",
+        placementCanvas(digestion, digestionPicture()).toDataURL(),
+        { ...math, overlay: true, placement: digestion },
+      ],
     ];
     for (const [button, id, url, config] of pages) {
       button.onclick = () => {
         for (const [item] of pages) item.setAttribute("aria-pressed", String(item === button));
-        $("prompt").textContent = id==="cafe" ? cafeTask : $("instruction").value;
+        $("prompt").textContent = instructions[button.id] ?? $("instruction").value;
         board.setImage(id, url, config);
+        if (button.id === "mathSheet")
+          $("demoStage").querySelector(".math-input input").focus({ preventScroll: true });
       };
     }
-    $(location.hash === "#kort" ? "cafeCards" : "house").click();
+    $(direct ?? "house").click();
     board.start();
+    if (direct === "mathSheet")
+      $("demoStage").querySelector(".math-input input").focus({ preventScroll: true });
   };
   tick();
 };
@@ -162,5 +187,5 @@ $("deliver").onclick = () => {
   $("board").hidden = true;
   $("receipt").hidden = false;
 };
-view(["#elev", "#kort"].includes(location.hash) ? "student" : "task");
-if(location.hash==="#kort") $("ready").click();
+view(direct || location.hash === "#elev" ? "student" : "task");
+if (direct) $("ready").click();

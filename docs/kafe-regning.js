@@ -3,13 +3,19 @@ import { parseFormula } from "./kafe-formel.js?v=regn4";
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
 export const operators = ["", "=", "+", "−", "·", "÷", ":", "≈", "≠", "<", ">", "≤", "≥", "⇒", "⇔", "±"];
-export const rows = [100, 300, 500, 700, 900];
-
-// The same five baselines are used by the editor, the recording and the
-// player. Another pupil can still work in a different column on this row.
-export function nextMathRow(placed, row, left) {
-  return rows.find(y => y > row && !placed.some(m =>
-    m.kind === "math" && !m.strike && m.y === y && m.x < left + 40 && m.x + m.w > left));
+// Keep the five original baselines intact in saved work. Ordinary equations
+// also fit between them. Only fractions need the extra vertical clearance.
+export const rows = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+export const halfLine = fraction => fraction ? 84 : 44;
+export function nearestRow(y) {
+  return rows.reduce((best, row) => Math.abs(row - y) < Math.abs(best - y) ? row : best);
+}
+function overlaps(m, row, left, width, fraction) {
+  return m.kind === "math" && !m.strike && m.x < left + width && m.x + m.w > left &&
+    Math.abs(m.y - row) < halfLine(m.lower) + halfLine(fraction);
+}
+export function nextMathRow(placed, row, left, width = 40, fraction = false) {
+  return rows.find(y => y > row && !placed.some(m => overlaps(m, y, left, width, fraction)));
 }
 const height = 562.5;
 const signWidth = 35;
@@ -179,7 +185,8 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
     .reduce((last, m) => !last || m.x > last.x ? m : last, null);
   const prefix = edit || /^[+−\-·*×÷:=<>≤≥⇒⇔≈≠±]/.test(text.trim()) ? "" : nextSign(marks, row, left);
   const source = (prefix ? prefix + " " : "") + text.trim();
-  const widths = parseFormula(source, preview).map(({ upper, lower }) =>
+  const cells = parseFormula(source, preview);
+  const widths = cells.map(({ upper, lower }) =>
     termSize(ctx, mathText(upper), mathText(lower), ""));
   const w = widths.reduce((total, width) => total + width + gap, -gap);
   const position = edit && marks.find(m => m.group === edit)?.x;
@@ -187,6 +194,14 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
   const after = edit ? edit.after : left == null ? prior?.group?.formula : undefined;
   if (x + w > 986 || widths.length > 40)
     throw Error("For lite plass. Fortsett på en ny linje.");
+  // A pupil may turn a plain term into a fraction after pressing Enter.
+  // Move only this new line, never an existing formula or its continuation.
+  const fraction = cells.some(cell => cell.lower);
+  if (marks.some(m => m.y !== row && overlaps(m, row, x, w, fraction))) {
+    const next = !edit && (left != null || !prior) && nextMathRow(marks, row, x, w, fraction);
+    if (!next) throw Error("Brøken trenger mer plass. Velg en ledig linje.");
+    row = next;
+  }
   return {
     kind: "math", formula: edit?.formula ?? (preview ? "draft" : crypto.randomUUID()),
     ...(after && { after }), grouped: true, source, widths, x, y: row, w, color: edit?.color ?? color,

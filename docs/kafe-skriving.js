@@ -1,5 +1,5 @@
-import { validObject } from "./kafe-objekt.js?v=kd32";
-import { rows } from "./kafe-regning.js?v=kd32";
+import { validObject } from "./kafe-objekt.js?v=kd33";
+import { rows } from "./kafe-regning.js?v=kd33";
 
 // Only the visible board entry travels. In particular, a maths editor's
 // suspended draft, selection, calculator input and undo history stay local.

@@ -1,4 +1,5 @@
 import { latestCards, slotRect } from "./kafe-kort.js";
+import { digestionSlots } from "./kafe-kortplasser.js?v=kd33";
 import { el } from "./view.js";
 
 export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
@@ -33,6 +34,7 @@ export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
     return true;
   }
   return {
+    find: (x, y) => task && find(x, y),
     select(value) {
       task = value;
       button.hidden = !task;
@@ -103,7 +105,17 @@ export function cardEditor({ canvas, tools, hint, paint, setMode, record }) {
             if (Math.abs(mark.x - x) < 45 && Math.abs(mark.y - y) < 48) Object.assign(mark, { x, y });
           }
         }
-        record(mark);
+        if (task.guide === "fordoyelse") {
+          for (const [cx, cy] of digestionSlots) {
+            const x = Math.round(cx / 1.44 - mark.w / 2);
+            const y = Math.round(cy / 0.81 - mark.h / 2);
+            if (Math.abs(mark.x - x) < 58 && Math.abs(mark.y - y) < 63) {
+              Object.assign(mark, { x, y });
+              break;
+            }
+          }
+        }
+        if (mark.x !== origin.x || mark.y !== origin.y) record(mark);
       }
       ready();
       paint();

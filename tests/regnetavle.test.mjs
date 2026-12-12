@@ -4,12 +4,13 @@ import { calculate } from "../docs/kafe-kalkulator.js";
 import { parseFormula } from "../docs/kafe-formel.js";
 import { caretLines, caretPosition, clickPosition, verticalPosition } from "../docs/kafe-markor.js";
 import {
-  factors, mathText, nextMathRow, nextTerm, factorAt, validMath,
+  factors, mathText, nearestRow, nextMathRow, nextTerm, factorAt, validMath,
   makeFormula, layoutMath, selectionAt, fixedTerms, strikeKey,
 } from "../docs/kafe-regning.js";
 import { teacherSheet, readSheets, taskImage } from "../docs/kafe-regneark.js";
 import { packBoard, readBoard } from "../docs/kafe-bord.js";
 import { validMark, visibleMarks } from "../docs/kafe-ink.js";
+import { writingEntry } from "../docs/kafe-skriving.js";
 import { newSession, encodeCheckedSession, decodeSession } from "../docs/kafe-store.js";
 
 const pen = { save() {}, restore() {}, measureText(text) { return { width: text.length * 16 }; } };
@@ -23,10 +24,10 @@ test("an equation moves down in its own column, with room for fractions and work
     {...term([], "6", "3"), x: 440, y: 300},
     {...term([], "x", "3"), x: 115, y: 500},
   ];
-  assert.equal(nextMathRow(cells, 100, 115), 300);
+  assert.equal(nextMathRow(cells, 100, 115), 200);
   assert.equal(nextMathRow(cells, 100, 440), 500);
   assert.equal(nextMathRow(cells, 300, 115), 700);
-  assert.equal(nextMathRow(cells, 700, 115), 900);
+  assert.equal(nextMathRow(cells, 700, 115), 800);
   assert.equal(nextMathRow(cells, 900, 115), undefined);
 });
 
@@ -149,6 +150,41 @@ test("calculator uses Norwegian decimals, precedence, percentages, powers, angle
 const formula = (text, prior = [], edit, extra) => ({
   ...makeFormula(pen, layoutMath(pen, prior), { text, row: 100, color: "#234abc", edit, ...extra }),
   image: "a", t: prior.length,
+});
+
+test("nine equation lines support live editing, teacher sheets and all original positions", async () => {
+  const marks = [];
+  for (let y = 100; y <= 900; y += 100) {
+    const m = formula("a² + b² = c²", marks, undefined, { row: y, left: 115 });
+    assert.equal(nearestRow(y + 32), y);
+    assert.equal(nearestRow(y - 32), y);
+    assert.equal(m.y, y);
+    assert.equal(m.x, 115);
+    assert.ok(validMark(m, [{ id: "a" }]));
+    assert.equal(writingEntry({ ...m, text: m.source }).y, y);
+    marks.push(m);
+  }
+  assert.equal(nextMathRow(layoutMath(pen, marks), 100, 115), undefined);
+  assert.equal(validMath({ ...marks[0], y: 155 }), false);
+  const terms = fixedTerms(pen, marks);
+  const image = await taskImage(teacherSheet(1, jpeg, terms, false));
+  const restored = await readSheets({ images: [image] });
+  assert.deepEqual(restored.images[0].sheet.terms, terms);
+});
+
+test("turning an equation step into a fraction leaves vertical room in just its own column", () => {
+  const first = formula("x = 3", [], undefined, { left: 115 });
+  const step = text => formula(text, [first], undefined, { row: 200, left: 115 });
+  assert.equal(step("3x = 9").y, 200);
+  assert.equal(step("3/4").y, 300);
+  const draft = makeFormula(pen, layoutMath(pen, [first]), { text: "3/", row: 200, left: 115, preview: true });
+  assert.equal(draft.y, 300);
+  const cells = layoutMath(pen, [first, step("3/4")]);
+  assert.equal(nextMathRow(cells, 300, 115), 500);
+  assert.equal(nextMathRow(cells, 300, 500), 400);
+  assert.equal(factorAt(pen, cells, 132, 339).line, 1);
+  const second = step("3x = 9");
+  assert.throws(() => formula("3/4", [first, second], second, { row: 200 }), /plass/);
 });
 
 test("type or paste a whole line, with optional spaces, and select the printed token", () => {

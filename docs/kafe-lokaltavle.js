@@ -1,4 +1,4 @@
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd30";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd33";
 
 // Each of the three seats connects to earlier seats. A returned seat can rejoin
 // without moving the other two peers or interrupting their recordings.

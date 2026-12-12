@@ -1,10 +1,12 @@
 import { paintCards } from "./kafe-kort.js";
-import { cardEditor } from "./kafe-kortverktoy.js?v=kd32";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd32";
-import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd32";
-import { objectEditor } from "./kafe-objektverktoy.js?v=kd32";
+import { cardEditor } from "./kafe-kortverktoy.js?v=kd33";
+import { boardView } from "./kafe-tavlevisning.js?v=kd33";
+import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd33";
+import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd33";
+import { objectEditor } from "./kafe-objektverktoy.js?v=kd33";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=kd32";
+import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=kd33";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -200,7 +202,8 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     anchors: () => [...visibleMarks(marks, image, Infinity), ...peers.filter(p => !muted.has(p.id))
       .flatMap(p => visibleMarks(p.drawings, image, time()))],
     mine:()=>visibleMarks(marks,image,Infinity),
-    record:m=>add({...m,image,t:time()}),undo:()=>undo.click(),redo:()=>redo.click() });
+    record:m=>add({...m,image,t:time()}) });
+  boardShortcuts(canvas, tools, undo, redo, objects.undoVertex);
   const math = mathEditor?.({
     ctx, tools, color, hint, setMode, paint,
     mine: mark => marks.includes(mark),
@@ -221,6 +224,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
   const cards = cardEditor({ canvas, tools, hint, paint, setMode,
     record: mark => add({ ...mark, image, t: time() }),
   });
+  const view = mathEditor && boardView(container, tools);
   math?.select(null, null);
   color.oninput = paint;
   function paint() {
@@ -297,6 +301,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     paint();
   }
   function setMode(value) {
+    cancelClick();
     objects.transition(value);
     mode = value;
     canvas.style.cursor = "";
@@ -346,14 +351,13 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     pointer = null;
     add(mark);
   }
-  canvas.onpointerdown = (e) => {
-    if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
-    const [x, y] = point(e),
-      t = time();
-    if (cards.point(x,y,e) || objects.point(x,y,e)) return;
+  function begin(e, x, y, released = false) {
+    const t = time();
+    if (released && mode === "cards") return;
+    if (cards.point(x,y,e) || objects.point(x,y,e,released)) return;
     if (mode === "math" || mode === "strike") {
       e.preventDefault();
-      if (math.point(x, y, e.shiftKey)) canvas.setPointerCapture(e.pointerId);
+      if (math.point(x, y, e.shiftKey) && !released) canvas.setPointerCapture(e.pointerId);
       return;
     }
     if (mode === "laser") {
@@ -362,14 +366,77 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     }
     stroke = { kind: "pen", image, t, color: color.value, points: [[x, y, 0]] };
     pointer = e.pointerId;
-    canvas.setPointerCapture(pointer);
+    if (!released) canvas.setPointerCapture(pointer);
     paint();
+  }
+  // Wait for a possible second click only on an editable item in a
+  // different tool. Nothing tentative is sent to the group or recorded.
+  // Drags and clicks on empty space still start immediately.
+  let pendingClick, selectedByDoubleClick;
+  function cancelClick() {
+    clearTimeout(pendingClick?.timer);
+    pendingClick = null;
+  }
+  function finishClick() {
+    const click = pendingClick;
+    cancelClick();
+    if (!click?.up || !active) return;
+    begin(click.down, click.x, click.y, true);
+    objects.end(click.up);
+    end();
+  }
+  function targetAt(x, y) {
+    const obj = objects.pick(x,y);
+    if (obj && mode !== "pick") return obj;
+    if (!obj && mode !== "math" && math?.hasFormula(x,y)) return "math";
+    if (!obj && mode !== "cards" && cards.find(x,y)) return "cards";
+  }
+  function selectAt({ target, x, y }) {
+    view?.reveal();
+    if (target === "math") {
+      setMode("math");
+      math.point(x, y, false);
+      math.selectToken(x,y);
+    } else {
+      if (mode === "math" && !math.finish()) return;
+      if (target === "cards") setMode("cards");
+      else objects.selectObject(target);
+    }
+  }
+  tools.addEventListener("pointerdown", finishClick, true);
+  canvas.onpointerdown = (e) => {
+    if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
+    selectedByDoubleClick = false;
+    const prev = pendingClick;
+    if (prev?.up && prev.down.pointerType === e.pointerType &&
+        Math.hypot(e.clientX - prev.down.clientX, e.clientY - prev.down.clientY) < 9) {
+      e.preventDefault();
+      cancelClick();
+      selectedByDoubleClick = true;
+      selectAt(prev);
+      return;
+    }
+    finishClick();
+    const [x,y] = point(e);
+    const target = targetAt(x,y);
+    if (!target) return begin(e,x,y);
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    pendingClick = { down: e, x, y, target };
   };
   canvas.ondblclick = (e) => {
-    if (active && mode === "math") math.selectToken(...point(e));
+    if (!active || selectedByDoubleClick) return;
+    if (mode === "math") math.selectToken(...point(e));
+    else objects.doubleClick(e);
   };
   canvas.onpointerleave = () => { if (mode === "strike") math.hover(); };
   canvas.onpointermove = (e) => {
+    const click = pendingClick;
+    if (click && !click.up && e.pointerId === click.down.pointerId) {
+      if (Math.hypot(e.clientX - click.down.clientX, e.clientY - click.down.clientY) < 4) return;
+      cancelClick();
+      begin(click.down, click.x, click.y);
+    }
     if (active && (cards.move(...point(e),e) || objects.move(...point(e),e))) return;
     if (active && mode === "strike" && e.pointerType !== "touch") {
       math.hover(...point(e));
@@ -397,15 +464,29 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
   canvas.onlostpointercapture =
     canvas.onpointercancel =
     canvas.onpointerup =
-      e=>{cards.end(e);objects.end(e);end()};
+      (e) => {
+        const click = pendingClick;
+        if (click && click.down.pointerId === e.pointerId) {
+          if (e.type === "pointerup") {
+            click.up = e;
+            click.timer = setTimeout(finishClick, 330);
+          } else if (!click.up) cancelClick();
+          return;
+        }
+        cards.end(e);
+        objects.end(e);
+        end();
+      };
   pen.onclick = () => setMode("pen");
   laser.onclick = () => setMode("laser");
   undo.onclick = () => {
+    finishClick();
     objects.finish();
     if (markHistory(marks, image, Infinity).past.length)
       add({ kind: "undo", image, t: time() });
   };
   redo.onclick = () => {
+    finishClick();
     objects.finish();
     if (markHistory(marks, image, Infinity).future.length)
       add({ kind: "redo", image, t: time() });
@@ -417,6 +498,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     setPeers,
     // Copy only my visible, editable work. Other pupils retain their own visibility controls.
     copyMarks() {
+      finishClick();
       objects.finish();
       if(math&&!math.finish())throw Error("Fullfør regnestykket først.");
       const items=visibleMarks(marks,image,Infinity).filter(m=>m.kind!=="laser");
@@ -430,8 +512,12 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
         add(copy);
       }
     },
-    flush:()=>objects.finish(),
+    flush() {
+      finishClick();
+      objects.finish();
+    },
     snapshot() {
+      finishClick();
       objects.finish();
       if (math && !math.finish()) throw Error("Fullfør regnestykket eller avbryt endringen før du lagrer.");
       drawBoard(ctx, picture, marks, image, Infinity);
@@ -444,6 +530,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       return { canvas: copy, marks: visible, terms: fixedTerms(ctx, visible) };
     },
     setImage(id, url, sheet) {
+      finishClick();
       end();
       const changed = image !== id;
       if(changed)objects.finish();
@@ -473,6 +560,8 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       paint();
     },
     stop() {
+      view?.leave();
+      finishClick();
       end();cards.cancel();objects.finish();
       setActive(false);
       paint();

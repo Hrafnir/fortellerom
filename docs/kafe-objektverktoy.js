@@ -3,11 +3,11 @@ import {
   polygon,
   drawObject,
   forms,
-  hit,
+  objectAt,
   linePrefix,
   localPoint,
   papers,
-} from "./kafe-objekt.js?v=kd32";
+} from "./kafe-objekt.js?v=kd33";
 import { el } from "./view.js";
 import {
   angleAt,
@@ -47,8 +47,6 @@ export function objectEditor({
   mine,
   anchors,
   record,
-  undo,
-  redo,
 }) {
   const container = canvas.parentElement;
   container.classList.add("object-stage");
@@ -61,6 +59,7 @@ export function objectEditor({
     return b;
   }
   const choose = button("Velg", () => setMode("pick"));
+  choose.title = "Dobbeltklikk på et objekt med hvilket som helst verktøy for å velge det.";
   const text = button("Tekstboks", () => setMode("box"));
   const shape = button("Geometri ▾", () => setMode(mode === "shape" ? "pick" : "shape"));
   const mapTool = button("Tankekart", () => setMode("map"));
@@ -139,7 +138,12 @@ export function objectEditor({
       ...extra,
     };
     if (!record(item)) return;
-    setMode("pick");
+    afterDrawing(item);
+  }
+  function afterDrawing(item) {
+    // Keep the line tool and its direction active for the next side,
+    // while leaving the most recent line available for labelling.
+    setMode(mode === "shape" && segment(item) ? "shape" : "pick");
     selected = { ...item };
     display();
     paint();
@@ -320,7 +324,7 @@ export function objectEditor({
     else if (mode === "pick")
       hint.textContent = selected
         ? "Dra for å flytte. Dra i hjørnet for å endre størrelsen."
-        : "Velg din egen figur eller tekst. Dobbeltklikk for å skrive.";
+        : "Velg en figur eller tekst. Du kan også dobbeltklikke med andre verktøy.";
     else if (mode === "box")
       hint.textContent = "Klikk der du vil skrive, eller i en tekstboks du har laget.";
     else if (mode === "shape")
@@ -336,7 +340,7 @@ export function objectEditor({
         ? "Klikk på sluttpunktet. Esc avbryter."
         : "Dra en linje eller klikk på to punkter. Nesten rette linjer rettes opp. Hold Skift for loddrett eller vannrett.";
     if (mode === "shape" && form === "point")
-      hint.textContent = "Klikk der punktet skal stå. Skriv et navn under tavlen.";
+      hint.textContent = "Klikk der punktet skal stå. Skriv et navn i feltet for punktet.";
     if (mode === "shape" && form === "angle")
       hint.textContent = [
         "1 av 3 · Klikk i hjørnet der vinkelen skal stå.",
@@ -344,8 +348,9 @@ export function objectEditor({
         "3 av 3 · Klikk på den andre siden.",
       ][vertices.length];
     if (segment(selected))
-      hint.textContent =
-        "Dra i endepunktene eller flytt hele linjen. Skriv navn og mål i feltene over.";
+      hint.textContent = mode === "shape"
+        ? "Tegn neste linje, eller dobbeltklikk på en linje for å flytte den. Esc avslutter."
+        : "Dra i endepunktene eller flytt hele linjen. Skriv navn og mål i feltene over.";
     if (selected?.form === "angle")
       hint.textContent = "Gradtallet gjelder tegningen. Skjul det for å markere en ukjent vinkel.";
     if (selected?.form === "point")
@@ -457,17 +462,24 @@ export function objectEditor({
     mode = next;
     display();
   }
-  const pick = (x, y) =>
-    mine()
-      .filter((m) => m.object && !m.card)
-      .reverse()
-      .find((m) => hit(m, x, y));
-  function point(x, y, e) {
+  function pick(x, y) {
+    const pad = clamp(10000 / (canvas.clientWidth || 1000), 14, 26);
+    return objectAt(mine(), x, y, pad);
+  }
+  function selectObject(item) {
+    setMode("pick");
+    selected = { ...item };
+    display();
+    paint();
+    canvas.focus({ preventScroll: true });
+  }
+  function point(x, y, e, released) {
     if (!["pick", "box", "shape", "map"].includes(mode)) return false;
     e.preventDefault();
     if (typing) finish();
     const prev = selected,
       target = pick(x, y);
+    if (mode === "shape" && selected?.notes) push();
     if (mode === "shape") [x, y] = snapAt(x, y, e);
     else if (snapping() && mode !== "pick") [x, y] = gridPosition(x, y);
     if (mode === "shape" && form === "point") {
@@ -611,7 +623,7 @@ export function objectEditor({
     }
     if (drag) {
       drag.id = e.pointerId;
-      canvas.setPointerCapture(e.pointerId);
+      if (!released) canvas.setPointerCapture(e.pointerId);
       canvas.focus({ preventScroll: true });
     }
     display();
@@ -619,6 +631,10 @@ export function objectEditor({
     return true;
   }
   function move(x, y, e) {
+    if (mode === "pick" && !drag && !typing) {
+      canvas.style.cursor = pick(x, y) ? "grab" : "default";
+      return true;
+    }
     if (mode === "shape" && vertices.length && !drag) {
       hover = snapAt(x, y, e);
       if (segment({ form })) hover = constrainLine(vertices[0], hover, direction.value, e.shiftKey);
@@ -699,13 +715,10 @@ export function objectEditor({
     }
     drag = null;
     push();
-    setMode("pick");
-    selected = { ...m };
-    display();
-    paint();
+    afterDrawing(m);
   }
   canvas.tabIndex = 0;
-  canvas.addEventListener("dblclick", (e) => {
+  function doubleClick(e) {
     if (mode === "pick" && selected?.kind === "shape") {
       e.preventDefault();
       geometry.focus();
@@ -714,17 +727,12 @@ export function objectEditor({
     if (mode !== "pick" || selected?.kind !== "text" || typing) return;
     e.preventDefault();
     open();
-  });
+  }
   canvas.addEventListener("keydown", (e) => {
     if (tools.inert || typing || !["pick", "shape", "box"].includes(mode)) return;
     const arrow = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[
       e.key
     ];
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      (e.shiftKey ? redo : undo)();
-      return;
-    }
     if (e.key === "Escape") {
       setMode("pick");
       return;
@@ -745,6 +753,10 @@ export function objectEditor({
   });
   color.addEventListener("change", () => change({ color: color.value }));
   return {
+    pick,
+    doubleClick,
+    selectObject,
+    undoVertex: undoPoly,
     point,
     move,
     end,

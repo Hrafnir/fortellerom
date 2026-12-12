@@ -172,7 +172,12 @@ export function placementCanvas(data, photo, images = []) {
     box(ctx, x + 3, y + 1, w - 6, h - 7, 12, "#ffffff");
     if (i < data.words.length) {
       const value = data.words[i];
-      const lines = value.length > 13 && value.includes(" ") ? splitLabel(value) : [value];
+      const lines =
+        value === "Bukspyttkjertel"
+          ? ["Bukspytt-", "kjertel"]
+          : value.length > 13 && value.includes(" ")
+            ? splitLabel(value)
+            : [value];
       lines.forEach((s, j) =>
         text(
           ctx,

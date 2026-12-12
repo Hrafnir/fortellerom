@@ -1,7 +1,8 @@
+import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { el } from "./view.js";
-import { jpeg } from "./kafe-regneark.js?v=kd32";
+import { jpeg } from "./kafe-regneark.js?v=kd33";
 import { placementOf, slotRect, cardLimit, placementFile } from "./kafe-kort.js";
-import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd32";
+import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd33";
 
 function crop(image, x, y, w, h) {
   const canvas = document.createElement("canvas");
@@ -35,6 +36,7 @@ export function placementEditor(file, save) {
         <label>Bakgrunn<select name="mode">
           <option value="photo">Eget bilde</option><option value="text">Tekst og kategorier</option>
           <option value="cafe">Eksempel · En el café</option>
+          <option value="digestion">Eksempel · Fordøyelsessystemet</option>
         </select></label>
         <label>Velg bilde<input type="file" name="photo" accept="image/png,image/jpeg,image/webp"></label>
         <label>Kategorier, én per linje<textarea name="background" maxlength="800" rows="3" placeholder="Frukt&#10;Grønnsaker"></textarea></label>
@@ -43,10 +45,14 @@ export function placementEditor(file, save) {
         <div class="card-pictures"></div>
       </div>
       <div class="placement-preview">
-        <button type="button" class="use-cafe">Prøv eksempelet «En el café»</button>
+        <div class="actions"><button type="button" class="use-cafe">En el café</button>
+        <button type="button" class="use-digestion">Fordøyelsessystemet</button></div>
         <strong></strong><div class="card-preview"></div>
         <p>Bruk inntil 16 kort per oppgave. Bland gjerne ord og bilder.</p>
-        <a href="./proveklasse.html?v=kd32#kort" target="_blank" rel="noopener">Prøv kaféeksempelet som elev ↗</a>
+        <div class="actions">
+          <a class="try-example" href="./proveklasse.html?v=kd33#kort" target="_blank" rel="noopener">Prøv kaféeksempelet som elev ↗</a>
+          <a class="teacher-key" href="./eksempler/fordoyelse-laerer.html" target="_blank" rel="noopener" hidden>Lærerveiledning og fasit ↗</a>
+        </div>
       </div>
     </div>
     <div class="sheet-footer"><span role="alert"></span><button type="button" class="primary">Legg til oppgave</button></div>`;
@@ -59,6 +65,7 @@ export function placementEditor(file, save) {
   const error = find("[role=alert]"),
     submit = find(".primary"),
     preview = find(".card-preview");
+  const figure = digestionPicture();
   let photo,
     photos = [],
     busy = false;
@@ -71,7 +78,9 @@ export function placementEditor(file, save) {
     const list = clean(words);
     return {
       title: title.value.trim() || "Plasseringsoppgave",
-      mode: mode.value,
+      ...(mode.value === "digestion"
+        ? { mode: "photo", guide: digestion.guide }
+        : { mode: mode.value }),
       words: list,
       background: mode.value === "text" ? background.value : "",
       images: photos.length,
@@ -80,7 +89,14 @@ export function placementEditor(file, save) {
   }
   function refresh() {
     const data = settings();
-    by("photo").parentElement.hidden = data.mode !== "photo";
+    const anatomy = data.guide === digestion.guide;
+    const picture = anatomy ? figure : photo;
+    by("photo").parentElement.hidden = mode.value !== "photo";
+    find(".teacher-key").hidden = !anatomy;
+    find(".try-example").href = "./proveklasse.html?v=kd33#" + (anatomy ? "fordoyelse" : "kort");
+    find(".try-example").textContent = anatomy
+      ? "Prøv fordøyelsen som elev ↗"
+      : "Prøv kaféeksempelet som elev ↗";
     background.parentElement.hidden = data.mode !== "text";
     const n = data.count;
     find(".placement-preview strong").textContent = "Elevvisning · " + n + " kort";
@@ -90,7 +106,7 @@ export function placementEditor(file, save) {
         ? "Fordel kortene på flere oppgaver."
         : data.words.some((w) => w.length > 36)
           ? "Bruk maks 36 tegn per kort."
-          : data.mode === "photo" && !photo
+          : data.mode === "photo" && !picture
             ? "Velg et bakgrunnsbilde."
             : data.mode === "text" && (!groups.length || groups.length > 8)
               ? "Skriv fra én til åtte kategorier."
@@ -99,7 +115,7 @@ export function placementEditor(file, save) {
                 : "";
     error.textContent = problem;
     submit.disabled = busy || !!problem;
-    if (n <= cardLimit) preview.replaceChildren(placementCanvas(data, photo, photos));
+    if (n <= cardLimit) preview.replaceChildren(placementCanvas(data, picture, photos));
     else preview.replaceChildren();
     const icons = find(".card-pictures");
     icons.replaceChildren();
@@ -121,29 +137,30 @@ export function placementEditor(file, save) {
     title.value = value.title;
     words.value = value.words.join("\n");
     background.value = value.background;
-    mode.value = value.mode;
+    mode.value = value.guide === digestion.guide ? "digestion" : value.mode;
   }
   function sample() {
-    const first = !words.value.trim() && !photos.length;
-    mode.value = "cafe";
-    if (first) {
-      words.value = example.words.join("\n");
-      title.value = example.title;
+    const preset = mode.value === "cafe" ? example : mode.value === "digestion" ? digestion : null;
+    if (preset && !words.value.trim() && !photos.length) {
+      words.value = preset.words.join("\n");
+      if (!title.value.trim()) title.value = preset.title;
     }
     refresh();
   }
-  find(".use-cafe").onclick = () => {
+  function useExample(preset) {
     if (
       (words.value.trim() || photos.length || background.value || photo || title.value) &&
-      !confirm("Erstatte innholdet i dette utkastet med kaféeksempelet?")
+      !confirm("Erstatte innholdet i dette utkastet med «" + preset.title + "»?")
     )
       return;
     photo = null;
     photos = [];
-    populate(example);
+    populate(preset);
     refresh();
-  };
-  mode.onchange = () => (mode.value === "cafe" ? sample() : refresh());
+  }
+  find(".use-cafe").onclick = () => useExample(example);
+  find(".use-digestion").onclick = () => useExample(digestion);
+  mode.onchange = sample;
   for (const field of [title, words, background]) field.oninput = refresh;
   async function load(fn) {
     busy = true;
@@ -204,7 +221,9 @@ export function placementEditor(file, save) {
         blob,
         data.mode === "cafe"
           ? cafeTask
-          : "Flytt kortene dit dere mener de hører hjemme. Begrunn valgene sammen.",
+          : data.guide === digestion.guide
+            ? digestionTask
+            : "Flytt kortene dit dere mener de hører hjemme. Begrunn valgene sammen.",
       );
       dialog.close();
     } catch {
@@ -224,7 +243,7 @@ export function placementEditor(file, save) {
     const data = placementOf(file);
     const img = await decoded(file);
     populate(data);
-    if (data.mode === "photo") photo = crop(img, 0, 0, 1008, 810);
+    if (mode.value === "photo") photo = crop(img, 0, 0, 1008, 810);
     for (let i = data.words.length; i < data.count; i++) {
       const { x, y, w, h } = slotRect(data.count, i);
       photos.push(crop(img, x * 1.44 + 11, y * 0.81 + 7, w * 1.44 - 22, h * 0.81 - 17));
