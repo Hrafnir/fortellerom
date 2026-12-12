@@ -1,4 +1,6 @@
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd30";
+import { placementHeader } from "./kafe-kort.js";
+import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd32";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd32";
 
 // Pull one small window at a time. This also works with the JSON-only manual
 // connection and keeps a large picture from filling up the classroom link.
@@ -27,6 +29,7 @@ export function createGroupBoard({
     members = new Map(),
     hidden = new Set(),
     marks = [];
+  const writer = liveWriter(broadcast, () => marks.length);
   let base = [],
     own = [],
     localFiles = new Map(),
@@ -144,6 +147,7 @@ export function createGroupBoard({
       a.item = {
         id: key,
         blob: item.blob,
+        ...(item.placement && {placement:item.placement}),
         title: item.title,
         source,
         hidden: hidden.has(key),
@@ -212,6 +216,9 @@ export function createGroupBoard({
           blob: new Blob(chunks, { type: "image/jpeg" }),
           hidden: hidden.has(a.key),
         };
+        // A duplicated placement board still has its original JPEG comment.
+        const placement = placementHeader(chunks[0]);
+        if (placement) a.item.placement = placement;
         libraryChanged();
       }
     } else if (!success) a.providers.delete(peerId);
@@ -288,7 +295,7 @@ export function createGroupBoard({
     onPeers(
       [...members]
         .filter(([, p]) => p.name)
-        .map(([key, p]) => ({ id: key, name: p.name, drawings: p.drawings })),
+        .map(([key, p]) => ({ id: key, name: p.name, drawings: p.drawings, writing: p.writing })),
     );
   }
   function receiveFile(peerId, msg) {
@@ -357,11 +364,16 @@ export function createGroupBoard({
     if (choice.author) send(peerId, { type: "choice", choice });
     for (const [index, m] of marks.entries())
       send(peerId, { type: "ink", index, m, clock: clock() });
+    writer.greet(msg => send(peerId, msg));
   }
   function peerLeft(peerId) {
     const p = members.get(peerId);
     if (!p?.live) return;
     p.live = false;
+    if (p.writing) {
+      clearWriting(p);
+      peerLayers();
+    }
     for (const a of assets.values()) a.providers.delete(peerId);
     if (p.downloading) finishTransfer(p.downloading, false);
   }
@@ -397,8 +409,12 @@ export function createGroupBoard({
       a.item.hidden = value;
       libraryChanged();
     },
+    writing(entry) {
+      if (!closed) writer.change(entry);
+    },
     mark(m) {
       if (closed || marks.length >= maxMarks || !validDrawing(m)) return;
+      writer.reset();
       const index = marks.push(m) - 1;
       broadcast({ type: "ink", index, m, clock: clock() });
     },
@@ -411,6 +427,8 @@ export function createGroupBoard({
         case "hello":
           if (label(msg.name, 60)) {
             p.name = msg.name;
+            clearWriting(p);
+            p.revision = 0;
             p.drawings = [];
             peerLayers();
           }
@@ -432,6 +450,9 @@ export function createGroupBoard({
         case "choice":
           acceptChoice(msg.choice);
           break;
+        case "writing":
+          receiveWriting(p, msg, peerLayers);
+          break;
         case "ink": {
           const m = msg.m;
           if (
@@ -446,6 +467,7 @@ export function createGroupBoard({
             p.drawings.at(-1)?.t ?? -Infinity,
             clock() + m.t - msg.clock,
           );
+          clearWriting(p);
           p.drawings.push({ ...m, t });
           peerLayers();
           break;
@@ -454,6 +476,8 @@ export function createGroupBoard({
     },
     close() {
       closed = true;
+      writer.reset();
+      for (const peer of members.values()) clearWriting(peer);
       members.clear();
       assets.clear();
       hidden.clear();

@@ -1,8 +1,9 @@
+import { restorePicture } from "./kafe-kort.js";
 import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=fag1";
-import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js";
+import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd32";
 import { fixedTerms } from "./kafe-regning.js?v=regn4";
-import { drawBoard } from "./kafe-board.js?v=kd30";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd30";
+import { drawBoard } from "./kafe-board.js?v=kd32";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd32";
 import { downloadBlob } from "./kafe-film.js";
 
 // Separate from recording and project archives. No session, seats, private
@@ -129,7 +130,7 @@ export async function readTemplate(file) {
         } finally {
           URL.revokeObjectURL(url);
         }
-        task.pictures.push(new File([pic], name, { type: pic.type }));
+        task.pictures.push(await restorePicture(pic, name));
         offset += bytes;
       }
       for (const [n, b] of task.boards.entries()) {

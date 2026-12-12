@@ -2,7 +2,7 @@ import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
 import { createCloudTransport } from "./kafe-skyrom.js?v=kd30";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd30";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd32";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,
@@ -355,6 +355,9 @@ export function openGroupDesk({
     },
     hide(image, value) {
       board?.setHidden(image, value);
+    },
+    writing(entry) {
+      board?.writing(entry);
     },
     mark(mark) {
       board?.mark(mark);

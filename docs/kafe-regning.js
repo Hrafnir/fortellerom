@@ -4,6 +4,13 @@ import { parseFormula } from "./kafe-formel.js?v=regn4";
 // belongs to its author's timeline. It never changes another pupil's mark.
 export const operators = ["", "=", "+", "−", "·", "÷", ":", "≈", "≠", "<", ">", "≤", "≥", "⇒", "⇔", "±"];
 export const rows = [100, 300, 500, 700, 900];
+
+// The same five baselines are used by the editor, the recording and the
+// player. Another pupil can still work in a different column on this row.
+export function nextMathRow(placed, row, left) {
+  return rows.find(y => y > row && !placed.some(m =>
+    m.kind === "math" && !m.strike && m.y === y && m.x < left + 40 && m.x + m.w > left));
+}
 const height = 562.5;
 const signWidth = 35;
 const validText = s => typeof s === "string" && s.length <= 72 && !/[\u0000-\u001f\u007f]/.test(s);

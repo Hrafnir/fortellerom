@@ -1,6 +1,8 @@
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd31";
-import { taskImage } from "./kafe-regneark.js";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd30";
+import { placementEditor } from "./klasse-kortoppgave.js?v=kd32";
+import { placementOf } from "./kafe-kort.js";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd32";
+import { taskImage } from "./kafe-regneark.js?v=kd32";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd32";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -13,9 +15,9 @@ import {
   groupCodePanel,
 } from "./klasse-gruppekoder.js?v=sky2";
 import { pupilView } from "./klasse-elevvisning.js";
-import { studentMode } from "./klasse-elev.js?v=kd30";
+import { studentMode } from "./klasse-elev.js?v=kd32";
 import { seatPlanner } from "./klasse-plassering.js?v=kd30";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd30";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd32";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -68,7 +70,7 @@ const field = (title, control) => {
   node.append(control);
   return node;
 };
-function picturePicker(input, title) {
+function picturePicker(input, title, task) {
   const box = input.parentElement,
     add = el("button", "", "Legg til bilder"),
     count = el("span", "picture-count"),
@@ -85,7 +87,7 @@ function picturePicker(input, title) {
   const updateCount = () => {
     const boards = sheets().length;
     const n = selected.size + boards;
-    count.textContent = boards
+    count.textContent = boards || [...selected.values()].some(placementOf)
       ? n + " vedlegg"
       : n === 0
         ? "Ingen bilder valgt"
@@ -94,6 +96,13 @@ function picturePicker(input, title) {
           : n + " bilder valgt";
     list.hidden = !n;
   };
+  const create = el("button","prepare-cards","+ Plasseringsoppgave");
+  create.type = "button";
+  create.onclick = () => placementEditor(null, (file, prompt) => {
+    appendFiles([file]);
+    if (!task.value.trim()) task.value = prompt;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   input.onchange = () => appendFiles(input.files);
   function appendFiles(files){
     const batch = document.createDocumentFragment();
@@ -111,7 +120,22 @@ function picturePicker(input, title) {
         (neighbor?.querySelector("button") || add).focus();
       };
       selected.set(item, file);
-      item.append(el("span", "", file.name), remove);
+      const data = placementOf(file);
+      const caption=el("span","",data ? data.title + " · " + data.count + " kort" : file.name);
+      item.append(caption);
+      if (data) {
+        const edit=el("button","subtle","Rediger");
+        edit.type="button";
+        edit.onclick=()=>placementEditor(selected.get(item),next=>{
+          const value=placementOf(next);
+          selected.set(item,next);
+          caption.textContent=value.title + " · " + value.count + " kort";
+          remove.setAttribute("aria-label","Fjern "+value.title);
+          input.dispatchEvent(new Event("input",{bubbles:true}));
+        });
+        item.append(edit);
+      }
+      item.append(remove);
       batch.append(item);
     }
     list.append(batch);
@@ -125,7 +149,7 @@ function picturePicker(input, title) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
   updateCount();
-  actions.append(count);
+  actions.append(create, count);
   const files=()=>[...sheets(), ...selected.values()];
   files.material=()=>({pictures:[...selected.values()],boards:sheets.material()});
   files.replace=({pictures=[],boards=[]}={})=>{
@@ -133,7 +157,7 @@ function picturePicker(input, title) {
   };
   return files;
 }
-const commonPictures = picturePicker($("commonPics"), "Bilder og tavler til alle");
+const commonPictures = picturePicker($("commonPics"), "Bilder og tavler til alle", $("commonTask"));
 const fields = Array.from({ length: 10 }, (_, i) => {
   const box = el("fieldset", "group-plan"),
     seats = el("div", "seat-list"),
@@ -148,7 +172,7 @@ const fields = Array.from({ length: 10 }, (_, i) => {
   const taskField = field("Oppgave", task),
     picField = el("div", "picture-picker");
   picField.append(pics);
-  const pictures = picturePicker(pics, "Bilder og tavler");
+  const pictures = picturePicker(pics, "Bilder og tavler", task);
   box.append(el("legend", "", "Bord " + (i + 1)), seats, taskField, picField);
   $("groupPlans").append(box);
   return { seats, task, pictures, taskField, picField };

@@ -1,5 +1,5 @@
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd31";
-import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd32";
+import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js?v=kd32";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
   pupilView,
@@ -12,12 +12,12 @@ import {
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { receiptTag } from "./kafe-status.js?v=kd30";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=kd31";
-import { imageAt } from "./kafe-store.js?v=kd30";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd30";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=kd30";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=kd32";
+import { imageAt } from "./kafe-store.js?v=kd32";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd32";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd32";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
-import { fetchTask } from "./kafe-oppgaver.js?v=regn1";
+import { fetchTask } from "./kafe-oppgaver.js?v=kd32";
 import {
   watchTask,
   showPrompt,
@@ -34,7 +34,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd30";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd32";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -96,6 +96,7 @@ async function createPage(button, math = false, duplicate = false) {
     if (origin) {
       if (!origin.blob) throw Error("Vent til bildet er ferdig lastet.");
       page.blob = origin.blob;
+      page.placement = plan.images.find(i => i.id === selected)?.placement ?? origin.placement;
       if (!math) {
         page.id = crypto.randomUUID();
         page.title = ("Kopi · " + origin.title).slice(0, 150);
@@ -374,6 +375,7 @@ function practiceBoard() {
   return makeBoard($("picture"), $("boardTools"), {
     mathEditor,
     time: () => boardEpoch === undefined ? (recorder ? elapsed() : 0) : boardTime(),
+    onWriting: (entry) => groupDesk?.writing(entry),
     onMark: (mark) => {
       if (recorder?.state === "recording")
         person.drawings.push(recordedMark(mark));
@@ -438,13 +440,14 @@ function choose(id) {
   const changed = selected !== id;
   selected = id;
   const sheet = mathSheet(id);
+  const placement = plan.images.find(i => i.id === id)?.placement ?? images.find(i => i.id === id)?.placement;
   selectPicture(
     board,
     images.find((i) => i.id === id),
-    id, sheet ?? { terms: [], calculator: calculatorAllowed(), overlay: true },
+    id, sheet ?? { terms: [], calculator: calculatorAllowed(), overlay: true, placement },
   );
   if (!groupDesk && !recorder) {
-    const available = !!sheet || !local;
+    const available = !!sheet || !!placement || !local;
     $("boardTools").hidden = !available;
     if (available) board.start();
     else board.stop();

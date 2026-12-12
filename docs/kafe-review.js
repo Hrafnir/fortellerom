@@ -7,11 +7,11 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=kd30";
+} from "./kafe-store.js?v=kd32";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd30";
+import { setupPlayer } from "./kafe-player.js?v=kd32";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=kd30";
+import { makeStage } from "./kafe-stage.js?v=kd32";
 import { downloadBlob, renderFilm } from "./kafe-film.js";
 
 const $ = (id) => document.getElementById(id);
@@ -283,7 +283,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   const boardTools = [
     ["pen", "Penn"],
     ["text", "Tekst"],
-    ["shape", "Figurer og piler"],
+    ["shape", "Figurer, piler og kort"],
     ["laser", "Laserpeker"],
     ["math", "Regnestykker"],
   ];

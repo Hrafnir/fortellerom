@@ -79,6 +79,68 @@ function image(id, size = 512) {
   };
 }
 
+const liveFraction = { kind: "math", text: "1/", image: "side", color: "#124578", x: 124, y: 300 };
+const liveBox = { kind: "text", object: "b", x: 20, y: 30, w: 120, h: 120, angle: 0, color: "#334455",
+  size: 30, text: "En", paper: "yellow", image: null };
+
+test("two pupils write at once, with timely partial fractions, trailing changes and no draft history", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const room = table(), a = room.seat("a"), b = room.seat("b"), c = room.seat("c");
+  room.join("a", "b");
+  a.board.writing({ ...liveFraction, selection: [1, 1], calculator: "private" });
+  b.board.writing(liveBox);
+  await room.flush();
+  assert.deepEqual(b.peers[0].writing, liveFraction);
+  assert.deepEqual(a.peers[0].writing, liveBox);
+  for (const text of ["1/2", "1/2+", "1/2+2/"]) a.board.writing({ ...liveFraction, text });
+  await room.flush();
+  assert.equal(b.peers[0].writing.text, "1/");
+  t.mock.timers.tick(160);
+  await room.flush();
+  assert.equal(b.peers[0].writing.text, "1/2+2/");
+  room.join("a", "c");
+  await room.flush();
+  assert.equal(c.peers[0].writing.text, "1/2+2/");
+  a.board.writing({ ...liveFraction, text: "1/2+2/3" });
+  a.board.writing(null);
+  b.board.writing({ ...liveBox, text: "ny" });
+  b.board.mark({ ...liveBox, text: "ferdig", t: 0 });
+  await room.flush();
+  t.mock.timers.tick(4500);
+  await room.flush();
+  for (const seat of [a, b, c]) assert.equal(seat.peers[0].writing, null);
+  assert.deepEqual(a.peers[0].drawings.map(m => m.text), ["ferdig"]);
+  assert.deepEqual(b.peers[0].drawings, []);
+});
+
+test("late or invalid previews cannot restore a discarded draft or hide a committed mark", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const room = table(), a = room.seat("a"), b = room.seat("b");
+  room.join("a", "b");
+  await room.flush();
+  const receive = (revision, entry, index = 0) =>
+    b.board.receive("a", { type: "writing", revision, entry, index });
+  receive(1, liveBox);
+  receive(3, null);
+  receive(2, liveBox);
+  receive(4, { ...liveFraction, y: 5000 });
+  receive(4, { ...liveBox, text: "x".repeat(1201) });
+  receive(4, { ...liveBox, removed: true, x: -10 });
+  assert.equal(b.peers[0].writing, null);
+  receive(4, liveFraction);
+  a.board.mark({ ...liveBox, t: 0 });
+  await room.flush();
+  receive(5, liveBox);
+  assert.equal(b.peers[0].writing, null);
+  receive(6, liveFraction, 1);
+  t.mock.timers.tick(12001);
+  assert.equal(b.peers[0].writing, null);
+  receive(7, liveBox, 1);
+  room.leave("a", "b");
+  assert.equal(b.peers[0].writing, null);
+  assert.deepEqual(b.peers[0].drawings, [{ ...liveBox, t: 0 }]);
+});
+
 test("concurrent blank pages keep separate ink and consistent names, including for late arrivals", async () => {
   const t = table(),
     a = t.seat("a"),

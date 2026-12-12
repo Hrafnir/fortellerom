@@ -4,7 +4,7 @@ import { calculate } from "../docs/kafe-kalkulator.js";
 import { parseFormula } from "../docs/kafe-formel.js";
 import { caretLines, caretPosition, clickPosition, verticalPosition } from "../docs/kafe-markor.js";
 import {
-  factors, mathText, nextTerm, factorAt, validMath,
+  factors, mathText, nextMathRow, nextTerm, factorAt, validMath,
   makeFormula, layoutMath, selectionAt, fixedTerms, strikeKey,
 } from "../docs/kafe-regning.js";
 import { teacherSheet, readSheets, taskImage } from "../docs/kafe-regneark.js";
@@ -17,6 +17,18 @@ const term = (prior, upper, lower = "", more) => nextTerm(pen, prior, {
   upper, lower, row: 100, color: "#234abc", ...more,
 });
 const jpeg = new Blob([new Uint8Array([255, 216, 255, 217])], { type: "image/jpeg" });
+
+test("an equation moves down in its own column, with room for fractions and work in parallel", () => {
+  const cells = [
+    {...term([], "6", "3"), x: 440, y: 300},
+    {...term([], "x", "3"), x: 115, y: 500},
+  ];
+  assert.equal(nextMathRow(cells, 100, 115), 300);
+  assert.equal(nextMathRow(cells, 100, 440), 500);
+  assert.equal(nextMathRow(cells, 300, 115), 700);
+  assert.equal(nextMathRow(cells, 700, 115), 900);
+  assert.equal(nextMathRow(cells, 900, 115), undefined);
+});
 
 test("simplify a fraction with two separately timed strikes while keeping the original", () => {
   const original = term([], "12", "18");
@@ -159,7 +171,7 @@ test("type or paste a whole line, with optional spaces, and select the printed t
   assert.equal(formula("2x^2 = 8", [equation]).source, "⇒ 2x^2 = 8");
 });
 
-test("fractions preserve grouped sums, signs and algebra, and keep incomplete input local", () => {
+test("fractions preserve grouped sums, signs and algebra, and keep incomplete input out of recordings", () => {
   assert.deepEqual(parseFormula("(x+1)/(x-1) = 2x/-3").map(m => [m.upper, m.lower]),
     [["(x+1)", "(x-1)"], ["=", ""], ["2x", "-3"]]);
   assert.equal(parseFormula("1/", true)[0].lower, "□");

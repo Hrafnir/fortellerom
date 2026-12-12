@@ -1,7 +1,7 @@
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js";
-import { factorAt, layoutMath, makeFormula, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=regn4";
+import { factorAt, layoutMath, makeFormula, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd32";
 import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=regn4";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo }) {
@@ -9,6 +9,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   panel.innerHTML = '<div class="math-line">' +
     '<span class="math-info" role="status"></span>' +
     '<button type="button" class="math-last subtle" hidden>Endre siste</button>' +
+    '<button type="button" class="math-repeat" hidden>Bruk linjen over</button>' +
     '<button type="button" class="math-linebreak">Ny linje</button>' +
     '<button type="button" class="math-cancel" hidden>Avbryt</button>' +
     '<button type="button" class="primary math-commit">Sett inn</button></div>' +
@@ -16,8 +17,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   // A native input at the caret handles composition, clipboard, selection
   // and mobile keyboards. Only the formatted maths is painted on the board.
   const cursor = el("div", "math-input");
-  cursor.innerHTML = '<input type="text" aria-label="Regnestykke" maxlength="160" enterkeyhint="done" ' +
-    'aria-description="Skriv på tavlen. Pil opp og ned bytter mellom teller og nevner. Enter lagrer." ' +
+  cursor.innerHTML = '<input type="text" aria-label="Regnestykke" maxlength="160" enterkeyhint="enter" ' +
+    'aria-description="Skriv på tavlen. Pil opp og ned bytter mellom teller og nevner. Enter lagrer og går til neste linje." ' +
     'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">';
   cursor.hidden = true;
   const target = el("div", "math-factor");
@@ -25,6 +26,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   ctx.canvas.after(cursor, target);
   const input = cursor.querySelector("input"), info = panel.querySelector(".math-info");
   const submit = panel.querySelector(".math-commit"), cancel = panel.querySelector(".math-cancel");
+  const repeat = panel.querySelector(".math-repeat");
   const linebreak = panel.querySelector(".math-linebreak"), last = panel.querySelector(".math-last");
   const write = el("button", "", "Regn"), strike = el("button", "", "Stryk");
   const removeLast = el("button", "math-unstrike", "Angre stryking");
@@ -33,6 +35,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   write.type = strike.type = removeLast.type = "button";
   const drafts = new Map();
   let current, mode, sheet, row = rows[0], left, edit, suspended;
+  let fullRow;
   let raw = [], visible = [], hitAreas = [], myStrikes = [];
   let lines = [], preferred, dragAnchor, saving = false;
   const editing = () => !!edit;
@@ -69,12 +72,12 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   tools.prepend(write, strike, removeLast, panel);
   const tips = el("details", "math-tips");
   tips.innerHTML = '<summary>Regnetips og nedlasting</summary>' +
-    '<p><strong>Brøk</strong> · Klikk på tavlen og skriv 1/2 + 2/3 =. Trykk Enter for å sette inn. Bruk ÷ når du vil vise et delingstegn.</p>' +
+    '<p><strong>Brøk</strong> · Klikk på tavlen og skriv 1/2 + 2/3 =. Trykk Enter for ny linje eller «Sett inn» for å fortsette på samme linje. Bruk ÷ når du vil vise et delingstegn.</p>' +
     '<p><strong>Flere faktorer</strong> · Skriv 12/18 = (2*6)/(3*6). Velg «Stryk» og trykk på hver sekser. Fortsett med «Regn».</p>' +
     '<p><strong>Stryk en parentes</strong> · Skriv (x-4)/(x+2)(x-4). Velg «Stryk» og trykk på (x−4) i telleren og i nevneren. Trykk igjen for å fjerne en strek, eller velg «Angre stryking» for å fjerne din siste.</p>' +
     '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
     '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
-    '<p><strong>Ligninger</strong> · Skriv f.eks. 2x + 3 = 11. Bruk ^ for potenser og Skift + Enter for å fortsette på neste linje.</p>' +
+    '<p><strong>Ligninger</strong> · Skriv 2x + 3 = 11 og trykk Enter. Skriv neste trinn rett under, eller velg «Bruk linjen over» for å endre en kopi. Bruk ^ for potenser.</p>' +
     '<button type="button">Last ned tavlen som bilde</button>';
   const saveImage = tips.querySelector("button");
   saveImage.onclick = async () => {
@@ -98,6 +101,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       selection: [input.selectionStart, input.selectionEnd, input.selectionDirection] };
   }
   function restore(draft) {
+    fullRow = undefined;
     input.value = draft?.text ?? "";
     if (draft?.selection) input.setSelectionRange(...draft.selection);
     preferred = draft?.preferred;
@@ -166,7 +170,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
   function exitEdit() {
     if (suspended) restore(suspended);
-    else restore({ row });
+    else restore({ row, left });
     paint();
     focus();
   }
@@ -191,6 +195,9 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
         try { if (!add(formula)) return false; }
         finally { saving = false; }
       }
+      // After «Sett inn», append to the same row. Cancelling, on the
+      // other hand, keeps the exact column the pupil had selected.
+      if (!edit) left = undefined;
       exitEdit();
       return true;
     } catch (e) {
@@ -203,17 +210,37 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     return commit() && (!pending() || commit());
   }
   function nextLine() {
+    const start = left ?? visible.find(m => m.y === row && m.group && mine(m.group))?.x ?? insertionX();
     if (!commit()) return;
-    const next = rows.find(y => y > row && !visible.some(m => !m.strike && m.y === y));
+    const next = nextMathRow(visible, row, start);
     if (!next) {
-      report("Ingen ledig linje nedenfor. Velg en annen linje eller en ny tavle.");
+      fullRow = row;
+      paint();
       return;
     }
     row = next;
-    left = sheet?.origin?.left;
+    left = start;
     paint();
     focus();
   }
+  // Copy only a pupil's own aligned expression. The copy remains editable
+  // until committed and has no link back to the original formula or strikes.
+  function lineAbove() {
+    if (pending() || left == null) return;
+    const y = rows[rows.indexOf(row) - 1];
+    const first = visible.find(m => m.y === y && m.x === left && m.group && mine(m.group));
+    if (!first) return;
+    const parts = [first.group];
+    for (const m of visible) {
+      if (m.y === y && m.group?.after === parts.at(-1).formula && mine(m.group)) parts.push(m.group);
+    }
+    const source = parts.map(m => m.source).join(" ");
+    if (source.length <= input.maxLength) return source;
+  }
+  repeat.onclick = () => {
+    const source = lineAbove();
+    if (source) insert(source);
+  };
   submit.onclick = commit;
   linebreak.onclick = nextLine;
   const activeEnd = () => input.selectionDirection === "backward" ? input.selectionStart : input.selectionEnd;
@@ -223,8 +250,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     input.setSelectionRange(Math.min(from, pos.at), Math.max(from, pos.at), from > pos.at ? "backward" : "forward");
     paint();
   }
-  // Separate presses of Enter create separate timeline events. Cross a
-  // boundary only if doing so cannot discard or publish a pending edit.
+  // Cross a timeline boundary only when there is no pending edit.
   function adjacentStep(key) {
     if (input.selectionStart !== input.selectionEnd || (edit ? input.value !== edit.source : input.value)) return false;
     const previous = key === "ArrowLeft";
@@ -254,8 +280,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      if (e.shiftKey) nextLine();
-      else commit();
+      if (edit || e.ctrlKey || e.metaKey) commit();
+      else nextLine();
     } else if (e.key === "Escape" && (pending() || input.value)) {
       e.preventDefault();
       e.stopPropagation();
@@ -305,6 +331,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (edit) return visible.find(m => m.group === edit)?.x ?? edit.x;
     return left ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
   }
+  function writing(text, x) {
+    if (edit && text === edit.source) return null;
+    return { kind: "math", text, x, y: row, color: edit?.color ?? color.value, formula: edit?.formula };
+  }
   function preview(marks, placed) {
     if (!sheet) return;
     raw = marks;
@@ -319,6 +349,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     last.hidden = pending() || !lastFormula();
     cancel.hidden = !pending();
     linebreak.hidden = !!edit;
+    repeat.hidden = !lineAbove();
     submit.disabled = !input.value.trim();
     const title = edit ? "Lagre endring" : "Sett inn";
     if (submit.textContent !== title) submit.textContent = title;
@@ -327,8 +358,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (!pending()) {
       const x = insertionX();
       showCaret(x + 6, row);
-      if (x > 964) report("Linjen er full. Velg en ny linje.");
-      else if (sheet.overlay) report("Klikk der du vil regne. Skriv og trykk Enter.");
+      if (fullRow === row) report("Ingen ledig linje nedenfor. Klikk et ledig sted eller velg en ny tavle.");
+      else if (x > 964) report("Linjen er full. Velg en ny linje.");
+      else if (!repeat.hidden) report("Skriv neste trinn her.");
+      else if (sheet.overlay) report("Klikk der du vil regne. Enter gir ny linje.");
       else report(last.hidden ? "Klikk på tavlen og skriv f.eks. 1/2 + 2/3 =" : "Klikk på tavlen for å skrive eller rette.");
       return;
     }
@@ -340,17 +373,21 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       const pos = caretPosition(lines, activeEnd(), preferred);
       if (!pos) throw Error("Fullfør regnestykket på tavlen.");
       showCaret(pos.x, pos.y);
-      report(edit ? "Enter lagrer endringen. Esc avbryter." : "Trykk Enter for å sette inn.");
-      return { layout, outline: () => {
+      report(edit ? "Enter lagrer endringen. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
+      return { layout, writing: writing(formula.source, active[0].x), outline: () => {
         outline(active[0].x, row, formula.w, !edit);
         highlight(ctx, lines, input.selectionStart, input.selectionEnd);
       } };
     } catch (e) {
-      // Keep the native text visible in place while a fraction or parenthesis
-      // is temporarily invalid. Never publish a partial expression.
-      showCaret(insertionX(), row, true);
+      // Temporarily invalid input still belongs in the live preview.
+      // The stricter commit path remains the only way into a recording.
+      const x = insertionX();
+      showCaret(x, row, true);
       report(e.message);
-      if (edit) return { layout: layoutMath(ctx, raw.filter(m => m !== edit)) };
+      return {
+        layout: edit ? layoutMath(ctx, raw.filter(m => m !== edit)) : placed,
+        writing: writing(input.value, Math.min(992, x)),
+      };
     }
   }
 
@@ -420,11 +457,12 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
 
     if (edit && edit.source === input.value) exitEdit();
     if (pending()) {
-      // A click outside the draft must not move or share it by accident.
+      // A click outside the draft must not move or commit it by accident.
       report("Trykk Enter for å lagre eller Esc for å avbryte først.");
       focus();
       return;
     }
+    fullRow = undefined;
     row = rows[Math.min(rows.length - 1, Math.floor(y / 200))];
     left = Math.max(4, Math.min(944, x - 6));
     preferred = undefined;

@@ -1,7 +1,7 @@
 import { el } from "./view.js";
-import { makeBoard } from "./kafe-board.js?v=kd31";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd31";
-import { jpeg, teacherSheet } from "./kafe-regneark.js";
+import { makeBoard } from "./kafe-board.js?v=kd32";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd32";
+import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd32";
 
 function prepareSheet(previous, allowed, save) {
   const dialog = el("dialog", "sheet-dialog");

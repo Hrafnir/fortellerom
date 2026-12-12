@@ -1,4 +1,4 @@
-import { taskImage } from "./kafe-regneark.js";
+import { taskImage } from "./kafe-regneark.js?v=kd32";
 import { base, checksum, partSize, request, retry, teacherCall } from "./kafe-sky.js?v=sky3";
 
 // The wire format deliberately excludes pupil names, local paths and File objects.

@@ -1,6 +1,6 @@
 import { strikeKey, validMath } from "./kafe-regning.js?v=regn4";
 
-import { validObject } from "./kafe-objekt.js?v=kd30";
+import { validObject } from "./kafe-objekt.js?v=kd32";
 export const maxMarks = 400;
 export const laserLifetime = 1.8;
 const coord = (n) => Number.isInteger(n) && n >= 0 && n <= 1000;
@@ -12,6 +12,7 @@ export function validMark(m, images) {
     !(m.image === null || images.some((i) => i.id === m.image))
   )
     return false;
+  if (m.card !== undefined && (m.kind !== "shape" || m.removed)) return false;
   if (m.object !== undefined && !["text", "shape"].includes(m.kind)) return false;
   if (m.kind === "undo" || m.kind === "redo") return true;
   if (m.kind === "laser") return coord(m.x) && coord(m.y);

@@ -1,3 +1,4 @@
+import { placementOf, readPlacement } from "./kafe-kort.js";
 import { grid, validMath } from "./kafe-regning.js";
 import { prepareImage } from "./kafe-room.js";
 
@@ -8,7 +9,7 @@ const generated = new WeakMap();
 export const sheetCalculator = file => generated.get(file);
 const prefix = "KAFEREGNING1\n";
 export function taskImage(file) {
-  return generated.has(file)
+  return generated.has(file) || placementOf(file)
     ? { id: crypto.randomUUID(), title: file.name.slice(0, -4), blob: file }
     : prepareImage(file);
 }
@@ -52,6 +53,10 @@ export async function readSheets(task) {
   if (task) for (const item of task.images) {
     const sheet = await settings(item);
     if (sheet) item.sheet = sheet;
+    else {
+      const placement = await readPlacement(item.blob);
+      if (placement) item.placement = placement;
+    }
   }
   return task;
 }

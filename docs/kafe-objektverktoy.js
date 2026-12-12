@@ -7,13 +7,28 @@ import {
   linePrefix,
   localPoint,
   papers,
-} from "./kafe-objekt.js?v=kd30";
+} from "./kafe-objekt.js?v=kd32";
 import { el } from "./view.js";
+import {
+  angleAt,
+  constrainLine,
+  distance,
+  endpoints,
+  lineBetween,
+  marker,
+  nearestAnchor,
+  segment,
+} from "./kafe-geometri.js?v=kd32";
+import { geometryPanel } from "./kafe-geometriverktoy.js?v=kd32";
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 function sized(form, dx, dy, x, y) {
   if (form === "circle") {
-    const w = Math.min(Math.round(Math.max(dx, dy * 0.5625)), 1000 - x, Math.floor((1000 - y) * 0.5625));
+    const w = Math.min(
+      Math.round(Math.max(dx, dy * 0.5625)),
+      1000 - x,
+      Math.floor((1000 - y) * 0.5625),
+    );
     return [w, Math.round(w / 0.5625)];
   }
   const min = form === "line" || form === "arrow" ? 0 : 10;
@@ -28,7 +43,9 @@ export function objectEditor({
   before,
   setMode,
   paint,
+  liveWriting,
   mine,
+  anchors,
   record,
   undo,
   redo,
@@ -45,7 +62,7 @@ export function objectEditor({
   }
   const choose = button("Velg", () => setMode("pick"));
   const text = button("Tekstboks", () => setMode("box"));
-  const shape = button("Figur ▾", () => setMode(mode === "shape" ? "pick" : "shape"));
+  const shape = button("Geometri ▾", () => setMode(mode === "shape" ? "pick" : "shape"));
   const mapTool = button("Tankekart", () => setMode("map"));
   const snap = button("Fest til rutenett", () => {
     snap.setAttribute("aria-pressed", String(!snapping()));
@@ -62,7 +79,8 @@ export function objectEditor({
   field.setAttribute("aria-label", "Rediger tekst på tavlen");
   container.append(field);
   hint.before(shapes, bar);
-  let form = "rect",
+  let hover;
+  let form = "line",
     mode = "pen",
     selected,
     drag,
@@ -82,6 +100,49 @@ export function objectEditor({
       shapes,
     );
     buttons.push([b, id]);
+  }
+  const direction = el("select");
+  direction.setAttribute("aria-label", "Linjeretning");
+  for (const [value, label] of Object.entries({
+    auto: "Automatisk retning",
+    vertical: "Loddrett",
+    horizontal: "Vannrett",
+    free: "Fri retning",
+  }))
+    direction.add(new Option(label, value));
+  shapes.append(direction);
+  const geometry = geometryPanel(
+    bar,
+    () => selected,
+    change,
+    paint,
+    () => {
+      form = "line";
+      setMode("shape");
+    },
+  );
+  function snapAt(x, y, e, skip) {
+    if (e.altKey) return [x, y];
+    return nearestAnchor(anchors(), [x, y], skip) ?? (snapping() ? gridPosition(x, y) : [x, y]);
+  }
+  function place(extra) {
+    const item = {
+      kind: "shape",
+      form,
+      object: crypto.randomUUID(),
+      color: color.value,
+      w: 0,
+      h: 0,
+      angle: 0,
+      flip: false,
+      reverse: false,
+      ...extra,
+    };
+    if (!record(item)) return;
+    setMode("pick");
+    selected = { ...item };
+    display();
+    paint();
   }
   const closePoly = button(
     "Lukk formen",
@@ -182,6 +243,11 @@ export function objectEditor({
   const unlink = button("Fjern forbindelse", () => change({ parent: null }), typeTools);
   function resize(by) {
     const m = selected;
+    if (marker(m)) {
+      const point = m.form === "point";
+      change({ radius: clamp(m.radius * by, point ? 2 : 8, point ? 14 : 130) });
+      return;
+    }
     const [w, h] = sized(m.form, m.w * by, m.h * by, 0, 0);
     if (m.kind === "text" && (w < 90 || h < 48)) return;
     change({ w, h, x: Math.min(m.x, 1000 - w), y: Math.min(m.y, 1000 - h) });
@@ -228,7 +294,10 @@ export function objectEditor({
     choose.hidden = false;
     mapTool.setAttribute("aria-pressed", String(mode === "map"));
     snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
-    closePoly.hidden = undoPoly.hidden = form !== "polygon";
+    closePoly.hidden = form !== "polygon";
+    undoPoly.hidden = form !== "polygon" && !vertices.length;
+    direction.hidden = !segment({ form });
+    geometry.display(selected);
     closePoly.disabled = vertices.length < 3;
     undoPoly.disabled = !vertices.length;
     for (const [b, id] of buttons) b.setAttribute("aria-pressed", String(form === id));
@@ -262,6 +331,25 @@ export function objectEditor({
         : "Klikk for å lage et hovedtema, eller velg en tekstboks som utgangspunkt.";
     if (mode === "shape" && form === "polygon")
       hint.textContent = "Klikk på hjørnene i rekkefølge og velg «Lukk formen».";
+    if (mode === "shape" && segment({ form }))
+      hint.textContent = vertices.length
+        ? "Klikk på sluttpunktet. Esc avbryter."
+        : "Dra en linje eller klikk på to punkter. Nesten rette linjer rettes opp. Hold Skift for loddrett eller vannrett.";
+    if (mode === "shape" && form === "point")
+      hint.textContent = "Klikk der punktet skal stå. Skriv et navn under tavlen.";
+    if (mode === "shape" && form === "angle")
+      hint.textContent = [
+        "1 av 3 · Klikk i hjørnet der vinkelen skal stå.",
+        "2 av 3 · Klikk på den første siden.",
+        "3 av 3 · Klikk på den andre siden.",
+      ][vertices.length];
+    if (segment(selected))
+      hint.textContent =
+        "Dra i endepunktene eller flytt hele linjen. Skriv navn og mål i feltene over.";
+    if (selected?.form === "angle")
+      hint.textContent = "Gradtallet gjelder tegningen. Skjul det for å markere en ukjent vinkel.";
+    if (selected?.form === "point")
+      hint.textContent = "Gi punktet et navn eller dra det til riktig sted.";
     position();
   }
   function reset() {
@@ -278,6 +366,7 @@ export function objectEditor({
     if (!old || Object.keys(selected).some((k) => selected[k] !== old[k])) record({ ...selected });
   }
   function finish() {
+    if (!drag && selected?.kind === "shape" && selected.notes && original()) push();
     if (typing) {
       if (!selected.text.trim()) remove();
       else push();
@@ -307,8 +396,13 @@ export function objectEditor({
       selected.y = Math.min(selected.y, 1000 - selected.h);
       position();
     }
-    clearTimeout(debounce);
-    debounce = setTimeout(push, 450);
+    // Group boards send a temporary preview. Saving every typing pause
+    // would fill the undo stack and recording with unfinished revisions.
+    if (liveWriting) paint();
+    else {
+      clearTimeout(debounce);
+      debounce = setTimeout(push, 450);
+    }
   }
   field.oninput = input;
   field.onkeydown = (e) => {
@@ -355,6 +449,7 @@ export function objectEditor({
     field.focus({ preventScroll: true });
   }
   function transition(next) {
+    hover = null;
     if (typing) finish();
     reset();
     vertices = [];
@@ -364,7 +459,7 @@ export function objectEditor({
   }
   const pick = (x, y) =>
     mine()
-      .filter((m) => m.object)
+      .filter((m) => m.object && !m.card)
       .reverse()
       .find((m) => hit(m, x, y));
   function point(x, y, e) {
@@ -373,7 +468,33 @@ export function objectEditor({
     if (typing) finish();
     const prev = selected,
       target = pick(x, y);
-    if (snapping() && mode !== "pick") [x, y] = gridPosition(x, y);
+    if (mode === "shape") [x, y] = snapAt(x, y, e);
+    else if (snapping() && mode !== "pick") [x, y] = gridPosition(x, y);
+    if (mode === "shape" && form === "point") {
+      place({ x, y, radius: 5 });
+      return true;
+    }
+    if (mode === "shape" && form === "angle") {
+      canvas.focus({ preventScroll: true });
+      if (vertices.length && distance(vertices[0], [x, y]) < 4) return true;
+      if (vertices.length === 2) {
+        const arc = angleAt(vertices[0], vertices[1], [x, y]);
+        if (!arc) hint.textContent = "Velg et annet punkt på den andre siden.";
+        else place({ x: vertices[0][0], y: vertices[0][1], ...arc });
+      } else {
+        vertices.push([x, y]);
+        hover = null;
+        display();
+        paint();
+      }
+      return true;
+    }
+    if (mode === "shape" && segment({ form }) && vertices.length) {
+      const dest = constrainLine(vertices[0], [x, y], direction.value, e.shiftKey);
+      if (distance(vertices[0], dest) >= 3) place(lineBetween(vertices[0], dest));
+      else hint.textContent = "Velg et sluttpunkt lenger unna.";
+      return true;
+    }
     if (mode === "map") {
       if (target?.kind === "text") {
         if (!parent) {
@@ -466,15 +587,26 @@ export function objectEditor({
       drag = { type: "new", x, y };
     } else {
       const [u, v] = prev ? localPoint(prev, x, y) : [0, 0];
-      const handle = prev && Math.hypot(u - prev.w / 2, v - (prev.h * 0.5625) / 2) < 18;
-      const obj = handle ? prev : target;
+      const endpoint = segment(prev) ? endpoints(prev).findIndex((p) => distance(p, [x, y]) < 13) : -1;
+      const handle =
+        prev &&
+        !marker(prev) &&
+        !segment(prev) &&
+        Math.hypot(u - prev.w / 2, v - (prev.h * 0.5625) / 2) < 18;
+      const obj = handle || endpoint >= 0 ? prev : target;
       selected = obj ? { ...obj } : null;
       if (selected) {
         if (e.detail > 1 && obj.kind === "text") {
           open();
           return true;
         }
-        drag = { type: handle ? "size" : "move", x, y, old: { ...selected } };
+        drag = {
+          type: endpoint >= 0 ? "endpoint" : handle ? "size" : "move",
+          endpoint,
+          x,
+          y,
+          old: { ...selected },
+        };
       }
     }
     if (drag) {
@@ -487,11 +619,29 @@ export function objectEditor({
     return true;
   }
   function move(x, y, e) {
+    if (mode === "shape" && vertices.length && !drag) {
+      hover = snapAt(x, y, e);
+      if (segment({ form })) hover = constrainLine(vertices[0], hover, direction.value, e.shiftKey);
+      paint();
+      return true;
+    }
     if (!drag || drag.id !== e.pointerId) return false;
     const o = selected,
       { old, type } = drag;
-    if (snapping() && type !== "move") [x, y] = gridPosition(x, y);
-    if (type === "new") {
+    if (type === "new" || type === "endpoint") [x, y] = snapAt(x, y, e, o.object);
+    else if (snapping() && type !== "move") [x, y] = gridPosition(x, y);
+    if (type === "endpoint") {
+      const points = endpoints(old),
+        other = points[1 - drag.endpoint];
+      if (distance([drag.x, drag.y], [x, y]) < 2 || other.some((v) => v < 0 || v > 1000)) return true;
+      const pos = constrainLine(other, [x, y], "auto", e.shiftKey);
+      if (distance(pos, other) < 3) return true;
+      points[drag.endpoint] = pos;
+      Object.assign(o, lineBetween(...points));
+    } else if (type === "new" && segment(o)) {
+      const start = [drag.x, drag.y];
+      Object.assign(o, lineBetween(start, constrainLine(start, [x, y], direction.value, e.shiftKey)));
+    } else if (type === "new") {
       o.x = Math.min(x, drag.x);
       o.y = Math.min(y, drag.y);
       [o.w, o.h] = sized(form, Math.abs(x - drag.x), Math.abs(y - drag.y), o.x, o.y);
@@ -532,7 +682,15 @@ export function objectEditor({
       );
     }
     const m = selected;
-    if (drag.type === "new" && Math.abs(m.w) + Math.abs(m.h) < 23) {
+    if (drag.type === "new" && segment(m) && m.w + m.h < 5) {
+      vertices = [[drag.x, drag.y]];
+      hover = null;
+      reset();
+      display();
+      paint();
+      return;
+    }
+    if (drag.type === "new" && !segment(m) && Math.abs(m.w) + Math.abs(m.h) < 23) {
       m.x = clamp(drag.x - 80, 0, 840);
       m.y = clamp(drag.y - 143, 0, 715);
       [m.w, m.h] = sized(form, 160, form === "line" ? 0 : 165, m.x, m.y);
@@ -548,13 +706,20 @@ export function objectEditor({
   }
   canvas.tabIndex = 0;
   canvas.addEventListener("dblclick", (e) => {
+    if (mode === "pick" && selected?.kind === "shape") {
+      e.preventDefault();
+      geometry.focus();
+      return;
+    }
     if (mode !== "pick" || selected?.kind !== "text" || typing) return;
     e.preventDefault();
     open();
   });
   canvas.addEventListener("keydown", (e) => {
     if (tools.inert || typing || !["pick", "shape", "box"].includes(mode)) return;
-    const arrow = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+    const arrow = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[
+      e.key
+    ];
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       (e.shiftKey ? redo : undo)();
@@ -586,6 +751,13 @@ export function objectEditor({
     transition,
     finish,
     reset,
+    writing() {
+      if (selected?.kind === "shape" && (drag || selected.notes !== original()?.notes)) return selected;
+      if (!typing) return null;
+      const old = original();
+      if (old ? old.text === selected.text : !selected.text) return null;
+      return selected;
+    },
     sheet(value) {
       math = value;
       snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
@@ -606,6 +778,11 @@ export function objectEditor({
             ctx.beginPath();
             ctx.moveTo(...pixels[0]);
             for (const p of pixels.slice(1)) ctx.lineTo(...p);
+            if (hover) {
+              if (form === "angle") ctx.moveTo(...pixels[0]);
+              ctx.setLineDash([6, 5]);
+              ctx.lineTo((hover[0] * canvas.width) / 1000, (hover[1] * canvas.height) / 1000);
+            }
             ctx.stroke();
             for (const [x, y] of pixels) {
               ctx.beginPath();

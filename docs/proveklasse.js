@@ -1,6 +1,7 @@
-import { house, criteria } from "./prove-data.js?v=kd30";
-import { makeBoard } from "./kafe-board.js?v=kd31";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd31";
+import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd32";
+import { house, criteria } from "./prove-data.js?v=kd32";
+import { makeBoard } from "./kafe-board.js?v=kd32";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd32";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();
@@ -32,7 +33,8 @@ function view(name) {
     b.setAttribute("aria-pressed", String(name === b.dataset.page));
     $(b.dataset.page).hidden = name !== b.dataset.page;
   }
-  $("prompt").textContent = $("instruction").value;
+  $("prompt").textContent = $("cafeCards").getAttribute("aria-pressed")==="true" ||
+    (!board && location.hash==="#kort") ? cafeTask : $("instruction").value;
   if (name === "tables") tables();
 }
 function tables() {
@@ -119,7 +121,7 @@ $("begin").onclick = () => view("tables");
 $("asStudent").onclick = () => view("student");
 $("ready").onclick = () => {
   $("ready").disabled = true;
-  let seconds = 5;
+  let seconds = location.hash==="#kort" ? 0 : 5;
   const tick = () => {
     if (seconds) {
       $("waiting").textContent = "Alle er klare. Tavlen åpner om " + seconds-- + " …";
@@ -141,14 +143,16 @@ $("ready").onclick = () => {
       [$("house"), "house", picture, { ...math, overlay: true, origin: { left: 645, row: 500 } }],
       [$("blank"), null, null, { ...math, overlay: true }],
       [$("mathSheet"), "math-draft", null, math],
+      [$("cafeCards"), "cafe", placementCanvas(example).toDataURL(), { ...math, overlay:true, placement:example }],
     ];
     for (const [button, id, url, config] of pages) {
       button.onclick = () => {
         for (const [item] of pages) item.setAttribute("aria-pressed", String(item === button));
+        $("prompt").textContent = id==="cafe" ? cafeTask : $("instruction").value;
         board.setImage(id, url, config);
       };
     }
-    $("house").click();
+    $(location.hash === "#kort" ? "cafeCards" : "house").click();
     board.start();
   };
   tick();
@@ -158,4 +162,5 @@ $("deliver").onclick = () => {
   $("board").hidden = true;
   $("receipt").hidden = false;
 };
-view(location.hash === "#elev" ? "student" : "task");
+view(["#elev", "#kort"].includes(location.hash) ? "student" : "task");
+if(location.hash==="#kort") $("ready").click();

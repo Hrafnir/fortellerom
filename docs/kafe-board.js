@@ -1,8 +1,10 @@
-import { drawMath, fixedTerms, grid, layoutMath } from "./kafe-regning.js?v=regn4";
-import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd30";
-import { objectEditor } from "./kafe-objektverktoy.js?v=kd30";
+import { paintCards } from "./kafe-kort.js";
+import { cardEditor } from "./kafe-kortverktoy.js?v=kd32";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd32";
+import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd32";
+import { objectEditor } from "./kafe-objektverktoy.js?v=kd32";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=kd30";
+import { laserLifetime, markHistory, maxMarks, visibleMarks } from "./kafe-ink.js?v=kd32";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -43,23 +45,64 @@ function laserPoint(ctx, mark, time, w, h) {
   ctx.restore();
 }
 
+// Previews are painted separately so they cannot become a pupil's next
+// operand, a strike target, or part of a saved board, film or project.
+function drawWriting(ctx, entry) {
+  if (entry.kind !== "math") {
+    drawObject(ctx, entry);
+    return;
+  }
+  const { text, x, y, color } = entry;
+  if (!text.trim()) return;
+  try {
+    const formula = makeFormula(ctx, [], { text, left: x, row: y, color, preview: true });
+    for (const cell of layoutMath(ctx, [formula])) drawMath(ctx, cell);
+  } catch {
+    // While typing, even an unmatched closing bracket should be visible.
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.textBaseline = "middle";
+    ctx.font = "500 " + ctx.canvas.height * .05 + "px system-ui";
+    const left = Math.min(840, x) / 1000;
+    ctx.fillText(text, left * ctx.canvas.width, y * ctx.canvas.height / 1000, (1 - left) * ctx.canvas.width);
+    ctx.restore();
+  }
+}
+
 export function drawBoardLayers(ctx, img, layers, id, time, overlay) {
   const { width: w, height: h } = ctx.canvas;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, w, h);
   if (img) contain(ctx, img, 0, 0, w, h);
   else if (id === "math-draft") grid(ctx);
+  const live = [], replaced = new Set();
   const visible = layers
-    .flatMap(({ drawings, tools }) => {
-      const layer=visibleMarks(drawings,id,time,tools);
-      if(layer.some(m=>m.parent))drawConnections(ctx,layer);
+    .flatMap(({ drawings, tools, writing }) => {
+      const layer = visibleMarks(drawings, id, time, tools);
+      const show = overlay && writing && writing.image === id && tools?.[writing.kind] !== false;
+      if (show) {
+        live.push(writing);
+        // Only mask a revision belonging to this particular peer.
+        const old = layer.find(m => writing.object
+          ? m.kind === writing.kind && m.object === writing.object
+          : writing.formula && m.formula === writing.formula);
+        if (old) replaced.add(old);
+      }
+      if (layer.some(m => m.parent) || (show && writing.parent))
+        drawConnections(ctx, show && writing.kind === "text"
+          ? [...layer.filter(m => !replaced.has(m)), writing] : layer);
       return layer;
     })
     .sort((a, b) => a.t - b.t);
   const lasers = [];
   const layout = visible.some(m => m.kind === "math") ? layoutMath(ctx, visible) : visible;
   const draft = overlay?.(visible, layout);
+  const moving = live.filter(m => m.card);
+  if (draft?.card) moving.push(draft.card);
+  paintCards(ctx, img, visible, moving);
   for (const m of draft?.layout ?? layout) {
+    if (m.card) continue;
+    if (replaced.has(m.group ?? m)) continue;
     if (m.kind === "laser") {
       lasers.push(m);
       continue;
@@ -98,11 +141,12 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay) {
     }
     ctx.stroke();
   }
+  for (const entry of live) if (!entry.card) drawWriting(ctx, entry);
   draft?.outline?.();
   for (const m of lasers) laserPoint(ctx, m, time, w, h);
   return lasers.length > 0;
 }
-export function makeBoard(container, tools, { time, onMark, status, mathEditor, draft }) {
+export function makeBoard(container, tools, { time, onMark, onWriting, status, mathEditor, draft }) {
   const canvas = el("canvas"),
     ctx = canvas.getContext("2d"),
     pen = el("button", "", "Penn"),
@@ -124,6 +168,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   redo.hidden = false;
   peerChoices.hidden = true;
   peerChoices.append(el("legend", "", "Vis tavlebidrag fra"), peerNames);
+  if (onWriting) peerChoices.append(el("span", "board-help", "Gruppen ser tekst og regnestykker mens du skriver."));
   container.replaceChildren(canvas);
   tools.replaceChildren(
     pen,
@@ -151,6 +196,9 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     laser.hidden = true;
   }
   const objects = objectEditor({ canvas,tools,color,hint,before:laser,setMode,paint,
+    liveWriting: !!onWriting,
+    anchors: () => [...visibleMarks(marks, image, Infinity), ...peers.filter(p => !muted.has(p.id))
+      .flatMap(p => visibleMarks(p.drawings, image, time()))],
     mine:()=>visibleMarks(marks,image,Infinity),
     record:m=>add({...m,image,t:time()}),undo:()=>undo.click(),redo:()=>redo.click() });
   const math = mathEditor?.({
@@ -170,6 +218,9 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       return new Promise(resolve => copy.toBlob(resolve, "image/png"));
     },
   });
+  const cards = cardEditor({ canvas, tools, hint, paint, setMode,
+    record: mark => add({ ...mark, image, t: time() }),
+  });
   math?.select(null, null);
   color.oninput = paint;
   function paint() {
@@ -183,7 +234,21 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     }
     const layers = peers.filter((p) => !muted.has(p.id));
     layers.push({ drawings: stroke ? [...marks, stroke] : marks });
-    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible,layout)=>objects.overlay(visible,layout,math?.preview(visible,layout)) : null);
+    let writing;
+    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible, layout) => {
+      const formula = math?.preview(visible, layout);
+      const card = cards.preview(visible);
+      if (onWriting) writing = card ?? objects.writing() ?? formula?.writing;
+      const local = objects.overlay(visible, layout, formula);
+      return card ? { ...local, card } : local;
+    } : null);
+    onWriting?.(writing ? { ...writing, image } : null);
+    for (const p of peers) {
+      const { name } = controls.get(p.id);
+      const typing = active && !muted.has(p.id) && p.writing?.image === image;
+      const label = typing ? p.name + (p.writing.kind==="shape" ? " · flytter …" : " · skriver …") : p.name;
+      if (name.textContent !== label) name.textContent = label;
+    }
     if (glowing && active) animation = requestAnimationFrame(paint);
     else if (active) {
       // A peer's clock can be slightly ahead of this browser.
@@ -227,7 +292,6 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
         control = { label, name };
         controls.set(p.id, control);
       }
-      control.name.textContent = p.name;
     }
     peerChoices.hidden = !peers.length;
     paint();
@@ -245,6 +309,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
         laser: "Trykk der du vil peke. Lyspunktet forsvinner av seg selv.",
       }[mode];
     math?.switchMode(mode);
+    cards.switchMode(mode);
     paint();
   }
   function setActive(value) {
@@ -285,7 +350,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
     if (!active || !e.isPrimary || e.button !== 0 || stroke) return;
     const [x, y] = point(e),
       t = time();
-    if (objects.point(x,y,e)) return;
+    if (cards.point(x,y,e) || objects.point(x,y,e)) return;
     if (mode === "math" || mode === "strike") {
       e.preventDefault();
       if (math.point(x, y, e.shiftKey)) canvas.setPointerCapture(e.pointerId);
@@ -305,7 +370,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   };
   canvas.onpointerleave = () => { if (mode === "strike") math.hover(); };
   canvas.onpointermove = (e) => {
-    if (active && objects.move(...point(e),e)) return;
+    if (active && (cards.move(...point(e),e) || objects.move(...point(e),e))) return;
     if (active && mode === "strike" && e.pointerType !== "touch") {
       math.hover(...point(e));
       return;
@@ -332,7 +397,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
   canvas.onlostpointercapture =
     canvas.onpointercancel =
     canvas.onpointerup =
-      e=>{objects.end(e);end()};
+      e=>{cards.end(e);objects.end(e);end()};
   pen.onclick = () => setMode("pen");
   laser.onclick = () => setMode("laser");
   undo.onclick = () => {
@@ -382,6 +447,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       end();
       const changed = image !== id;
       if(changed)objects.finish();
+      cards.select(sheet?.placement);
       objects.sheet(!!sheet && !sheet.overlay);
       image = id;
       picture = url ? new Image() : null;
@@ -393,7 +459,9 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
         const startWriting = math.select(id, sheet, !!url);
         redo.hidden = false;
         undo.disabled = !active;
-        if (changed && startWriting) setMode("math");
+        if (changed && sheet?.placement) setMode("cards");
+        else if (changed && startWriting) setMode("math");
+        else if (!sheet?.placement && mode === "cards") setMode("pen");
         else if ((changed || !sheet) && (mode === "math" || mode === "strike")) setMode("pen");
         else if (changed) setMode(mode);
         else if (active) math.switchMode(mode);
@@ -405,7 +473,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       paint();
     },
     stop() {
-      end();objects.finish();
+      end();cards.cancel();objects.finish();
       setActive(false);
       paint();
       hint.textContent = "Tavlen er avsluttet.";

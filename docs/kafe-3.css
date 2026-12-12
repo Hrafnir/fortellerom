@@ -101,6 +101,33 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.board-tools .geometry-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  max-width: 100%;
+}
+.board-tools .geometry-fields label {
+  display: flex;
+  gap: 6px;
+  font-size: .87rem;
+  align-items: center;
+  flex-direction: row;
+}
+.board-tools .geometry-fields input[type=text] {
+  flex: none;
+  min-width: 0;
+  width: 5.8rem;
+  padding: 6px;
+  min-height: 36px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+.board-tools .geometry-fields label:first-of-type input { width: 9rem; }
+.board-tools .geometry-fields button[aria-pressed=true] { background: #175447; color: white; }
 .board-tools .object-bar,
 .object-options {
   display: flex;
@@ -128,6 +155,28 @@
 .board-tools [hidden],
 .object-stage [hidden] {
   display: none !important;
+}
+.sheet-dialog.placement-dialog { width: min(96vw, 1120px); }
+.placement-content {
+  display: grid;
+  grid-template-columns: minmax(245px, .95fr) minmax(0, 2fr);
+  gap: 22px;
+}
+.placement-options, .placement-preview { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.placement-options label, .placement-preview strong { font-size: .91rem; }
+.placement-options label:not([hidden]) { display: grid; gap: 4px; min-width: 0; }
+.placement-options input, .placement-options textarea, .placement-options select { width: 100%; min-width: 0; }
+.placement-options input[type=file] { font-size: .87rem; }
+.placement-preview .use-cafe { justify-self: start; color: #175447; background: #e8f4e9; }
+.placement-preview p { margin: 0; font-size: .9rem; color: var(--muted); }
+.placement-dialog .card-preview canvas { display: block; width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+.card-pictures { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-pictures button { display: flex; align-items: center; padding: 3px 6px; gap: 5px; }
+.card-pictures canvas { width: 45px; height: 34px; object-fit: contain; }
+.placement-dialog .sheet-footer { margin-top: 10px; }
+@media (max-width: 720px) {
+  .placement-content { grid-template-columns: 1fr; }
+  .placement-preview { order: -1; }
 }
 #conversationCodes.desk-grid {
   display: grid;

@@ -1,7 +1,12 @@
+import { validCard } from "./kafe-kort.js";
+import { drawGeometry, marker, segment, validGeometry } from "./kafe-geometri.js?v=kd32";
+
 // Coordinates use the same 0–1000 axes as the pen. One immutable revision
 // per change lets seeking, projects and per-pupil undo share the same model.
 export const forms = {
   line: "Linje",
+  point: "Punkt",
+  angle: "Vinkel",
   arrow: "Pil",
   rect: "Rektangel",
   oval: "Ellipse",
@@ -44,6 +49,8 @@ export function validObject(m) {
   return (
     typeof m.form === "string" &&
     Object.hasOwn(forms, m.form) &&
+    (m.card === undefined || validCard(m)) &&
+    validGeometry(m) &&
     typeof m.flip === "boolean" &&
     typeof m.reverse === "boolean"
   );
@@ -99,7 +106,13 @@ export function hit(m, x, y) {
   const [u, v] = localPoint(m, x, y),
     w = m.w / 2,
     h = (m.h * 0.5625) / 2;
-  if (m.form === "arrow" || m.form === "line") {
+  if (marker(m)) {
+    const d = Math.hypot(u, v);
+    if (m.form === "point") return d < m.radius + 10;
+    const t = ((Math.atan2(v, u) * 180) / Math.PI + 360) % 360;
+    return d <= 11 || (d < m.radius + 14 && (t <= m.sweep + 8 || t >= 352));
+  }
+  if (segment(m)) {
     const b = m.flip ? -h : h;
     const t = Math.max(-1, Math.min(1, (w * u + b * v) / Math.max(1, w * w + b * b)));
     return Math.hypot(u - w * t, v - b * t) < 12;
@@ -160,6 +173,7 @@ export function drawConnections(ctx, marks) {
   ctx.restore();
 }
 export function drawObject(ctx, m, chosen = false) {
+  if (marker(m)) return drawGeometry(ctx, m, chosen);
   const { width: W, height: H } = ctx.canvas;
   const { x, y, w, h, a } = geometry(m, W, H);
   ctx.save();
@@ -226,7 +240,8 @@ export function drawObject(ctx, m, chosen = false) {
     ctx.stroke();
   }
   ctx.restore();
-  if (!chosen) return;
+  if (m.notes || m.square || (chosen && segment(m))) drawGeometry(ctx, m, chosen);
+  if (!chosen || segment(m)) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(a);
