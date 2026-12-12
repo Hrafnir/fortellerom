@@ -29,6 +29,26 @@
 .demo-row .actions {
   margin-top: 18px;
 }
+.demo3 .demo-pages {
+  justify-content: space-between;
+  margin: 12px 0 8px;
+}
+.demo-pages [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.demo-pages button[aria-pressed="true"] {
+  background: var(--kd-fir);
+  border-color: var(--kd-fir);
+  color: white;
+}
+.demo-pages #deliver {
+  font-size: 0.9rem;
+}
+.demo3 #demoTools {
+  margin-top: 8px;
+}
 .demo3 #demoDetail {
   margin-top: 16px;
 }

@@ -1,4 +1,4 @@
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd30";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd31";
 import { taskImage } from "./kafe-regneark.js";
 import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd30";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";

@@ -106,23 +106,30 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     edit = draft?.edit;
     suspended = draft?.suspended;
   }
-  function select(id, config) {
+  function select(id, config, hasPicture) {
     if (current !== id) {
       if (sheet) drafts.set(current, state());
-      restore(drafts.get(id));
+      restore(drafts.get(id) ?? config?.origin);
       calc.open = false;
       visible = hitAreas = raw = myStrikes = [];
     }
     sheet = config;
     current = id;
-    write.hidden = strike.hidden = tips.hidden = !sheet;
-    if (!sheet) tips.open = false;
-    calc.hidden = !sheet?.calculator;
-    if (calc.hidden) calc.open = false;
+    write.hidden = !sheet;
+    write.textContent = sheet?.overlay && hasPicture ? "Regn på bildet" : "Regn";
     removeLast.hidden = panel.hidden = cursor.hidden = true;
+    // A photograph opens with the usual drawing tools. Resume unfinished
+    // expressions when a pupil comes back after looking at another page.
+    return !!sheet && (!sheet.overlay || pending());
   }
   function switchMode(value) {
     mode = value;
+    const showTools = sheet && (!sheet.overlay || mode === "math" || mode === "strike");
+    tools.classList.toggle("math-tools", !!showTools);
+    strike.hidden = tips.hidden = !showTools;
+    if (!showTools) tips.open = false;
+    calc.hidden = !showTools || !sheet?.calculator;
+    if (calc.hidden) calc.open = false;
     target.hidden = true;
     panel.hidden = !sheet || mode !== "math";
     cursor.hidden = panel.hidden || tools.inert;
@@ -203,7 +210,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       return;
     }
     row = next;
-    left = undefined;
+    left = sheet?.origin?.left;
     paint();
     focus();
   }
@@ -305,7 +312,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     hitAreas = visible;
     const drawn = new Set(visible.filter(m => m.strike).map(strikeKey));
     myStrikes = raw.filter(m => m.kind === "math" && m.strike && mine(m) && drawn.has(strikeKey(m)));
-    removeLast.hidden = mode !== "strike" && !myStrikes.length;
+    removeLast.hidden = strike.hidden || (mode !== "strike" && !myStrikes.length);
     removeLast.disabled = !myStrikes.length || editing();
     lines = [];
     if (mode !== "math" || saving) return;
@@ -321,6 +328,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       const x = insertionX();
       showCaret(x + 6, row);
       if (x > 964) report("Linjen er full. Velg en ny linje.");
+      else if (sheet.overlay) report("Klikk der du vil regne. Skriv og trykk Enter.");
       else report(last.hidden ? "Klikk på tavlen og skriv f.eks. 1/2 + 2/3 =" : "Klikk på tavlen for å skrive eller rette.");
       return;
     }

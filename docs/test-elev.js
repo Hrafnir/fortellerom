@@ -1,4 +1,4 @@
-import { mathEditor } from "./kafe-regneverktoy.js?v=regn4";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd31";
 import { newSheet, pupilSheet, readSheets } from "./kafe-regneark.js";
 import { microphoneMeter } from "./kafe-lydspor.js?v=2";
 import {
@@ -12,7 +12,7 @@ import {
 import { isPage, newPage, orderedPages } from "./kafe-elevtavler.js?v=tavle1";
 import { recordingOptions } from "./kafe-settings.js";
 import { receiptTag } from "./kafe-status.js?v=kd30";
-import { makeBoard, drawBoard } from "./kafe-board.js?v=kd30";
+import { makeBoard, drawBoard } from "./kafe-board.js?v=kd31";
 import { imageAt } from "./kafe-store.js?v=kd30";
 import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd30";
 import { pupilDelivery } from "./kafe-elevlevering.js?v=kd30";
@@ -72,10 +72,16 @@ let images = [],
 const ownPages = [];
 const ownBackgrounds = () => [...ownImages, ...ownPages];
 
+// The teacher's prepared sheets alone determine calculator access,
+// including when pupils write maths on a photograph or a blank page.
+function calculatorAllowed() {
+  return !local || plan.images.some(i => i.sheet?.calculator);
+}
+
 function mathSheet(id) {
   const prepared = plan.images.find(i => i.id === id)?.sheet;
   if (!prepared && !pupilSheet(id)) return;
-  return { terms: prepared?.terms || [], calculator: !local || plan.images.some(i => i.sheet?.calculator) };
+  return { terms: prepared?.terms || [], calculator: calculatorAllowed() };
 }
 
 async function createPage(button, math = false, duplicate = false) {
@@ -435,11 +441,12 @@ function choose(id) {
   selectPicture(
     board,
     images.find((i) => i.id === id),
-    id, sheet,
+    id, sheet ?? { terms: [], calculator: calculatorAllowed(), overlay: true },
   );
   if (!groupDesk && !recorder) {
-    $("boardTools").hidden = !sheet;
-    if (sheet) board.start();
+    const available = !!sheet || !local;
+    $("boardTools").hidden = !available;
+    if (available) board.start();
     else board.stop();
   }
   if (changed && recorder?.state === "recording")

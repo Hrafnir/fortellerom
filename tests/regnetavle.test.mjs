@@ -96,6 +96,29 @@ test("math marks and per-pupil visibility survive local recording and verificati
   assert.equal(copy.people[0].tools.math, false);
 });
 
+test("Pythagoras on a photo stays with the picture and can be hidden independently of the drawing", async () => {
+  const sheet = "house";
+  const source = "x=sqrt(4^2+2^2)";
+  const formula = makeFormula(pen, [], { text: source, row: 500, left: 645, color: "#284da2" });
+  const line = { kind: "pen", image: sheet, color: "#284da2", t: 1, points: [[365,148,0],[365,370,500]] };
+  const mark = { ...formula, image: sheet, t: 2 };
+  const session = newSession("Taket");
+  session.images = [{ id: sheet, title: "Huset", blob: jpeg }];
+  session.duration = 6;
+  session.people = [{
+    id: "a", name: "A", offset: 0, end: 6, drawings: [line, mark],
+    history: [{t: 0, image: sheet}, {t: 3, image: null}, {t: 4, image: sheet}],
+    blob: new Blob(["film"], {type: "video/webm"}),
+  }];
+  const {people: [pupil]} = await decodeSession(await encodeCheckedSession(session));
+  assert.deepEqual(visibleMarks(pupil.drawings, sheet, 1.5), [line]);
+  assert.deepEqual(visibleMarks(pupil.drawings, null, 3), []);
+  assert.deepEqual(visibleMarks(pupil.drawings, sheet, 4), [line, mark]);
+  assert.deepEqual(visibleMarks(pupil.drawings, sheet, 4, {math: false}), [line]);
+  assert.equal(mathText(source), "x=√(4²+2²)");
+  assert.equal(calculate("sqrt(4^2+2^2)").toFixed(2), "4.47");
+});
+
 test("calculator uses Norwegian decimals, precedence, percentages, powers, angles and roots", () => {
   assert.equal(calculate("2,5+3·4−8÷2"), 10.5);
   assert.equal(calculate("2(3+4)"), 14);

@@ -382,7 +382,7 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
       end();
       const changed = image !== id;
       if(changed)objects.finish();
-      objects.sheet(!!sheet);
+      objects.sheet(!!sheet && !sheet.overlay);
       image = id;
       picture = url ? new Image() : null;
       if (picture) {
@@ -390,12 +390,11 @@ export function makeBoard(container, tools, { time, onMark, status, mathEditor, 
         picture.src = url;
       }
       if (math) {
-        math.select(id, sheet);
+        const startWriting = math.select(id, sheet, !!url);
         redo.hidden = false;
         undo.disabled = !active;
-        tools.classList.toggle("math-tools", !!sheet);
-        if (sheet && changed) setMode("math");
-        else if (!sheet && (mode === "math" || mode === "strike")) setMode("pen");
+        if (changed && startWriting) setMode("math");
+        else if ((changed || !sheet) && (mode === "math" || mode === "strike")) setMode("pen");
         else if (changed) setMode(mode);
         else if (active) math.switchMode(mode);
       }

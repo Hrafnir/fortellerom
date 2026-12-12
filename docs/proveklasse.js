@@ -1,5 +1,6 @@
 import { house, criteria } from "./prove-data.js?v=kd30";
-import { makeBoard } from "./kafe-board.js?v=kd30";
+import { makeBoard } from "./kafe-board.js?v=kd31";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd31";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();
@@ -127,13 +128,26 @@ $("ready").onclick = () => {
     }
     $("wait").hidden = true;
     $("board").hidden = false;
+    const start = performance.now();
     board = makeBoard($("demoStage"), $("demoTools"), {
-      time: () => 0,
+      mathEditor,
+      time: () => (performance.now() - start) / 1000,
       onMark: () => {},
       status: (t) => ($("message").textContent = t),
     });
-    $("house").onclick = () => board.setImage("house", picture);
-    $("blank").onclick = () => board.setImage(null, null);
+    const math = { terms: [], calculator: true };
+    const pages = [
+      // Start in the clear space to the right of the house, below a possible text note.
+      [$("house"), "house", picture, { ...math, overlay: true, origin: { left: 645, row: 500 } }],
+      [$("blank"), null, null, { ...math, overlay: true }],
+      [$("mathSheet"), "math-draft", null, math],
+    ];
+    for (const [button, id, url, config] of pages) {
+      button.onclick = () => {
+        for (const [item] of pages) item.setAttribute("aria-pressed", String(item === button));
+        board.setImage(id, url, config);
+      };
+    }
     $("house").click();
     board.start();
   };
@@ -144,4 +158,4 @@ $("deliver").onclick = () => {
   $("board").hidden = true;
   $("receipt").hidden = false;
 };
-view("task");
+view(location.hash === "#elev" ? "student" : "task");

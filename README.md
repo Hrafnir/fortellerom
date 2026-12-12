@@ -20,7 +20,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ### Første gang med Kafédialog
 
-[Prøv demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd30) uten lærernøkkel, kamera eller mikrofon. Se oppgaven, følg ti fiktive bord, prøv felles start og skriv på elevtavlen. Under **Vurder bord 8** kan du lytte til tre korte eksempelopptak med syntetisk tale. Demoklassen bruker et fast eksempel. Last ned prosjektet hvis du vil beholde vurderingen din.
+[Prøv demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd31) uten lærernøkkel, kamera eller mikrofon. Se oppgaven, følg ti fiktive bord, prøv felles start og skriv på elevtavlen. Under **Vurder bord 8** kan du lytte til tre korte eksempelopptak med syntetisk tale. Demoklassen bruker et fast eksempel. Last ned prosjektet hvis du vil beholde vurderingen din.
 
 1. Velg **Ny økt** på lærersiden. Øverst ser du hvordan elevene skal levere. Aktiver privat innlevering hvis oppgaven og bildene skal følge kodene. Velg fag og åpne vurderingskriteriene hvis du vil endre forslaget.
 2. Fordel elevene eller velg antall bord. Under **Del** kan du laste ned en `.kafemal` med oppgaven, bilder, redigerbare regnetavler og valgte kriterier. Klasseliste, koder, lærernøkkel, vurderinger og opptak følger ikke med. Sjekk selv at tekst og bilder kan deles. En kollega velger **Åpne oppgavemal** på sin lærerside og får et nytt oppsett.
@@ -37,12 +37,16 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ### Regnetavle
 
+[Åpne elevtavlen i demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd31#elev) og trykk **Jeg er klar**. Velg **Regn på bildet** under huset. Skriv `x^2 = 4^2 + 2^2`, trykk **Skift + Enter** og skriv `x = sqrt(20)`. Trykk Enter for å sette inn. Du kan også klikke der regnestykket skal stå.
+
+Velg **Regnetavle** over huset for å åpne et eget ruteark. **Huset**, **Ren tavle** og **Regnetavle** beholder hvert sitt innhold så lenge prøveøkten er åpen. I en vanlig elevøkt er **Regn på bildet** tilgjengelig under oppgavebilder, og **+ Regnetavle** lager et nytt ruteark.
+
 [Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd30). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
 
 **For læreren**
 
 - Velg **Ny økt → Oppgave → + Regnetavle**. Du kan også legge til tavler under hvert bord når du velger ulike oppgaver. Skriv oppgaven på tavlen eller legg ved en tom tavle. Legg til så mange tavler du trenger.
-- **Tillat kalkulator** er av som standard. Velger du det, får elevene kalkulator på regnetavlene i oppgaven, også på nye regnetavler de oppretter selv. Prøvesiden har alltid kalkulator. Valget styrer bare den innebygde kalkulatoren.
+- **Tillat kalkulator** er av som standard. Velger du det, får elevene kalkulator når de regner på bilder, på blanke tavler og på regnetavler i oppgaven. Prøvesiden har alltid kalkulator. Valget styrer bare den innebygde kalkulatoren.
 - Kontroller oppgaven under **Del**. Forberedte tavler og kalkulatorvalget følger med når du bruker privat innlevering eller deler en lokal bordfil. Korte, lokale koder alene har ingen oppgavedeling. Elevene kan fortsatt opprette regnetavler.
 - Lærerens utgangspunkt ligger fast under elevenes arbeid. Du kan se regnetrinnene i avspillingen og styre hvilke elevers regnestykker som vises under **Rediger film → Bildebytter og tavlebidrag**.
 
