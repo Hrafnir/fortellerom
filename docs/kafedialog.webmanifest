@@ -1,0 +1,37 @@
+{
+  "name": "Kafédialog",
+  "short_name": "Kafédialog",
+  "lang": "nb",
+  "description": "Åpne, vurder og rediger en samlet besvarelse fra ett bord.",
+  "start_url": "./kafe.html",
+  "scope": "./kafe.html",
+  "display": "standalone",
+  "theme_color": "#16463f",
+  "background_color": "#f4f6f2",
+  "icons": [
+    {
+      "src": "./assets/kafedialog-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "./assets/kafedialog-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./kafe.html?apne=prosjekt",
+      "accept": {
+        "application/x-kafeprosjekt": [
+          ".kafeprosjekt"
+        ]
+      },
+      "launch_type": "multiple-clients"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-new"
+  }
+}

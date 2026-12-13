@@ -680,6 +680,13 @@ export function setupRecordingBrowser(review) {
   }
   initial();
   return {
+    openFiles(inputFiles) {
+      if (busy || $("home").hidden) {
+        $("status").textContent = "En annen økt er i bruk. Åpne prosjektfilen i et nytt vindu.";
+        return;
+      }
+      return run(() => load(inputFiles));
+    },
     hasNext: session => !!nextTable() && !!returnTo && session.group === attempt?.tracks[0].session.group,
     next() {
       const next = nextTable();

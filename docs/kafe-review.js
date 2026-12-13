@@ -1,3 +1,4 @@
+import { copyProjectAddress, projectContents } from "./kafe-prosjekt.js?v=kd40";
 import { filmklipp, filmRanges, usableClip } from "./filmklipp.js?v=kd38";
 import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
 import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd38";
@@ -655,14 +656,19 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     );
   const dialog = $("projectDialog"), projectName = $("projectName");
   const safeName = text => text.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").trim().replace(/\.kafeprosjekt$/i, "");
+  $("copyAddress").onclick = copyProjectAddress;
   $("saveArchive").onclick = () => {
     if (exporting || closed) return;
     pause();
-    const videos = s.people.filter(p => p.blob?.size);
-    const bytes = [...videos, ...s.images].reduce((total, item) => total + (item.blob?.size || 0), 0);
-    $("projectSummary").textContent = videos.length + " opptak · " + clock(s.duration) +
-      " · ca. " + Math.max(1, Math.round(bytes / 1e6)) + " MB" +
-      (videos.length < s.people.length ? " · " + (s.people.length - videos.length) + " mangler opptak" : "");
+    const { names, count, bytes, warning } = projectContents(s);
+    $("projectSummary").textContent = count + " elevopptak · " + clock(s.duration) +
+      " · ca. " + Math.max(1, Math.round(bytes / 1e6)) + " MB";
+    $("projectNames").textContent = names;
+    $("projectWarning").hidden = !warning;
+    $("projectWarning").textContent = warning;
+    $("projectAddress").hidden = true;
+    $("addressStatus").textContent = "";
+    $("projectShare").open = false;
     $("projectStatus").textContent = "";
     const date = new Date(s.created).toLocaleDateString("sv-SE");
     projectName.value = safeName(s.title) + " - " + date;
@@ -688,7 +694,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       downloadBlob(file, filename + ".kafeprosjekt");
       durable = Math.max(durable, revision);
       dialog.close();
-      status("Nedlasting startet. Åpne filen via «Åpne lærerprosjekt» i Kafédialog. Den inneholder private vurderinger.");
+      status("Nedlasting startet. Del .kafeprosjekt-filen med en lærer som skal ha innsyn. Åpne den med dobbeltklikk i installert app eller «Åpne lærerprosjekt» på nettsiden.");
     } catch (e) {
       $("projectStatus").textContent = "Kunne ikke lagre prosjektet. " + e.message;
     } finally {

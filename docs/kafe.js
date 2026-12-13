@@ -1,13 +1,14 @@
+import { acceptProjects, installHelp } from "./kafe-prosjekt.js?v=kd40";
 import { progressText } from "./kafe-vurdering.js?v=fag1";
 import { roundLabel } from "./kafe-samle.js?v=kd39";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd39";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd40";
 import { copyLibrary } from "./kafe-elevfil.js?v=kd39";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js?v=kd39";
 import { joinStudent } from "./kafe-student.js?v=kd39";
-import { openReview } from "./kafe-review.js?v=kd39";
+import { openReview } from "./kafe-review.js?v=kd40";
 import {
   listSessions,
   restore,
@@ -170,6 +171,10 @@ $("deskBrowser").hidden = liveRoom;
 if (validCode(code)) $("joinCode").value = formatCode(code);
 const browser = liveRoom || demo ? null : setupRecordingBrowser(review);
 if (!demo) home();
+if (browser) {
+  installHelp();
+  acceptProjects(window.launchQueue, files => browser.openFiles(files), status);
+}
 
 if (demo) {
   // A projected example must not briefly show real pupil names on the way in.

@@ -130,10 +130,27 @@
   #reviewPlayer .transport button, #reviewPlayer #speed { height: 33px; min-height: 33px; padding: 3px 6px; }
 }
 
-#projectDialog { color: var(--ink); width: min(94vw, 510px); border: 1px solid var(--line); border-radius: 16px; padding: clamp(16px, 3vw, 26px); }
+#projectDialog { color: var(--ink); width: min(94vw, 560px); max-height: 92dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; padding: clamp(16px, 3vw, 26px); }
 #projectDialog::backdrop { background: #062f28a6; }
 #projectDialog p { margin-block: 12px; font-size: .95rem; }
 #projectDialog .actions { justify-content: end; }
 #projectDialog #projectStatus { color: #743615; }
+#projectDialog .project-contents {
+  display: grid;
+  gap: .2rem;
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  background: #e5f2e7;
+  color: #1b4a3e;
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+#projectSummary { font-size: .92rem; }
+#projectShare { margin-top: .9rem; }
+#projectAddress { margin-top: .5rem; width: 100%; }
+#projectDialog #addressStatus { color: #184e42; font-size: .88rem; }
+#projectDialog .actions { margin-top: 1.2rem; }
+#projectDialog .actions button { flex-shrink: 0; }
+#projectDialog p:empty { display: none; }
 #assessmentPane .all-notes { flex-direction: row; accent-color: var(--accent); }
 #reviewPlayer.expanded .screen-speaker { color: white; }
