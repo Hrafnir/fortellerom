@@ -33,6 +33,9 @@
 #review .pin:hover { scale: 1.5; }
 #review .shortcut-help, #assessmentPane details { font-size: .84rem; color: var(--muted); }
 #review summary { cursor: pointer; color: var(--ink); font-weight: 650; }
+#review .switcher button[aria-pressed=true] { background: #164d40; color: white; border-color: #164d40; }
+#assessFromFilm { margin-top: .7rem; width: 100%; color: #15483b; background: #e5f3ec; border-color: #9ac5b4; }
+#assessFromFilm:hover { background: #d1ecdb; }
 #reviewPlayer #screenNotes { display: none; }
 #reviewPlayer.expanded #screenNotes { display: inline-flex; }
 #reviewPlayer.expanded #assessmentPane {

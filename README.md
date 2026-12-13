@@ -46,7 +46,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ### Flytt tavla og finn igjen arbeidet
 
-[Prøv på regnetavla](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#regnetavle) · [Se et opptak](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#demo)
+[Prøv på regnetavla](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#regnetavle) · [Se et opptak](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#demo)
 
 - Velg **Hånd** eller trykk **H** utenfor skrivefelt. Dra bildet eller tavla til siden for å finne ledig plass. Trykk **H** igjen for å fortsette med forrige verktøy. **Til start** henter fram det opprinnelige utsnittet.
 - **Finn på tavla** viser områder med arbeid. Når flere sitter ved samme tavle, kan du velge **Følg** og navnet på en medelev. Velg ditt eget verktøy for å arbeide videre uavhengig.
@@ -128,11 +128,11 @@ Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra e
 ### Vurder og del et redigerbart lærerprosjekt
 
 1. Velg **Åpne opptak eller prosjekt**. Velg klasse-ZIP, mappe eller elevfiler. Velg bord, runde og hvilke opptak du vil ha med.
-2. Trykk **mellomrom** for å spille av eller pause, også etter å ha valgt elev eller vurderingsnivå. I et tekstfelt skriver tasten et vanlig mellomrom. I **Vurdering** kan du bytte mikrofon, justere lyden og endre avspillingshastigheten. Velg **Lydspor** for å hoppe til et tidspunkt i et elevspor. Eldre opptak har ikke alltid lydkurver.
+2. Trykk **mellomrom** for å spille av eller pause, også etter å ha valgt elev eller vurderingsnivå. I et tekstfelt skriver tasten et vanlig mellomrom. Velg **Elevvurdering** eller trykk **V** for å gå rett til **Notater**, **Kriterier** og **Tilbakemelding** for valgt elev. Dette fungerer også i fullskjerm og fra **Rediger film**. I **Elevvurdering** kan du bytte mikrofon, justere lyden og endre avspillingshastigheten. Velg **Lydspor** for å hoppe til et tidspunkt i et elevspor. Eldre opptak har ikke alltid lydkurver.
 3. Skriv et notat eller lag et bokmerke. Notatet knyttes til eleven og tidspunktet da du begynte å skrive. Trykk på tidspunktet for å høre de fem foregående sekundene. Kladder følger eleven selv når du bytter mikrofon. Bruk **Kriterier**, **Tilbakemelding** og **Ferdig vurdert** for hver elev.
 4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
 5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
-6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
 7. Nettleseren lagrer arbeidet lokalt. For å dele en ferdig film uten vurderinger, velg **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
 ### Dele et bord med en kollega
@@ -141,11 +141,11 @@ Sjekk navnene i **Lagre prosjekt**. Prosjektfilen har kontrollsum og er uten pas
 
 **Dobbeltklikk uten installasjon** passer når en kollega skal åpne besvarelsen rett i nettleseren. Velg dette under **Lagre prosjekt**. Den nedlastede HTML-filen inneholder hele prosjektet og blir omtrent en tredel større. Last ned filen fra skolens delingsløsning før du åpner den. Dobbeltklikk og velg **Åpne i Chrome**. Hvis en annen nettleser starter, velg **Åpne med → Google Chrome** på filen. Kafédialog åpner prosjektet i en ny fane. Du trenger nett for å hente nettsiden. Selve besvarelsen overføres lokalt mellom fanene.
 
-**Vanlig prosjektfil (.kafeprosjekt)** tar mindre plass. For å åpne den med dobbeltklikk, installer [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#installer) i Chrome én gang. Dobbeltklikk på filen, gi tilgang hvis Chrome ber om det og velg **Åpne i Chrome** eller **Åpne her**. På Mac kan du velge **Vis info → Åpne med → Kafédialog → Endre alle** hvis filtypen ikke er koblet til appen.
+**Vanlig prosjektfil (.kafeprosjekt)** tar mindre plass. For å åpne den med dobbeltklikk, installer [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#installer) i Chrome én gang. Dobbeltklikk på filen, gi tilgang hvis Chrome ber om det og velg **Åpne i Chrome** eller **Åpne her**. På Mac kan du velge **Vis info → Åpne med → Kafédialog → Endre alle** hvis filtypen ikke er koblet til appen.
 
-Åpne bare HTML-filer fra avsendere du stoler på. Du kan også dra begge filtypene inn på [åpningssiden](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#samle) eller velge **Åpne lærerprosjekt**. Da leses prosjektet uten at kode fra HTML-filen kjøres.
+Åpne bare HTML-filer fra avsendere du stoler på. Du kan også dra begge filtypene inn på [åpningssiden](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#samle) eller velge **Åpne lærerprosjekt**. Da leses prosjektet uten at kode fra HTML-filen kjøres.
 
-[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
+[Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
 ### Gjennomgå opptak fra et bord
 
@@ -169,7 +169,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 ## Klasseøkt for ti kafébord
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#samle)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html) · [Privat innlevering](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#samle)
 
 ### Automatisk innlevering med Supabase
 
@@ -239,7 +239,7 @@ Velg **Har du fått en oppgavekode eller en bordfil?** på elevsiden. Prøv med 
 
 Eleven får også lokal kopi ved klasseopptak med server og ved opptak i enkeltrom. Ved brudd i serverleveringen kan læreren samle disse elevfilene på samme måte. Serverkvitteringen gjelder serverkopien. Lokal nettleserlagring kan forsvinne når nettleserdata tømmes. Den nedlastede filen kan åpnes på en annen maskin.
 
-[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd41#samle)
+[Ta opp med bordfil](https://hrafnir.github.io/fortellerom/test-elev.html?lokal) · [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#samle)
 
 ### Tidligere klasseøkter på ChatGPT Sites
 

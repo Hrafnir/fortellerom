@@ -57,7 +57,7 @@ function gainControls(people, render, save) {
   };
 }
 
-function setupFullscreen() {
+function setupFullscreen(isEditing, switchMode) {
   const root = $("reviewPlayer");
   const button = $("fullscreen");
   const events = new AbortController();
@@ -65,11 +65,20 @@ function setupFullscreen() {
   const pane = $("assessmentPane");
   const parent = pane.parentElement;
   const toggle = $("screenNotes");
+  let returnToFilm = false;
   function notes(open) {
     root.classList.toggle("notes-open", open);
     toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = !open ? "Elevvurdering" : returnToFilm ? "Tilbake til film" : "Skjul vurdering";
   }
-  toggle.onclick = () => notes(!root.classList.contains("notes-open"));
+  toggle.onclick = () => {
+    const open = !root.classList.contains("notes-open");
+    // The mode switcher is outside the fullscreen element and cannot receive clicks.
+    if (open) returnToFilm = isEditing();
+    if (returnToFilm) switchMode(!open);
+    notes(open);
+    if (open) pane.scrollTop = 0;
+  };
   let expanded = false;
   function show(value) {
     if (value === expanded) return;
@@ -123,7 +132,7 @@ function setupFullscreen() {
   };
 }
 
-export function setupPlayer(session, { current, selectSpeaker, commit, pause, render, save }) {
+export function setupPlayer(session, { current, selectSpeaker, commit, pause, render, save, switchMode }) {
   let layout, showGain, editing;
   const mode = $("layoutMode");
   const boards = $("boardChoice");
@@ -295,5 +304,5 @@ export function setupPlayer(session, { current, selectSpeaker, commit, pause, re
     openSizes(false);
     configure();
   }
-  return { display, setMode, close: setupFullscreen() };
+  return { display, setMode, close: setupFullscreen(() => editing, switchMode) };
 }

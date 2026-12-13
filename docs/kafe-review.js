@@ -12,7 +12,7 @@ import {
   storeImported,
 } from "./kafe-store.js?v=kd39";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd39";
+import { setupPlayer } from "./kafe-player.js?v=kd42";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
 import { makeStage } from "./kafe-stage.js?v=kd39";
 import { reviewNavigation } from "./kafe-utsyn.js?v=kd39";
@@ -67,7 +67,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   }
   const resumeFilm = s.project?.editing;
   s.project ||= { editing: false, filmPosition: null };
-  const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save: () => save(true) });
+  const player = setupPlayer(s, { current, selectSpeaker, commit, pause, render, save: () => save(true), switchMode: setMode });
   const navigation = reviewNavigation(canvas, render);
   const stage = makeStage(
     s,
@@ -578,7 +578,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     $("assessMode").setAttribute("aria-pressed", String(!editing));
     $("editMode").setAttribute("aria-pressed", String(editing));
     $("assessment").hidden = $("reviewProgress").hidden = editing;
-    $("screenNotes").hidden = $("noteMarkers").hidden = editing;
+    $("noteMarkers").hidden = editing;
     $("editHint").hidden = !editing;
     $("speakerHeading").textContent = editing ? "Mikrofon i filmen" : "Velg elev";
     for (const details of $("review").querySelectorAll(".review-tools")) details.hidden = !editing;
@@ -588,7 +588,22 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     lastShot = null;
     render(true);
   }
-  $("assessMode").onclick = () => setMode(false);
+  function showAssessment() {
+    const root = $("reviewPlayer");
+    if (root.classList.contains("expanded")) {
+      if (!root.classList.contains("notes-open")) $("screenNotes").click();
+      $("assessmentPane").scrollTop = 0;
+    } else {
+      if (editing) setMode(false);
+      // On narrow screens the panel is below the whole player.
+      const pane = $("assessmentPane");
+      const { top } = pane.getBoundingClientRect();
+      if (top < 0 || top > window.innerHeight / 2)
+        pane.scrollIntoView({ block: "start" });
+    }
+    $("assessment").querySelector('.switcher [aria-pressed="true"]').focus({ preventScroll: true });
+  }
+  $("assessMode").onclick = $("assessFromFilm").onclick = showAssessment;
   $("editMode").onclick = () => setMode(true);
   function keydown(e) {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
@@ -607,6 +622,11 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       if (e.target.matches("input:not([type=range]):not([type=button])")) return;
       e.preventDefault();
       if (!e.repeat) $("play").click();
+      return;
+    }
+    if (key === "v" && !e.target.closest("input:not([type=range]),select")) {
+      e.preventDefault();
+      if (!e.repeat) showAssessment();
       return;
     }
     if (e.target.closest("input,select")) return;
