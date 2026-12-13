@@ -1,6 +1,6 @@
 import { placementOf, readPlacement } from "./kafe-kort.js?v=kd34";
-import { sheetPhoto, sheetSettings } from "./kafe-bakgrunn.js?v=kd34";
-import { grid } from "./kafe-regning.js?v=kd34";
+import { sheetPhoto, sheetSettings } from "./kafe-bakgrunn.js?v=kd36";
+import { grid } from "./kafe-regning.js?v=kd36";
 import { prepareImage } from "./kafe-room.js";
 
 // Keep a normal JPEG for playback, printing and older clients. A small JPEG

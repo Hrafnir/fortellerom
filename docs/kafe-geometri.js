@@ -33,14 +33,19 @@ export function validGeometry(m) {
     )
       return false;
   }
-  if (m.square !== undefined && (!segment(m) || ![0, 1, 2, -1, -2].includes(m.square))) return false;
+  if (m.square !== undefined) {
+    if (m.form === "angle") {
+      if (m.square !== 0 && m.square !== 1) return false;
+    } else if (!segment(m) || ![0, 1, 2, -1, -2].includes(m.square)) return false;
+  }
   if (m.notes !== undefined) {
     if (!m.notes || typeof m.notes !== "object" || Array.isArray(m.notes)) return false;
     const n = sideCount(m);
     for (const [key, value] of Object.entries(m.notes)) {
       if (typeof value !== "string" || value.length > 36 || /[\u0000-\u001f\u007f]/.test(value))
         return false;
-      if (key === "name" && !n) continue;
+      if (key === "name" && !segment(m)) continue;
+      if (key === "grader" && m.form === "angle") continue;
       if (
         !/^[vp](?:0|[1-9]\d?)$/.test(key) ||
         Number(key.slice(1)) >= (segment(m) && key[0] === "p" ? 2 : n)
@@ -149,6 +154,68 @@ export function angleAt(vertex, first, last) {
   };
 }
 
+// Pick the actual edge, not the filled area. Keep the click position to
+// disambiguate the four angles at a crossing or the two at a T-junction.
+export function sideAt(marks, cursor, tolerance = 13) {
+  const [x, y] = pixel(cursor);
+  let best;
+  for (const m of marks) {
+    if (m.kind !== "shape" || m.card || !sideCount(m)) continue;
+    const vertices = endpoints(m);
+    for (let i = 0; i < sideCount(m); i++) {
+      const a = vertices[i],
+        b = vertices[(i + 1) % vertices.length];
+      const [u, v] = pixel(a),
+        dx = b[0] - u,
+        dy = b[1] * ratio - v;
+      const length = dx * dx + dy * dy;
+      if (length < 16) continue;
+      const t = clamp(((x - u) * dx + (y - v) * dy) / length, 0, 1);
+      const d = Math.hypot(x - u - t * dx, y - v - t * dy);
+      if (d <= tolerance) {
+        best = { a, b, t, index: i, object: m.object };
+        tolerance = d;
+      }
+    }
+  }
+  return best;
+}
+
+// Intersect finite sides in board space. Distances and angles still use
+// the physical aspect ratio. Small rounding errors are allowed at joins.
+export function angleBetween(first, second) {
+  const vector = ({ a, b }) => [b[0] - a[0], b[1] - a[1]];
+  const cross = ([x, y], [u, v]) => x * v - y * u;
+  const u = vector(first),
+    v = vector(second);
+  const delta = vector({ a: first.a, b: second.a });
+  const determinant = cross(u, v);
+  if (!determinant) return;
+  const t = cross(delta, v) / determinant,
+    s = cross(delta, u) / determinant;
+  function ray({ a, b, t: click }, at) {
+    const n = distance(a, b);
+    if (at * n < -3 || (1 - at) * n < -3) return;
+    if (at * n < 4) return b;
+    if ((1 - at) * n < 4) return a;
+    return click < at ? a : b;
+  }
+  const a = ray(first, t),
+    b = ray(second, s);
+  if (!a || !b) return;
+  const vertex = [first.a[0] + t * u[0], first.a[1] + t * u[1]];
+  const arc = angleAt(vertex, a, b);
+  if (!arc || arc.sweep === 180) return;
+  return { x: Math.round(vertex[0]), y: Math.round(vertex[1]), ...arc };
+}
+
+export const squareAngle = (m) => (m.square === undefined ? m.sweep === 90 : m.square === 1);
+export function angleLabel(m) {
+  const value = m.notes?.grader?.trim() || measure(m);
+  const degrees = /^[+-]?\d+(?:[.,]\d+)?$/.test(value) ? value.replace(".", ",") + "°" : value;
+  return [m.notes?.name, m.degrees === false ? "" : degrees].filter(Boolean).join(" · ");
+}
+
 export function measure(m) {
   return String(m.sweep).replace(".", ",") + "°";
 }
@@ -156,7 +223,7 @@ export function measure(m) {
 // Labels are stored on the shape and placed in upright screen coordinates
 // after rotation. This also handles a flipped segment or a resized polygon.
 function label(ctx, value, x, y, color) {
-  if (!value?.trim()) return;
+  if (!value?.trim() || x < -135 || x > 1135 || y < -14 || y > 1000 * ratio + 14) return;
   ctx.save();
   ctx.font = "600 19px system-ui, sans-serif";
   ctx.textAlign = "center";
@@ -198,13 +265,23 @@ export function drawGeometry(ctx, m, chosen) {
     const a = m.angle * rad,
       b = a + m.sweep * rad,
       mid = (a + b) / 2;
-    if (m.sweep === 90) square(ctx, [cx, cy], a, 1, r * 0.7);
+    if (squareAngle(m)) square(ctx, [cx, cy], a, 1, r * 0.7);
     else {
       ctx.beginPath();
       ctx.arc(cx, cy, r, a, b);
       ctx.stroke();
     }
-    const name = [notes.name, m.degrees === false ? "" : measure(m)].filter(Boolean).join(" · ");
+    if (chosen) {
+      ctx.save();
+      ctx.strokeStyle = "#19735a";
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 7, a, b);
+      ctx.stroke();
+      ctx.restore();
+    }
+    const name = angleLabel(m);
     const d = Math.min(185, Math.max(r + 24, 21 / Math.sin((m.sweep * rad) / 2)) + 5 * name.length);
     label(ctx, name, cx + d * Math.cos(mid), cy + d * Math.sin(mid), m.color);
   } else if (m.form === "point") {
@@ -224,7 +301,7 @@ export function drawGeometry(ctx, m, chosen) {
       Math.min(23, Math.hypot(u - x, v - y) * 0.35),
     );
   }
-  if (!points.length) label(ctx, notes.name, cx, cy, m.color);
+  if (!marker(m)) label(ctx, notes.name, cx, cy, m.color);
   for (let i = 0; i < points.length; i++) {
     const [x, y] = points[i],
       [u, v] = points[(i + 1) % points.length];
@@ -245,7 +322,7 @@ export function drawGeometry(ctx, m, chosen) {
       my + side * offset * Math.sin(normal),
       m.color,
     );
-    if (chosen && (segment(m) || marker(m))) {
+    if (chosen && (segment(m) || m.form === "point")) {
       ctx.beginPath();
       ctx.strokeStyle = "#19735a";
       ctx.lineWidth = 2;

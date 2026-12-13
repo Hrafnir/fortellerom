@@ -51,6 +51,7 @@
 }
 .math-tools button[aria-pressed=true] { color: #fff; background: var(--accent); border-color: var(--accent); }
 .math-line, .math-symbols { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.math-line button { white-space: nowrap; }
 .math-line .math-last { padding: 2px 6px; min-height: 28px; text-decoration: underline; color: var(--accent); }
 .math-tools .math-editing { background: #e6f4ed; border-color: #2b846f; }
 .math-line .math-info { flex: 1 1 12rem; }
@@ -137,7 +138,32 @@
 .calc-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
 .calc-keys button:nth-child(6n+4):not(:nth-child(4)) { background: #e0efe8; }
 .calc-keys button:last-child { grid-column: span 5; }
-.calc-use { margin-top: 7px; width: 100%; }
+.math-tools .calc-body .calc-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  margin: 4px 0 9px;
+  gap: 5px;
+}
+.calc-body .calc-actions button { margin: 0; flex-wrap: wrap; gap: 3px; }
+.calc-body .calc-actions .calc-round { background: #e6f3e7; }
+.calc-body .calc-actions .calc-round strong { min-width: 100%; }
+.calc-body .calc-actions .calc-round strong:empty { display: none; }
+@media (min-width: 720px) {
+  .board-dock .math-tools .calc-body {
+    width: min(100%, 642px);
+    display: grid;
+    grid-template-columns: 1fr 1.3fr;
+    gap: 4px 16px;
+    align-content: start;
+    grid-template-rows: auto auto 1fr;
+  }
+  .calc-body .calc-keys { grid-area: 1 / 2 / 4 / 3; }
+  .math-tools .calc-body .calc-actions { grid-template-columns: 1fr; align-content: start; }
+  .board-dock .math-tools .calc-body input { min-width: 0; }
+  .board-dock:has(.calc-panel[open]) { max-height: min(540px, 75dvh); }
+}
+.calc-round strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.calc-body output { overflow-wrap: anywhere; }
 @media(max-width:700px) {
   .sheet-dialog { padding: 12px; width: 98vw; }
   .math-panel .math-info { flex-basis: 100%; }
@@ -254,6 +280,27 @@ body:has(.board-expanded) { overflow: hidden; }
   .board-status:empty { display:none; }
   .board-expand { margin-left: auto; }
   .board-dock .math-info { flex-basis: 100%; }
+  .board-dock .math-line { gap: 4px; }
+  .board-dock .math-line button { font-size: .81rem; padding-inline: 6px; }
   .board-dock .math-symbols { display: grid; grid-template-columns: repeat(auto-fit, minmax(33px,1fr)); }
   .board-dock .math-symbols button:first-child { grid-column: span 2; }
+}
+@media (max-width: 650px) and (orientation: portrait) {
+  .board-expanded .board-dock:has(.math-panel:not([hidden])) { max-height: 58dvh; }
+}
+
+/* Distinguish persistent options from the neighbouring one-off actions. */
+.board-dock .math-line :is(.math-align, .math-grid)::before {
+  content: "";
+  display: inline-block;
+  width: .9em;
+  height: .9em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+}
+.board-dock .math-line :is(.math-align, .math-grid)[aria-pressed=true]::before {
+  content: "✓" / "";
+  line-height: .9;
+  color: #174638;
+  background: #d7f7ce;
 }

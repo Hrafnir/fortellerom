@@ -6,7 +6,7 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
 import { el, icon } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=kd35";
+import { setupDelivery } from "./klasse-levering.js?v=kd36";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";
@@ -198,7 +198,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("conversationClass").classList.toggle("local-only", !set.cloud);
     $("classCodeDisplay").textContent = set.classCode;
     // Keep classroom codes in the URL fragment, never send names or room keys.
-    const reviewLink = "./kafe.html?v=kd35#samle/" + set.classCode;
+    const reviewLink = "./kafe.html?v=kd36#samle/" + set.classCode;
     $("reviewDownloads").href = reviewLink;
     $("conversationSets").replaceChildren(
       ...visible.map((item) => new Option(setLabel(item), item.id)),

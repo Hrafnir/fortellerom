@@ -1,8 +1,8 @@
 import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd34";
-import { house, criteria } from "./prove-data.js?v=kd34";
-import { makeBoard } from "./kafe-board.js?v=kd34";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd34";
+import { house, criteria } from "./prove-data.js?v=kd36";
+import { makeBoard } from "./kafe-board.js?v=kd36";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd36";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();
@@ -114,7 +114,7 @@ function tables() {
     action(
       "Alle har levert. Du kan øve på vurdering med tre korte eksempelopptak.",
       "Vurder bord 8",
-      () => (location.href = "./kafe.html?v=kd35#demo"),
+      () => (location.href = "./kafe.html?v=kd36#demo"),
     );
   else if (count)
     action("Alt i orden her.", "Vis neste bord som trenger deg", () => {
@@ -150,7 +150,7 @@ $("ready").onclick = () => {
     const math = { terms: [], calculator: true };
     const pages = [
       // Start in the clear space to the right of the house, below a possible text note.
-      [$("house"), "house", picture, { ...math, overlay: true, origin: { left: 645, row: 500 } }],
+      [$("house"), "house", picture, { ...math, overlay: true, grid: true, origin: { left: 645, row: 500 } }],
       [$("blank"), null, null, { ...math, overlay: true }],
       [$("mathSheet"), "math-draft", null, math],
       [

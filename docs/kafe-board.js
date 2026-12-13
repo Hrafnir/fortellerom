@@ -1,14 +1,14 @@
 import { home, viewAt, clampView, placed, inView, sourceOf } from "./kafe-plan.js?v=kd34";
-import { boardNavigator } from "./kafe-navigasjon.js?v=kd34";
+import { boardNavigator } from "./kafe-navigasjon.js?v=kd36";
 import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
 import { boardView } from "./kafe-tavlevisning.js?v=kd33";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd34";
-import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd34";
-import { objectEditor } from "./kafe-objektverktoy.js?v=kd34";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd36";
+import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd36";
+import { objectEditor } from "./kafe-objektverktoy.js?v=kd36";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd34";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd36";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -192,8 +192,8 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     hint,
     peerChoices,
   );
-  const marks = [],
-    muted = new Set(),
+  let marks = [], localPage = false, localLaser;
+  const muted = new Set(),
     controls = new Map();
   let viewport = home, nav, backdrop;
   let image = null,
@@ -224,18 +224,19 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     continueBelow: dy => remember({x:viewport.x,y:viewport.y+dy}),
     undo: () => undo.click(), redo: () => redo.click(),
     add: mark => add({ ...mark, image, t: time() }),
-    async capture() {
-      const source = picture;
-      if (source) await source.decode();
-      if (source !== picture) return;
-      const copy = document.createElement("canvas");
-      copy.width = canvas.width;
-      copy.height = canvas.height;
-      const layers = peers.filter(p => !muted.has(p.id));
-      drawBoardLayers(copy.getContext("2d"), picture, [...layers, { drawings: marks }], image, time(),null,viewport);
-      return new Promise(resolve => copy.toBlob(resolve, "image/png"));
-    },
+    capture,
   });
+  async function capture() {
+    const source = picture;
+    if (source) await source.decode();
+    if (source !== picture) return;
+    const copy = document.createElement("canvas");
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    const layers = peers.filter(p => !muted.has(p.id));
+    drawBoardLayers(copy.getContext("2d"), picture, [...layers, { drawings: marks }], image, time(), null, viewport);
+    return new Promise(resolve => copy.toBlob(resolve, "image/png"));
+  }
   const cards = cardEditor({ canvas, tools, hint, paint, setMode, viewport:()=>viewport,
     record: mark => add({ ...mark, image, t: time() }),
   });
@@ -290,7 +291,13 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       const label = typing ? p.name + (p.writing.kind==="shape" ? " · flytter …" : " · skriver …") : p.name;
       if (name.textContent !== label) name.textContent = label;
     }
-    if (glowing && active) animation = requestAnimationFrame(paint);
+    if (localLaser) {
+      const seconds = performance.now() / 1000;
+      if (seconds < localLaser.t + laserLifetime && active)
+        laserPoint(ctx, inView(localLaser, viewport), seconds, canvas.width, canvas.height);
+      else localLaser = null;
+    }
+    if ((glowing || localLaser) && active) animation = requestAnimationFrame(paint);
     else if (active) {
       // A peer's clock can be slightly ahead of this browser.
       const next = Math.min(
@@ -411,7 +418,11 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       return;
     }
     if (mode === "laser") {
-      add({ kind: "laser", image, t, x, y });
+      // Standalone pages have no recording clock. Never save a pointer in a file.
+      if (localPage) {
+        localLaser = placed({ kind: "laser", image, t: performance.now() / 1000, x, y }, viewport);
+        paint();
+      } else add({ kind: "laser", image, t, x, y });
       return;
     }
     stroke = { kind: "pen", image, t, color: color.value, points: [[x, y, 0]] };
@@ -435,6 +446,9 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     objects.end(click.up);
     end();
   }
+  canvas.addEventListener("keydown", () => {
+    if (mode === "shape" && pendingClick?.up) finishClick();
+  }, true);
   function targetAt(x, y) {
     const obj = objects.pick(x,y);
     if (obj && mode !== "pick") return obj;
@@ -473,6 +487,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     if (!target) return begin(e,x,y);
     e.preventDefault();
     canvas.setPointerCapture(e.pointerId);
+    if (mode === "shape") canvas.focus({ preventScroll: true });
     pendingClick = { down: e, x, y, target };
   };
   canvas.ondblclick = (e) => {
@@ -549,6 +564,14 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
   paint();
   return {
     setPeers,
+    capture,
+    finishPage() {
+      nav.end();
+      finishClick();
+      end();
+      objects.finish();
+      if (math && !math.finish()) throw Error("Fullfør regnestykket eller avbryt med Esc først.");
+    },
     // Copy only my visible, editable work. Other pupils retain their own visibility controls.
     copyMarks() {
       finishClick();
@@ -583,14 +606,21 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       paint();
       return { canvas: copy, marks: visible, terms: fixedTerms(ctx, visible) };
     },
-    setImage(id, url, sheet) {
+    setImage(id, url, sheet, pageMarks) {
       nav.end();
       finishClick();
       end();
       const changed = image !== id;
       if(changed)objects.finish();
+      // Recordings share one timeline. An independent document keeps editable
+      // history on each page, even if two pages have the same background.
+      if (pageMarks) {
+        localPage = true;
+        marks = pageMarks;
+        localLaser = null;
+      }
       cards.select(sheet?.placement);
-      objects.sheet(!!sheet && !sheet.overlay);
+      objects.sheet(!!sheet && (!sheet.overlay || !!sheet.grid));
       image = id;
       if(changed) {
         nav.reset();
@@ -600,7 +630,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       nav.areas(participants());
       picture = url ? new Image() : null;
       if (picture) {
-        picture.kafeSheet=!!sheet && !sheet.overlay;
+        picture.kafeSheet=!!sheet && (!sheet.overlay || !!sheet.grid);
         picture.kafeBackdrop=backdrop;
         picture.onload = paint;
         picture.src = url;

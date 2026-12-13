@@ -1,4 +1,4 @@
-import { newSession } from "./kafe-store.js?v=kd34";
+import { newSession } from "./kafe-store.js?v=kd36";
 import { newAssessment } from "./kafe-vurdering.js?v=fag1";
 
 export const criteria = [
@@ -21,10 +21,7 @@ export function house(canvas) {
     ctx.stroke();
   };
   const ink = "#205348";
-  box(0, 0, 960, 540, "#fbfdfc");
-  ctx.strokeStyle = "#e4eee7";
-  for (let x = 0; x < 960; x += 24) line(x, 0, x, 540);
-  for (let y = 0; y < 540; y += 24) line(0, y, 960, y);
+  // Transparent background. The board paints one continuous grid behind the house.
   ctx.strokeStyle = ink;
   ctx.lineWidth = 3;
   box(110, 200, 480, 240, "#c3e4d6");
@@ -62,7 +59,7 @@ export async function exampleSession() {
   s.duration = 18;
   s.task = "Finn arealet av veggen. Lytt til Siri, Noah og Maja. Bytt mikrofon ved 0:06 og 0:12.";
   const blob = await new Promise((resolve) => house(document.createElement("canvas")).toBlob(resolve));
-  s.images = [{ id: "house", title: "Husveggen", blob }];
+  s.images = [{ id: "regne-hus", title: "Husveggen", blob }];
   const examples = ["Rektangel + trekant", "8 · 4 = 32 m²", "32 + 8 = 40 m²"];
   s.people = await Promise.all(
     ["Siri", "Noah", "Maja"].map(async (name, i) => {
@@ -75,7 +72,7 @@ export async function exampleSession() {
         offset: 0,
         end: 18,
         syncAt: 0,
-        history: [{ t: 0, image: "house" }],
+        history: [{ t: 0, image: "regne-hus" }],
         drawings: [
           {
             kind: "text",
@@ -84,7 +81,7 @@ export async function exampleSession() {
             y: 230 + 165 * i,
             text: examples[i],
             color: "#234880",
-            image: "house",
+            image: "regne-hus",
           },
         ],
       };
@@ -92,14 +89,14 @@ export async function exampleSession() {
   );
   // Follow Siri out to the working area, then back to the original image.
   // The calculation remains available via "Finn arbeid" after she returns.
-  const right = { image: "house", ox: 920, color: "#234880" };
+  const right = { image: "regne-hus", ox: 920, color: "#234880" };
   s.people[0].drawings.push(
-    { kind: "view", image: "house", t: 3, x: right.ox, y: 0, ms: 600 },
+    { kind: "view", image: "regne-hus", t: 3, x: right.ox, y: 0, ms: 600 },
     { ...right, kind: "text", t: 3.1, x: 350, y: 170, text: "Trekanten på toppen" },
     { ...right, kind: "pen", t: 3.2, points: [[255,550,0],[505,328,120],[755,550,240],[255,550,360]] },
     { ...right, kind: "pen", t: 3.6, points: [[505,328,0],[505,550,100]] },
     { ...right, kind: "text", t: 3.7, x: 350, y: 670, text: "8 m · 2 m ÷ 2 = 8 m²" },
-    { kind: "view", image: "house", t: 5.5, x: 0, y: 0, ms: 500 },
+    { kind: "view", image: "regne-hus", t: 5.5, x: 0, y: 0, ms: 500 },
   );
   s.assessment = newAssessment(s);
   let selected = criteria;

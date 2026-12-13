@@ -14,9 +14,9 @@ import {
   saveMeta,
   saveChunk,
   storeImported,
-} from "./kafe-store.js?v=kd34";
+} from "./kafe-store.js?v=kd36";
 import { recordingOptions, videoRate } from "./kafe-settings.js";
-import { validMark, maxMarks } from "./kafe-ink.js?v=kd34";
+import { validMark, maxMarks } from "./kafe-ink.js?v=kd36";
 const $ = (id) => document.getElementById(id);
 export function hostRoom(title, status, onReview) {
   if (!window.MediaRecorder)

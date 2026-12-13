@@ -1,7 +1,7 @@
 import { el } from "./view.js";
-import { makeBoard } from "./kafe-board.js?v=kd34";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd34";
-import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd35";
+import { makeBoard } from "./kafe-board.js?v=kd36";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd36";
+import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd36";
 
 function prepareSheet(previous, allowed, save) {
   const dialog = el("dialog", "sheet-dialog");
@@ -10,7 +10,7 @@ function prepareSheet(previous, allowed, save) {
     '<button type="button" class="subtle">Avbryt</button></div>' +
     '<p>Skriv starten på oppgaven, eller gi elevene en tom tavle. De kan regne videre sammen.</p>' +
     '<div class="picture-stage"></div><div class="board-tools"></div>' +
-    '<div class="sheet-footer"><label><input type="checkbox"> Tillat kalkulator på regnetavlene i oppgaven</label>' +
+    '<div class="sheet-footer"><label><input type="checkbox"> La elevene bruke kalkulator i oppgaven</label>' +
     '<button type="button" class="primary"></button></div><div role="alert"></div>';
   const check = dialog.querySelector("input");
   check.checked = allowed;
@@ -21,7 +21,8 @@ function prepareSheet(previous, allowed, save) {
     time: () => 0, status: text => { message.textContent = text; }, onMark: () => {},
     draft: previous?.marks || [], mathEditor,
   });
-  board.setImage("math-draft", null, { terms: [], calculator: false });
+  // The checkbox controls pupil access, independently of the teacher's own tools.
+  board.setImage("math-draft", null, { terms: [], calculator: true });
   board.start();
   submit.onclick = async () => {
     submit.disabled = true;

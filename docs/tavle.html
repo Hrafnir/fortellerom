@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f3f6f2" />
+  <title>Tavle · Fortellerom</title>
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./kafe.css" />
+  <link rel="stylesheet" href="./kafe-3.css?v=kd36" />
+  <link rel="stylesheet" href="./kafe-regne.css?v=kd36" />
+  <link rel="stylesheet" href="./kafe-geometri.css?v=kd36" />
+  <link rel="stylesheet" href="./tavle.css?v=kd36" />
+  <script type="module" src="./tavle.js?v=kd36"></script>
+</head>
+<body>
+  <header>
+    <a href="./?v=kd36" class="home" aria-label="Til forsiden" title="Til forsiden"><img src="./assets/logo.svg" width="36" height="36" alt="" />Tavle</a>
+    <div class="notebook">
+      <input id="title" aria-label="Navn på tavla" title="Gi tavla et navn" maxlength="200" placeholder="Min tavle" />
+      <span id="draftStatus" role="status">Åpner tavla …</span>
+    </div>
+    <nav aria-label="Tavlefil">
+      <button id="new" data-icon="file" title="Start med en ny tavle">Ny</button>
+      <button id="open" data-icon="folder" title="Åpne en redigerbar .tavle-fil">Åpne</button>
+      <button id="png" data-icon="image" title="Lagre utsnittet som PNG-bilde">PNG</button>
+      <button id="save" class="primary" data-icon="download" title="Lagre alle sidene i én redigerbar .tavle-fil">Lagre fil</button>
+    </nav>
+  </header>
+  <main>
+    <div class="sheets">
+      <nav id="pages" aria-label="Sider"></nav>
+      <details id="manage">
+        <summary title="Valg for siden" aria-label="Valg for siden">•••</summary>
+        <div>
+          <button id="rename" data-icon="pencil">Endre sidenavn</button>
+          <button id="duplicate" data-icon="copy">Dupliser siden</button>
+          <button id="remove" data-icon="trash">Slett siden</button>
+        </div>
+      </details>
+      <nav class="page-add" aria-label="Legg til side">
+        <button id="math" data-icon="plus">Regnetavle</button>
+        <button id="blank" data-icon="plus">Blank tavle</button>
+        <button id="image" data-icon="image" title="Legg til ett eller flere bilder som egne sider">Legg til bilde</button>
+      </nav>
+    </div>
+    <section id="work" aria-label="Arbeidsflate"></section>
+    <p class="tip">Trykk Enter for å lagre en regnelinje. Du kan dra inn bilder eller lime dem inn. Bruk <kbd>H</kbd> for å flytte tavla. <strong>Lagre fil</strong> tar med alle sidene.</p>
+    <input id="projectFile" type="file" accept=".tavle" hidden />
+    <input id="imageFiles" type="file" accept="image/*" multiple hidden />
+  </main>
+  <div id="message" role="alert" hidden></div>
+  <noscript>Slå på JavaScript for å bruke tavla.</noscript>
+</body>
+</html>

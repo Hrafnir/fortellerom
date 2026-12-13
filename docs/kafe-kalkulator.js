@@ -62,33 +62,49 @@ export function calculate(source, degrees = true) {
   return Number(value.toPrecision(13));
 }
 
+// Round the decimal representation (including 1.005), keep trailing zeroes
+// and use the same minus sign as the formula editor.
+const twoDecimals = new Intl.NumberFormat("nb-NO", {
+  minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false,
+});
+export function roundedAnswer(value) {
+  const digits = twoDecimals.format(Math.abs(value));
+  return value < 0 && digits !== "0,00" ? "-" + digits : digits;
+}
+
 export function calculator(insert) {
   const root = el("details", "calc-panel");
   root.innerHTML = '<summary>Kalkulator</summary><div class="calc-body">' +
     '<input type="text" maxlength="180" autocomplete="off" spellcheck="false" placeholder="f.eks. 2 · (3 + 4)" aria-label="Regn ut">' +
-    '<output aria-live="polite"></output><div class="calc-keys"></div>' +
-    '<button type="button" class="calc-use" disabled>Sett inn svar</button></div>';
+    '<output aria-live="polite"></output><div class="calc-actions">' +
+    '<button type="button" class="calc-use" disabled>Sett inn svar</button>' +
+    '<button type="button" class="calc-round" disabled>Sett inn med to desimaler <strong></strong></button></div><div class="calc-keys"></div></div>';
   const input = root.querySelector("input"), output = root.querySelector("output");
   const keys = root.querySelector(".calc-keys"), use = root.querySelector(".calc-use");
+  const round = root.querySelector(".calc-round"), preview = round.querySelector("strong");
   let result, degrees = true;
   function show(strict) {
     result = "";
+    preview.textContent = "";
     try {
-      result = String(calculate(input.value, degrees)).replace(".", ",");
+      const value = calculate(input.value, degrees);
+      result = String(value).replace(".", ",");
+      preview.textContent = roundedAnswer(value);
       output.textContent = "= " + result;
     } catch (e) { output.textContent = strict ? e.message : "…"; }
-    use.disabled = !result;
+    round.disabled = use.disabled = !result;
   }
   function solve() {
     show(true);
     if (result) { input.value = result; input.select(); }
   }
-  use.onclick = () => {
-    if (result) {
-      root.open = false;
-      insert(result);
-    }
-  };
+  function apply(answer) {
+    if (!answer) return;
+    root.open = false;
+    insert(answer);
+  }
+  use.onclick = () => apply(result);
+  round.onclick = () => apply(preview.textContent);
   input.oninput = () => show(false);
   input.onkeydown = e => {
     if (e.key === "Enter" || e.key === "=") { e.preventDefault(); solve(); }

@@ -1,5 +1,5 @@
 import { validCard } from "./kafe-kort.js?v=kd34";
-import { drawGeometry, marker, segment, validGeometry } from "./kafe-geometri.js?v=kd32";
+import { drawGeometry, marker, segment, validGeometry } from "./kafe-geometri.js?v=kd36";
 
 // Coordinates use the same 0–1000 axes as the pen. One immutable revision
 // per change lets seeking, projects and per-pupil undo share the same model.
@@ -158,10 +158,7 @@ export function objectAt(marks, x, y, pad = 15) {
   }
   return found;
 }
-export function gridPosition(x, y, view = {x: 0, y: 0}) {
-  const snap = (v, origin, step) => Math.min(1000, Math.max(0, Math.round((v + origin) / step) * step - origin));
-  return [snap(x, view.x, 25), snap(y, view.y, 40)];
-}
+export { gridPosition } from "./kafe-ruter.js?v=kd36";
 export function polygon(points) {
   const xs = points.map((p) => p[0]),
     ys = points.map((p) => p[1]);

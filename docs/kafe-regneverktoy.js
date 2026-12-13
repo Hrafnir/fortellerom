@@ -1,13 +1,17 @@
-import { inView, placed, onScreen } from "./kafe-plan.js?v=kd34";
+import { home, inView, placed, onScreen } from "./kafe-plan.js?v=kd34";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
-import { calculator } from "./kafe-kalkulator.js";
-import { factorAt, halfLine, layoutMath, makeFormula, nearestRow, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd34";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd34";
+import { calculator } from "./kafe-kalkulator.js?v=kd36";
+import { equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd36";
+import { operationBar } from "./kafe-formel.js?v=kd36";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd36";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow }) {
   const panel = el("div", "math-panel");
   panel.innerHTML = '<div class="math-line">' +
+    '<button type="button" class="math-align" aria-pressed="false" title="Still likhetstegnene under hverandre når du trykker Enter">Juster =</button>' +
+    '<button type="button" class="math-operation" title="Vis hva du gjør på begge sider av ligningen"><span aria-hidden="true">│</span> Føring</button>' +
+    '<button type="button" class="math-grid" aria-pressed="false" title="Fest starten på regnestykket til nærmeste rutekryss">Fest til ruter</button>' +
     '<span class="math-info" role="status"></span>' +
     '<button type="button" class="math-last subtle" hidden>Endre siste</button>' +
     '<button type="button" class="math-repeat" hidden>Bruk linjen over</button>' +
@@ -28,6 +32,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   const input = cursor.querySelector("input"), info = panel.querySelector(".math-info");
   const submit = panel.querySelector(".math-commit"), cancel = panel.querySelector(".math-cancel");
   const repeat = panel.querySelector(".math-repeat");
+  const align = panel.querySelector(".math-align"), operation = panel.querySelector(".math-operation");
+  const snap = panel.querySelector(".math-grid");
   const linebreak = panel.querySelector(".math-linebreak"), last = panel.querySelector(".math-last");
   const write = el("button", "math-start", "Regn"), strike = el("button", "", "Stryk");
   const removeLast = el("button", "math-unstrike", "Angre stryking");
@@ -35,7 +41,9 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   removeLast.title = "Fjern din siste synlige stryking på denne tavlen";
   write.type = strike.type = removeLast.type = "button";
   const drafts = new Map();
-  let current, mode, sheet, row = rows[0], left, edit, suspended;
+  let current, mode, sheet, row = rows[0], left, edit, suspended, equalAt;
+  let aligning = false, snapping = false;
+  const gridView = () => snapping && !snap.hidden ? viewport?.() ?? home : undefined;
   let fullRow, redoInput = false;
   let raw = [], visible = [], hitAreas = [], myStrikes = [];
   let lines = [], preferred, dragAnchor, saving = false;
@@ -63,6 +71,27 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     preferred = undefined;
     paint();
   }
+  align.onclick = () => {
+    aligning = !aligning;
+    align.setAttribute("aria-pressed", aligning);
+    paint();
+    focus();
+  };
+  snap.onclick = () => {
+    snapping = !snapping;
+    snap.setAttribute("aria-pressed", snapping);
+    paint();
+    focus();
+  };
+  operation.onclick = () => {
+    // Append to the whole expression even if the caret is in a fraction.
+    if (!pending()) startEdit(lastOnRow());
+    if (!input.value.trim()) return;
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+    if (input.value.includes(operationBar)) focus();
+    else insert(operationBar);
+  };
   const symbols = panel.querySelector(".math-symbols");
   for (const key of ["/", "+", "−", "·", "÷", "=", "(", ")", "x", "²", "a²", "b²", "c²", "^", "√", "π", "%", "±", "≤", "≥", "⇒", "⇔"]) {
     const b = el("button", "", key === "/" ? "Brøk /" : key);
@@ -80,7 +109,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     '<p><strong>Stryk en parentes</strong> · Skriv (x-4)/(x+2)(x-4). Velg «Stryk» og trykk på (x−4) i telleren og i nevneren. Trykk igjen for å fjerne en strek, eller velg «Angre stryking» for å fjerne din siste.</p>' +
     '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
     '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
-    '<p><strong>Ligninger</strong> · Skriv 2x + 3 = 11 og trykk Enter. Skriv neste trinn rett under, eller velg «Bruk linjen over» for å endre en kopi. Bruk ^ for potenser.</p>' +
+    '<p><strong>Ligninger</strong> · Slå på «Juster =» for å stille likhetstegnene under hverandre. Skriv 2x−4=x+15, velg «Føring» og skriv −x+4. Trykk Enter og skriv 2x−x=15+4. «Bruk linjen over» kopierer ligningen uten føringen.</p>' +
+    '<p><strong>Ruter</strong> · «Fest til ruter» plasserer starten av hver linje på rutenettet. Med «Juster =» følger likhetstegnet kolonnen over.</p>' +
     '<button type="button">Last ned tavlen som bilde</button>';
   const saveImage = tips.querySelector("button");
   saveImage.onclick = async () => {
@@ -100,7 +130,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   tools.append(calc, tips);
 
   function state() {
-    return { text: input.value, row, left, edit, suspended, preferred,
+    return { text: input.value, row, left, edit, suspended, preferred, equalAt,
       selection: [input.selectionStart, input.selectionEnd, input.selectionDirection] };
   }
   function restore(draft) {
@@ -111,6 +141,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     preferred = draft?.preferred;
     row = draft?.row ?? rows[0];
     left = draft?.left;
+    equalAt = draft?.equalAt;
     edit = draft?.edit;
     suspended = draft?.suspended;
   }
@@ -122,6 +153,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       visible = hitAreas = raw = myStrikes = [];
     }
     sheet = config;
+    snap.hidden = !sheet || (sheet.overlay && !sheet.grid);
     current = id;
     write.hidden = !sheet;
     write.textContent = sheet?.overlay && hasPicture ? "Regn på bildet" : "Regn";
@@ -152,6 +184,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   function lastFormula() {
     return raw.findLast(m => m.kind === "math" && m.formula && mine(m) && onScreen(m));
   }
+  function lastOnRow() {
+    if (left != null) return;
+    return visible.findLast(m => m.y === row && m.group && mine(m.group))?.group;
+  }
   function startEdit(mark, span) {
     if (!mark) return;
     if (edit !== mark) {
@@ -179,14 +215,16 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
   function exitEdit() {
     if (suspended) restore(suspended);
-    else restore({ row, left });
+    else restore({ row, left, equalAt });
     paint();
     focus();
   }
   last.onclick = () => startEdit(lastFormula());
   cancel.onclick = exitEdit;
   function compose(preview) {
-    const formula = makeFormula(ctx, visible, { text: input.value, row, left, color: color.value, edit, preview });
+    const targetColumn = aligning ? (edit ? equalColumn(ctx, edit) : equalAt) : undefined;
+    const formula = makeFormula(ctx, visible, { text: input.value, row, left: draftLeft(), color: color.value,
+      edit, preview, equalAt: targetColumn, gridView: gridView() });
     if (!preview && !validMath(placed(formula))) throw Error("Sjekk regnestykket eller del det opp.");
     const updated = edit ? raw.map(m => m === edit ? formula : m) : [...raw, formula];
     const layout = layoutMath(ctx, updated);
@@ -207,7 +245,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       }
       // After «Sett inn», append to the same row. Cancelling, on the
       // other hand, keeps the exact column the pupil had selected.
-      if (!edit) left = undefined;
+      if (!edit) left = equalAt = undefined;
       exitEdit();
       return true;
     } catch (e) {
@@ -220,13 +258,19 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     return commit() && (!pending() || commit());
   }
   function nextLine() {
-    const start = left ?? visible.find(m => m.y === row && m.group && mine(m.group))?.x ?? insertionX();
+    let start = left ?? visible.find(m => m.y === row && m.group && mine(m.group))?.x ?? insertionX();
+    const writing = pending();
     if (!commit()) return;
+    // The committed origin can differ from the draft when the left side
+    // changes width. Continue from the actual row, including after panning.
+    const saved = writing && lastFormula();
+    if (saved && !saved.after) start = saved.x;
     const first = visible.find(m => m.y === row && m.x === start && m.group && mine(m.group));
-    const next = nextMathRow(visible, row, start, first?.group.w);
+    equalAt = equalColumn(ctx, first?.group);
+    const next = nextMathRow(visible, row, start, first?.group.w, false, gridView());
     if (!next && continueBelow && first && row >= 700) {
       if (!continueBelow(row-500)) return;
-      const more = nextMathRow(visible,500,start,first.group.w);
+      const more = nextMathRow(visible, 500, start, first.group.w, false, gridView());
       row = more ?? 500;
       left = start;
       if (!more) fullRow=row;
@@ -256,7 +300,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     for (const m of visible) {
       if (m.y === y && m.group?.after === parts.at(-1).formula && mine(m.group)) parts.push(m.group);
     }
-    const source = parts.map(m => m.source).join(" ");
+    const source = parts.map(m => m.source).join(" ").split(operationBar)[0].trimEnd();
     if (source.length <= input.maxLength) return source;
   }
   repeat.onclick = () => {
@@ -328,7 +372,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       if (other) move(other, e.shiftKey ? anchor() : other.at);
       else if (!pending() && step < 0 && lastFormula()) startEdit(lastFormula());
       else if (!pending()) {
-        const next = step > 0 ? nextMathRow(visible, row, left ?? 24) : rows[rows.indexOf(row) - 1];
+        const next = step > 0 ? nextMathRow(visible, row, draftLeft() ?? 24, 40, false, gridView()) :
+          mathRows(gridView()).findLast(y => y < row);
         if (!next) return;
         row = next;
         paint();
@@ -358,9 +403,14 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     ctx.stroke();
     ctx.restore();
   }
+  function draftLeft() {
+    const view = gridView();
+    if (!view || edit || (left == null && visible.some(m => !m.strike && m.y === row))) return left;
+    return mathOrigin((left ?? 24) + 6, row, view).left;
+  }
   function insertionX() {
     if (edit) return visible.find(m => m.group === edit)?.x ?? edit.x;
-    return left ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
+    return draftLeft() ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
   }
   function writing(text, x, y = row) {
     if (edit && text === edit.source) return null;
@@ -378,15 +428,20 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     removeLast.disabled = !myStrikes.length || editing();
     lines = [];
     if (mode !== "math" || saving) return;
+    // A pan can leave the original cursor between grid lines. Never move
+    // an existing formula while editing it or appending to the same row.
+    const view = gridView();
+    if (view && !edit && !lastOnRow()) row = mathOrigin(0, row, view).row;
     last.hidden = pending() || !lastFormula();
     cancel.hidden = !pending();
     linebreak.hidden = !!edit;
     repeat.hidden = !lineAbove();
+    operation.disabled = !input.value.trim() && (editing() || !lastOnRow());
     submit.disabled = !input.value.trim();
     const title = edit ? "Lagre endring" : "Sett inn";
     if (submit.textContent !== title) submit.textContent = title;
     panel.classList.toggle("math-editing", !!edit);
-    cursor.classList.toggle("math-empty", !pending() && row === rows[0] && left == null && !visible.length);
+    cursor.classList.toggle("math-empty", !pending() && left == null && !visible.length && row === mathRows(view)[0]);
     if (!pending()) {
       const x = insertionX();
       showCaret(x + 6, row);
@@ -405,7 +460,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       const pos = caretPosition(lines, activeEnd(), preferred);
       if (!pos) throw Error("Fullfør regnestykket på tavlen.");
       showCaret(pos.x, pos.y);
-      report(edit ? "Enter lagrer endringen. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
+      report(input.value.trimEnd().endsWith(operationBar) ? "Skriv hva du gjør på begge sider, f.eks. −x+4." :
+        edit ? "Enter lagrer endringen. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
       return { layout, writing: writing(formula.source, active[0].x, formula.y), outline: () => {
         outline(active[0].x, formula.y, formula.w, !edit, halfLine(active.some(m => m.lower)));
         highlight(ctx, lines, input.selectionStart, input.selectionEnd);
@@ -498,8 +554,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       return;
     }
     fullRow = undefined;
-    row = nearestRow(y);
-    left = Math.max(4, Math.min(944, x - 6));
+    equalAt = undefined;
+    ({ row, left } = mathOrigin(x, y, gridView()));
     preferred = undefined;
     paint();
     focus();

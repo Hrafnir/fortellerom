@@ -130,6 +130,25 @@ footer a:hover {
   background: #dff3da;
   transform: translateY(-2px);
 }
+.open-board {
+  min-height: 44px;
+  gap: .42em;
+}
+.open-board:hover {
+  color: #13745c;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.open-board span:last-child { display: none; }
+@media (max-width: 530px) {
+  .open-board span:last-child { display: inline; }
+  .open-board span:first-of-type { display: none; }
+  header nav:has(.open-board) { gap: 12px; }
+}
+@media (max-width: 395px) {
+  .open-board .icon, header .demo .icon { display: none; }
+  header nav .demo { padding: .65em .8em; }
+}
 .short {
   display: none;
 }

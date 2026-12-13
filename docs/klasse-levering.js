@@ -1,6 +1,6 @@
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
 import { downloadSubmission, teacherCall } from "./kafe-sky.js?v=sky3";
-import { publishTasks } from "./kafe-oppgaver.js?v=kd35";
+import { publishTasks } from "./kafe-oppgaver.js?v=kd36";
 import { sizeText } from "./klasse-api.js";
 import {
   credential,

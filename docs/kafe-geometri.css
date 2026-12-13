@@ -1,0 +1,53 @@
+.board-tools button.geo-grid,
+.board-tools .geometry-fields button:is(.geo-arc, .geo-square) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.board-tools button.geo-grid::before {
+  content: "";
+  border: 1px solid currentColor;
+  width: 1em;
+  height: 1em;
+  background:
+    linear-gradient(currentColor 1px, transparent 1px) center / 33% 33%,
+    linear-gradient(90deg, currentColor 1px, transparent 1px) center / 33% 33%;
+}
+.board-tools button.geo-grid::after {
+  content: "Av";
+  font-size: 0.8em;
+  padding: 0.15em 0.42em;
+  background: #ebefee;
+  border-radius: 0.35em;
+  color: #425d56;
+}
+.board-tools button.geo-grid[aria-pressed="true"]::after {
+  content: "På";
+  color: #0c4439;
+  background: #bbf9c4;
+}
+.board-tools .geometry-fields :is(.geo-arc, .geo-square)::before {
+  content: "";
+  height: 0.72em;
+  width: 0.72em;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+.board-tools .geometry-fields .geo-arc::before {
+  border-top-right-radius: 100%;
+}
+
+.board-tools .geo-hint {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #15483c;
+  padding: 0.3em 0.5em;
+}
+
+.board-tools .geo-notice {
+  padding: 0.3em 0.6em;
+  border-radius: 0.5em;
+  background: #fff0c1;
+  color: #653f13;
+  font-size: 0.85rem;
+}

@@ -7,10 +7,14 @@ import {
   linePrefix,
   localPoint,
   papers,
-} from "./kafe-objekt.js?v=kd34";
+} from "./kafe-objekt.js?v=kd36";
 import { el } from "./view.js";
+import { gridX, gridY } from "./kafe-ruter.js?v=kd36";
 import {
   angleAt,
+  angleBetween,
+  sideAt,
+  squareAngle,
   constrainLine,
   distance,
   endpoints,
@@ -18,8 +22,8 @@ import {
   marker,
   nearestAnchor,
   segment,
-} from "./kafe-geometri.js?v=kd32";
-import { geometryPanel } from "./kafe-geometriverktoy.js?v=kd32";
+} from "./kafe-geometri.js?v=kd36";
+import { geometryPanel, guides } from "./kafe-geometriverktoy.js?v=kd36";
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 function sized(form, dx, dy, x, y) {
@@ -52,7 +56,7 @@ export function objectEditor({
   record,
   viewport,
 }) {
-  const gridPosition = (x, y) => pointOnGrid(x, y, viewport?.());
+  const gridPosition = (x, y, maxX, maxY) => pointOnGrid(x, y, viewport?.(), maxX, maxY);
   const container = canvas.parentElement;
   container.classList.add("object-stage");
   function button(title, handler, parent) {
@@ -68,12 +72,24 @@ export function objectEditor({
   const text = button("Tekstboks", () => setMode("box"));
   const shape = button("Geometri ▾", () => setMode(mode === "shape" ? "pick" : "shape"));
   const mapTool = button("Tankekart", () => setMode("map"));
+  const snapEnabled = { math: true, plain: false };
+  const sheetType = () => (math ? "math" : "plain");
+  const snapping = () => snapEnabled[sheetType()];
   const snap = button("Fest til rutenett", () => {
-    snap.setAttribute("aria-pressed", String(!snapping()));
+    snapEnabled[sheetType()] = !snapping();
+    hover = null;
+    showSnap();
+    paint();
+    if (typing) field.focus({ preventScroll: true });
+    else focusCanvas();
   });
-  snap.hidden = true;
-  snap.setAttribute("aria-pressed", "true");
-  const snapping = () => math && snap.getAttribute("aria-pressed") === "true";
+  snap.className = "geo-grid";
+  snap.title = "Fest til rutenett. Hold Alt for å tegne fritt.";
+  function showSnap() {
+    snap.hidden = pickingSides() || !["shape", "pick", "map", "box"].includes(mode);
+    snap.setAttribute("aria-pressed", String(snapping()));
+  }
+  const focusCanvas = () => canvas.focus({ preventScroll: true });
   const shapes = el("div", "object-bar"),
     bar = el("div", "object-bar");
   const field = el("textarea", "board-editor");
@@ -83,7 +99,11 @@ export function objectEditor({
   field.setAttribute("aria-label", "Rediger tekst på tavlen");
   container.append(field);
   hint.before(shapes, bar);
-  let hover;
+  let hover, firstSide, hoverSide;
+  let bySides = true,
+    pendingLabel = "";
+  const pickingSides = () => mode === "shape" && form === "angle" && bySides;
+  const nameKey = () => (segment({ form }) ? "v0" : "name");
   let form = "line",
     mode = "pen",
     selected,
@@ -105,6 +125,21 @@ export function objectEditor({
     );
     buttons.push([b, id]);
   }
+  const angleMode = el("select");
+  angleMode.setAttribute("aria-label", "Tegn vinkel med");
+  angleMode.add(new Option("To sider", "sides"));
+  angleMode.add(new Option("Tre punkter", "points"));
+  angleMode.onchange = () => {
+    bySides = angleMode.value === "sides";
+    setMode("shape");
+    focusCanvas();
+  };
+  const angleHint = el("span", "geo-hint");
+  angleHint.setAttribute("role", "status");
+  shapes.append(angleMode, angleHint);
+  function anglePrompt(message) {
+    angleHint.textContent = hint.textContent = message;
+  }
   const direction = el("select");
   direction.setAttribute("aria-label", "Linjeretning");
   for (const [value, label] of Object.entries({
@@ -120,15 +155,17 @@ export function objectEditor({
     () => selected,
     change,
     paint,
-    () => {
-      form = "line";
+    (next) => {
+      form = next;
       setMode("shape");
+      focusCanvas();
     },
+    focusCanvas,
   );
   function snapAt(x, y, e, skip) {
     if (e.altKey) return [x, y];
     const anchor = nearestAnchor(anchors(), [x, y], skip);
-    if (anchor?.every(n => n >= 0 && n <= 1000)) return anchor;
+    if (anchor?.every((n) => n >= 0 && n <= 1000)) return anchor;
     return snapping() ? gridPosition(x, y) : [x, y];
   }
   function place(extra) {
@@ -142,6 +179,7 @@ export function objectEditor({
       angle: 0,
       flip: false,
       reverse: false,
+      ...(pendingLabel && { notes: { [nameKey()]: pendingLabel } }),
       ...extra,
     };
     if (!record(item)) return;
@@ -154,6 +192,7 @@ export function objectEditor({
     selected = { ...item };
     display();
     paint();
+    focusCanvas();
   }
   const closePoly = button(
     "Lukk formen",
@@ -163,22 +202,7 @@ export function objectEditor({
         hint.textContent = "Marker minst tre forskjellige hjørner.";
         return;
       }
-      const item = {
-        ...box,
-        object: crypto.randomUUID(),
-        kind: "shape",
-        color: color.value,
-        form: "polygon",
-        angle: 0,
-        flip: false,
-        reverse: false,
-      };
-      if (!record(item)) return;
-      vertices = [];
-      setMode("pick");
-      selected = item;
-      display();
-      paint();
+      place(box);
     },
     shapes,
   );
@@ -186,7 +210,10 @@ export function objectEditor({
     "Angre hjørne",
     () => {
       vertices.pop();
+      if (!vertices.length) pendingLabel = "";
+      firstSide = null;
       display();
+      focusCanvas();
       paint();
     },
     shapes,
@@ -304,13 +331,20 @@ export function objectEditor({
     shapes.hidden = mode !== "shape";
     choose.hidden = false;
     mapTool.setAttribute("aria-pressed", String(mode === "map"));
-    snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
+    showSnap();
     closePoly.hidden = form !== "polygon";
-    undoPoly.hidden = form !== "polygon" && !vertices.length;
+    undoPoly.hidden = form !== "polygon" && !vertices.length && !firstSide;
+    undoPoly.textContent = firstSide
+      ? "Angre side"
+      : form === "polygon"
+        ? "Angre hjørne"
+        : "Angre punkt";
+    angleMode.hidden = form !== "angle";
+    angleHint.hidden = !pickingSides();
     direction.hidden = !segment({ form });
     geometry.display(selected);
     closePoly.disabled = vertices.length < 3;
-    undoPoly.disabled = !vertices.length;
+    undoPoly.disabled = !vertices.length && !firstSide;
     for (const [b, id] of buttons) b.setAttribute("aria-pressed", String(form === id));
     bar.hidden = !selected;
     field.hidden = !typing;
@@ -335,7 +369,7 @@ export function objectEditor({
     else if (mode === "box")
       hint.textContent = "Klikk der du vil skrive, eller i en tekstboks du har laget.";
     else if (mode === "shape")
-      hint.textContent = "Dra på tavlen for å tegne en figur. Du kan også trykke én gang.";
+      hint.textContent = "Dra for å tegne en figur. Skriv direkte for å gi den et navn.";
     if (mode === "map" && !typing)
       hint.textContent = parent
         ? "Klikk for å skrive en ny gren, eller velg en annen tekstboks for å koble dem sammen."
@@ -344,22 +378,28 @@ export function objectEditor({
       hint.textContent = "Klikk på hjørnene i rekkefølge og velg «Lukk formen».";
     if (mode === "shape" && segment({ form }))
       hint.textContent = vertices.length
-        ? "Klikk på sluttpunktet. Esc avbryter."
-        : "Dra en linje eller klikk på to punkter. Nesten rette linjer rettes opp. Hold Skift for loddrett eller vannrett.";
+        ? "Klikk på sluttpunktet. Du kan skrive navn eller mål mens du tegner."
+        : "Dra eller klikk på to punkter. Skriv navn eller mål direkte. Hold Skift for loddrett eller vannrett.";
     if (mode === "shape" && form === "point")
       hint.textContent = "Klikk der punktet skal stå. Skriv et navn i feltet for punktet.";
-    if (mode === "shape" && form === "angle")
+    if (pickingSides())
+      anglePrompt(firstSide ? "2 av 2 · Velg neste side" : "1 av 2 · Velg en linje eller side");
+    else if (mode === "shape" && form === "angle")
       hint.textContent = [
         "1 av 3 · Klikk i hjørnet der vinkelen skal stå.",
         "2 av 3 · Klikk på den første siden.",
         "3 av 3 · Klikk på den andre siden.",
       ][vertices.length];
     if (segment(selected))
-      hint.textContent = mode === "shape"
-        ? "Tegn neste linje, eller dobbeltklikk på en linje for å flytte den. Esc avslutter."
-        : "Dra i endepunktene eller flytt hele linjen. Skriv navn og mål i feltene over.";
+      hint.textContent =
+        mode === "shape"
+          ? "Skriv navn eller mål direkte, eller tegn neste linje. Dobbeltklikk for å flytte. Esc avslutter."
+          : "Dra i endepunktene eller flytt hele linjen. Skriv navn og mål i feltene over.";
     if (selected?.form === "angle")
-      hint.textContent = "Gradtallet gjelder tegningen. Skjul det for å markere en ukjent vinkel.";
+      hint.textContent =
+        squareAngle(selected) && selected.sweep !== 90
+          ? "Kvadrat markerer rett vinkel. Sidene i tegningen står ikke vinkelrett på hverandre."
+          : "Skriv et eget gradtall, la feltet stå tomt for å vise målet fra tegningen, eller skjul grader.";
     if (selected?.form === "point")
       hint.textContent = "Gi punktet et navn eller dra det til riktig sted.";
     position();
@@ -384,6 +424,8 @@ export function objectEditor({
       else push();
     }
     vertices = [];
+    pendingLabel = "";
+    firstSide = hoverSide = hover = null;
     parent = null;
     reset();
     display();
@@ -461,8 +503,10 @@ export function objectEditor({
     field.focus({ preventScroll: true });
   }
   function transition(next) {
-    hover = null;
-    if (typing) finish();
+    firstSide = hoverSide = hover = null;
+    pendingLabel = "";
+    if (typing || (!drag && selected?.kind === "shape" && selected.notes !== original()?.notes))
+      finish();
     reset();
     vertices = [];
     parent = null;
@@ -472,6 +516,9 @@ export function objectEditor({
   function pick(x, y) {
     const pad = clamp(10000 / (canvas.clientWidth || 1000), 14, 26);
     return objectAt(mine(), x, y, pad);
+  }
+  function pickSide(x, y) {
+    return sideAt(anchors(), [x, y], clamp(10000 / (canvas.clientWidth || 1000), 12, 24));
   }
   function selectObject(item) {
     setMode("pick");
@@ -484,11 +531,31 @@ export function objectEditor({
     if (!["pick", "box", "shape", "map"].includes(mode)) return false;
     e.preventDefault();
     if (typing) finish();
+    if (mode === "shape" || mode === "pick") focusCanvas();
+    if (pickingSides()) {
+      const side = pickSide(x, y);
+      if (!side) anglePrompt("Klikk nærmere linjen.");
+      else if (!firstSide) {
+        firstSide = side;
+        hoverSide = null;
+        display();
+        paint();
+      } else {
+        const angle = angleBetween(firstSide, side);
+        if (angle && [angle.x, angle.y].every((v) => v >= 0 && v <= 1000)) place(angle);
+        else anglePrompt("Velg en annen side som møter den første på tavlen.");
+      }
+      return true;
+    }
     const prev = selected,
       target = pick(x, y);
-    if (mode === "shape" && selected?.notes) push();
-    if (mode === "shape") [x, y] = snapAt(x, y, e);
-    else if (snapping() && mode !== "pick") [x, y] = gridPosition(x, y);
+    if (selected?.kind === "shape" && selected.notes !== original()?.notes) push();
+    if (mode === "shape") {
+      [x, y] = snapAt(x, y, e);
+      hover = null;
+    } else if (snapping() && mode !== "pick" && !e.altKey) {
+      [x, y] = mode === "box" ? gridPosition(x, y, 620, 770) : gridPosition(x, y);
+    }
     if (mode === "shape" && form === "point") {
       place({ x, y, radius: 5 });
       return true;
@@ -571,6 +638,7 @@ export function objectEditor({
       return true;
     }
     if (mode === "box") {
+      hover = null;
       if (target?.kind === "text") selected = { ...target };
       else
         selected = {
@@ -642,17 +710,40 @@ export function objectEditor({
       canvas.style.cursor = pick(x, y) ? "grab" : "default";
       return true;
     }
-    if (mode === "shape" && vertices.length && !drag) {
-      hover = snapAt(x, y, e);
-      if (segment({ form })) hover = constrainLine(vertices[0], hover, direction.value, e.shiftKey);
-      paint();
+    if (mode === "box" && !typing && !drag) {
+      const point = snapping() && !e.altKey && !pick(x, y) ? gridPosition(x, y, 620, 770) : null;
+      if (point?.[0] !== hover?.[0] || point?.[1] !== hover?.[1]) {
+        hover = point;
+        paint();
+      }
+      return true;
+    }
+    if (mode === "shape" && !drag) {
+      if (pickingSides()) {
+        const side = pickSide(x, y);
+        if (side?.object !== hoverSide?.object || side?.index !== hoverSide?.index) {
+          hoverSide = side;
+          paint();
+        }
+        return true;
+      }
+      let point = snapAt(x, y, e);
+      if (vertices.length && segment({ form }))
+        point = constrainLine(vertices[0], point, direction.value, e.shiftKey);
+      if (!vertices.length && (e.altKey || (!snapping() && x === point[0] && y === point[1])))
+        point = null;
+      if (point?.[0] !== hover?.[0] || point?.[1] !== hover?.[1]) {
+        hover = point;
+        paint();
+      }
       return true;
     }
     if (!drag || drag.id !== e.pointerId) return false;
     const o = selected,
       { old, type } = drag;
     if (type === "new" || type === "endpoint") [x, y] = snapAt(x, y, e, o.object);
-    else if (snapping() && type !== "move") [x, y] = gridPosition(x, y);
+    else if (snapping() && !e.altKey && type !== "move") [x, y] = gridPosition(x, y);
+    hover = snapping() && !e.altKey ? [x, y] : null;
     if (type === "endpoint") {
       const points = endpoints(old),
         other = points[1 - drag.endpoint];
@@ -660,10 +751,13 @@ export function objectEditor({
       const pos = constrainLine(other, [x, y], "auto", e.shiftKey);
       if (distance(pos, other) < 3) return true;
       points[drag.endpoint] = pos;
+      if (hover) hover = pos;
       Object.assign(o, lineBetween(...points));
     } else if (type === "new" && segment(o)) {
       const start = [drag.x, drag.y];
-      Object.assign(o, lineBetween(start, constrainLine(start, [x, y], direction.value, e.shiftKey)));
+      const end = constrainLine(start, [x, y], direction.value, e.shiftKey);
+      Object.assign(o, lineBetween(start, end));
+      if (hover) hover = end;
     } else if (type === "new") {
       o.x = Math.min(x, drag.x);
       o.y = Math.min(y, drag.y);
@@ -672,14 +766,16 @@ export function objectEditor({
       o.reverse = drag.x > x;
     } else if (type === "move") {
       if (x === drag.x && y === drag.y) {
-        Object.assign(o, {x: old.x, y: old.y});
+        Object.assign(o, { x: old.x, y: old.y });
         return true;
       }
       let a = old.x + x - drag.x,
         b = old.y + y - drag.y;
-      if (snapping() && Math.hypot(x - drag.x, y - drag.y) > 3) [a, b] = gridPosition(a, b);
+      if (snapping() && !e.altKey && Math.hypot(x - drag.x, y - drag.y) > 3)
+        [a, b] = gridPosition(a, b, 1000 - o.w, 1000 - o.h);
       o.x = clamp(a, 0, 1000 - o.w);
       o.y = clamp(b, 0, 1000 - o.h);
+      if (hover) hover = [o.x, o.y];
     } else {
       const [u, v] = localPoint(old, x, y);
       [o.w, o.h] = sized(
@@ -711,6 +807,7 @@ export function objectEditor({
     const m = selected;
     if (drag.type === "new" && segment(m) && m.w + m.h < 5) {
       vertices = [[drag.x, drag.y]];
+      pendingLabel = m.notes?.v0 || "";
       hover = null;
       reset();
       display();
@@ -718,10 +815,12 @@ export function objectEditor({
       return;
     }
     if (drag.type === "new" && !segment(m) && Math.abs(m.w) + Math.abs(m.h) < 23) {
-      m.x = clamp(drag.x - 80, 0, 840);
-      m.y = clamp(drag.y - 143, 0, 715);
-      [m.w, m.h] = sized(form, 160, form === "line" ? 0 : 165, m.x, m.y);
-      m.flip = form === "arrow";
+      const snap = snapping() && !e?.altKey;
+      [m.w, m.h] = sized(form, snap ? gridX * 6 : 160, snap ? gridY * 4 : 165, 0, 0);
+      m.x = clamp(drag.x - m.w / 2, 0, 1000 - m.w);
+      m.y = clamp(drag.y - m.h / 2, 0, 1000 - m.h);
+      if (snap) [m.x, m.y] = gridPosition(m.x, m.y, 1000 - m.w, 1000 - m.h);
+      m.flip = false;
       m.reverse = false;
     }
     drag = null;
@@ -729,6 +828,37 @@ export function objectEditor({
     afterDrawing(m);
   }
   canvas.tabIndex = 0;
+  canvas.addEventListener("pointerleave", () => {
+    if (!drag && (hover || hoverSide)) {
+      hover = hoverSide = null;
+      paint();
+    }
+  });
+  // Keep the draft label with the gesture until the line or polygon has
+  // real geometry. In particular a first click must never save a dot.
+  function labelKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false;
+    const draft = vertices.length > 0 || !!firstSide || drag?.type === "new";
+    if (!draft && (drag || selected?.kind !== "shape")) return false;
+    const value = drag ? selected.notes?.[nameKey()] || "" : pendingLabel;
+    const back = e.key === "Backspace" && draft && value;
+    if (!back && (e.key.length !== 1 || (!value && !e.key.trim()))) return false;
+    e.preventDefault();
+    if (!draft) {
+      geometry.type(e.key);
+      return true;
+    }
+    const text = back ? value.slice(0, -1) : (value + e.key).slice(0, 36);
+    if (drag) {
+      selected.notes = text ? { [nameKey()]: text } : {};
+      geometry.display(selected);
+    } else {
+      pendingLabel = text;
+      if (firstSide) anglePrompt("2 av 2 · Velg neste side" + (text ? " · " + text : ""));
+    }
+    paint();
+    return true;
+  }
   function doubleClick(e) {
     if (mode === "pick" && selected?.kind === "shape") {
       e.preventDefault();
@@ -741,6 +871,7 @@ export function objectEditor({
   }
   canvas.addEventListener("keydown", (e) => {
     if (tools.inert || typing || !["pick", "shape", "box"].includes(mode)) return;
+    if (labelKey(e)) return;
     const arrow = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[
       e.key
     ];
@@ -748,7 +879,7 @@ export function objectEditor({
       setMode("pick");
       return;
     }
-    if (!selected) return;
+    if (!selected || drag) return;
     if (["Backspace", "Delete"].includes(e.key)) {
       e.preventDefault();
       remove();
@@ -783,9 +914,20 @@ export function objectEditor({
     },
     sheet(value) {
       math = value;
-      snap.hidden = !math || !["map", "shape", "box", "pick"].includes(mode);
+      showSnap();
     },
     overlay(visible, layout, mathDraft) {
+      const dots = mode === "shape" && !pickingSides() && snapping();
+      function guide(ctx) {
+        guides(
+          ctx,
+          viewport?.() || { x: 0, y: 0 },
+          dots,
+          vertices.length && !snapping() ? null : hover,
+          firstSide,
+          hoverSide,
+        );
+      }
       if (vertices.length)
         return {
           layout: mathDraft?.layout || layout,
@@ -813,16 +955,31 @@ export function objectEditor({
               ctx.fill();
             }
             ctx.restore();
+            guide(ctx);
+            if (pendingLabel) {
+              const [x, y] = pixels.at(-1);
+              ctx.save();
+              ctx.fillStyle = color.value;
+              ctx.font = "600 22px system-ui";
+              ctx.fillText(
+                pendingLabel,
+                Math.max(2, Math.min(x + 12, canvas.width - ctx.measureText(pendingLabel).width - 4)),
+                Math.max(26, y - 14),
+              );
+              ctx.restore();
+            }
           },
         };
-      if (!selected) return mathDraft;
+      if (!selected && !dots && !firstSide && !hoverSide && !hover) return mathDraft;
       const source = original();
       const drawn = (mathDraft?.layout || layout).filter((m) => m !== source);
       return {
         layout: drawn,
         outline() {
           mathDraft?.outline?.();
-          if (!typing) drawObject(canvas.getContext("2d"), selected, true);
+          const ctx = canvas.getContext("2d");
+          if (selected && !typing) drawObject(ctx, selected, true);
+          guide(ctx);
         },
       };
     },

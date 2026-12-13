@@ -1,5 +1,6 @@
 // Keep the original positions so clicking a numerator, denominator or sign
 // selects exactly that part of the text, including after a paste.
+export const operationBar = "│";
 const boundary = /[+\-−·*×÷:=%≈≠<>≤≥⇒⇔±/]/;
 function range(text, start, end) {
   while (start < end && /\s/.test(text[start])) start++;
@@ -23,7 +24,7 @@ function atom(text, start, end, preserveSums) {
   return [start, end];
 }
 
-export function parseFormula(text, preview = false, preserveSums = true) {
+export function parseFormula(text, preview = false, preserveSums = true, splitOperations = true) {
   if (!text.trim()) throw Error("Skriv et regnestykke først.");
   if (text.length > 160 || /[\u0000-\u001f\u007f]/.test(text))
     throw Error("Bruk inntil 160 tegn på én linje.");
@@ -38,7 +39,7 @@ export function parseFormula(text, preview = false, preserveSums = true) {
     if (c === "(") depth++;
     if (c === ")") depth--;
     if (depth < 0) throw Error("Sjekk parentesene.");
-    if (depth || !boundary.test(c)) continue;
+    if (depth || !(boundary.test(c) || (splitOperations && c === operationBar))) continue;
     if ((c === "-" || c === "−" || c === "+") && text[i - 1] === "^") continue;
     word(i);
     tokens.push({ a: i, b: i + 1, op: c });
@@ -60,6 +61,14 @@ export function parseFormula(text, preview = false, preserveSums = true) {
     if (span[0] < span[1]) cell(span);
   }
   for (let i = 0; i < tokens.length; i++) {
+    // A line operation is a separate cell. Keep its one-character span
+    // so fractions on either side and the native caret remain editable.
+    if (tokens[i].op === operationBar) {
+      plain(tokens[i].a);
+      cell([tokens[i].a, tokens[i].b]);
+      from = tokens[i].b;
+      continue;
+    }
     if (tokens[i].op !== "/") continue;
     // While editing, keep an empty slot where a number was just deleted.
     // The strict parser still requires both parts before a mark is shared.

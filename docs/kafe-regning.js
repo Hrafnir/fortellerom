@@ -1,5 +1,6 @@
 import { inView, placed } from "./kafe-plan.js?v=kd34";
-import { parseFormula } from "./kafe-formel.js?v=regn4";
+import { gridPosition, gridX, gridY } from "./kafe-ruter.js?v=kd36";
+import { operationBar, parseFormula } from "./kafe-formel.js?v=kd36";
 
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
@@ -11,18 +12,41 @@ export const halfLine = fraction => fraction ? 84 : 44;
 export function nearestRow(y) {
   return rows.reduce((best, row) => Math.abs(row - y) < Math.abs(best - y) ? row : best);
 }
+
+// The left edge of a plain formula includes six units of padding.
+// Snap the visible cursor, leaving room vertically for a full fraction.
+export function mathOrigin(x, y, gridView) {
+  if (!gridView) return { left: Math.max(4, Math.min(944, x - 6)), row: nearestRow(y) };
+  const margin = halfLine(true);
+  const [start, row] = gridPosition(x, y, gridView, 950, 1000 - margin, 10, margin);
+  return { left: start - 6, row };
+}
+
+export function mathRows(gridView) {
+  if (!gridView) return rows;
+  const result = [];
+  for (let y = mathOrigin(0, 0, gridView).row; y <= 1000 - halfLine(true); y += gridY) result.push(y);
+  return result;
+}
 function overlaps(m, row, left, width, fraction) {
   return m.kind === "math" && !m.strike && m.x < left + width && m.x + m.w > left &&
     Math.abs(m.y - row) < halfLine(m.lower) + halfLine(fraction);
 }
-export function nextMathRow(placed, row, left, width = 40, fraction = false) {
-  return rows.find(y => y > row && !placed.some(m => overlaps(m, y, left, width, fraction)));
+export function nextMathRow(placed, row, left, width = 40, fraction = false, gridView) {
+  return mathRows(gridView).find(y => y > row && !placed.some(m => overlaps(m, y, left, width, fraction)));
 }
 const height = 562.5;
 const signWidth = 35;
 const validText = s => typeof s === "string" && s.length <= 72 && !/[\u0000-\u001f\u007f]/.test(s);
 const formulaId = s => typeof s === "string" && /^[a-f0-9-]{36}$/.test(s);
 const gap = 3;
+function recordedCells(m, preview) {
+  const cells = parseFormula(m.source, preview, !!m.grouped);
+  // A manually pasted │ in an older file had no padding of its own.
+  if (m.source.includes(operationBar) && cells.length !== m.widths.length)
+    return parseFormula(m.source, preview, !!m.grouped, false);
+  return cells;
+}
 export function validMath(m) {
   if (![m.x, m.y, m.w].every(Number.isInteger) || m.x < 0 || m.w < 2 || m.x + m.w > 1000) return false;
   if (m.removed !== undefined && (m.strike !== true || m.removed !== true)) return false;
@@ -36,7 +60,7 @@ export function validMath(m) {
         !Array.isArray(m.widths) || m.widths.length > 40 ||
         !m.widths.every(w => Number.isInteger(w) && w >= 10 && w <= 1000) ||
         m.widths.reduce((n, w) => n + gap + w, -gap) !== m.w) return false;
-    try { return parseFormula(m.source, false, !!m.grouped).length === m.widths.length; }
+    try { return recordedCells(m, false).length === m.widths.length; }
     catch { return false; }
   }
   return m.strike === undefined && rows.includes(m.y) && operators.includes(m.sign) &&
@@ -58,6 +82,7 @@ export function mathText(s) {
 // Split a product only at the outer level. In particular, (a+b)(c-d)
 // is two factors, while neither term inside either sum can be crossed out.
 export function factors(s, implicit = true) {
+  if (s === operationBar) return [];
   let level = 0, start = 0;
   const ranges = [];
   function append(end) {
@@ -89,6 +114,7 @@ export function factors(s, implicit = true) {
 
 const font = '32px "Cambria Math", "STIX Two Math", "Times New Roman", serif';
 export function termSize(ctx, upper, lower, sign) {
+  if (upper === operationBar && !lower) return 18;
   ctx.save();
   ctx.font = font;
   const size = Math.max(...[upper, lower].map(s => ctx.measureText(s).width));
@@ -102,7 +128,7 @@ export function nextSign(marks, row, left) {
   if (left != null) return "";
   const previous = marks.filter(m => m.kind === "math" && !m.strike && m.y === row)
     .reduce((last, m) => !last || m.x > last.x ? m : last, null);
-  if (!previous || /[=+·÷−≈<>≤≥⇒⇔(]$/.test(previous.upper)) return "";
+  if (!previous || previous.upper === operationBar || /[=+·÷−≈<>≤≥⇒⇔(]$/.test(previous.upper)) return "";
   return !previous.lower && /[=<>≤≥≠]/.test(previous.upper) ? "⇒" : "=";
 }
 
@@ -127,6 +153,27 @@ function geometry(ctx, m) {
   };
   const lines = m.lower ? [line(m.upper, -23), line(m.lower, 22)] : [line(m.upper, 0)];
   return { left, y, lines };
+}
+
+// Use the first printed equality on the baseline, not characters in a
+// fraction, in <= / => or in the operation to the right of the bar.
+export function equalColumn(ctx, formula) {
+  if (!formula?.formula) return;
+  let x = formula.x;
+  for (const cell of parts(formula)) {
+    if (cell.upper === operationBar) break;
+    const i = cell.upper.indexOf("=");
+    if (!cell.lower && i >= 0) {
+      ctx.save();
+      ctx.font = font;
+      const line = geometry(ctx, { ...cell, x }).lines[0];
+      const before = ctx.measureText(cell.upper.slice(0, i)).width;
+      const center = line.x + (before + ctx.measureText("=").width / 2) * line.ratio;
+      ctx.restore();
+      return Math.round(center);
+    }
+    x += cell.w + gap;
+  }
 }
 
 // Keep the caret on the same baselines and font metrics as drawMath.
@@ -181,25 +228,33 @@ export function selectionAt(ctx, cell, x, y) {
 
 // One press of Enter creates one event. Save widths measured on the author's
 // computer, and the literal text (not just its typeset representation).
-export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false }) {
+export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false, equalAt, gridView }) {
   const prior = marks.filter(m => m.kind === "math" && !m.strike && m.y === row)
     .reduce((last, m) => !last || m.x > last.x ? m : last, null);
-  const prefix = edit || /^[+−\-·*×÷:=<>≤≥⇒⇔≈≠±]/.test(text.trim()) ? "" : nextSign(marks, row, left);
+  const prefix = edit || text.trim().startsWith(operationBar) || /^[+−\-·*×÷:=<>≤≥⇒⇔≈≠±]/.test(text.trim()) ? "" : nextSign(marks, row, left);
   const source = (prefix ? prefix + " " : "") + text.trim();
   const cells = parseFormula(source, preview);
   const widths = cells.map(({ upper, lower }) =>
     termSize(ctx, mathText(upper), mathText(lower), ""));
   const w = widths.reduce((total, width) => total + width + gap, -gap);
   const position = edit && marks.find(m => m.group === edit)?.x;
-  const x = position ?? edit?.x ?? left ?? (prior ? prior.x + prior.w + 7 : 24);
+  let x = position ?? edit?.x ?? left ?? (prior ? prior.x + prior.w + 7 : 24);
   const after = edit ? edit.after : left == null ? prior?.group?.formula : undefined;
+  // Commit the adjusted origin itself. Peer drafts, playback and exported
+  // boards therefore need no alignment setting or reference to older rows.
+  if (!after && Number.isInteger(equalAt)) {
+    const column = equalColumn(ctx, { x, y: row, formula: "draft", source, widths, grouped: true });
+    if (column != null) x += equalAt - column;
+    if (x < 0 || x + w > 986)
+      throw Error("For lite plass til å justere likhetstegnet. Slå av «Juster =» eller velg mer plass.");
+  }
   if (x + w > 986 || widths.length > 40)
     throw Error("For lite plass. Fortsett på en ny linje.");
   // A pupil may turn a plain term into a fraction after pressing Enter.
   // Move only this new line, never an existing formula or its continuation.
   const fraction = cells.some(cell => cell.lower);
   if (marks.some(m => m.y !== row && overlaps(m, row, x, w, fraction))) {
-    const next = !edit && (left != null || !prior) && nextMathRow(marks, row, x, w, fraction);
+    const next = !edit && (left != null || !prior) && nextMathRow(marks, row, x, w, fraction, gridView);
     if (!next) throw Error("Brøken trenger mer plass. Velg en ledig linje.");
     row = next;
   }
@@ -213,7 +268,7 @@ const parsed = new WeakMap();
 function parts(m) {
   if (!parsed.has(m)) {
     // Earlier recordings measured the printed width without outer parentheses.
-    const cells = parseFormula(m.source, true, !!m.grouped);
+    const cells = recordedCells(m, true);
     parsed.set(m, cells.map(({ upper, lower, top, bottom }, part) => ({
       kind: "math", sign: "", upper: mathText(upper), lower: mathText(lower),
       top, bottom, y: m.y, color: m.color, w: m.widths[part], part, group: m,
@@ -332,6 +387,10 @@ export function drawMath(ctx, m) {
   if (m.strike) {
     const y = m.y * height / 1000;
     stroke(m.x, y + 14, end, y - 16, 3);
+  } else if (m.upper === operationBar && !m.lower) {
+    const x = m.x + m.w / 2, y = m.y * height / 1000;
+    const half = m.group && parts(m.group).some(cell => cell.lower) ? 39 : 21;
+    stroke(x, y - half, x, y + half, 2.2);
   } else {
     const { left, y, lines } = geometry(ctx, m);
     if (m.sign) ctx.fillText(m.sign, m.x + 4, y, signWidth - 6);
@@ -346,13 +405,13 @@ export function grid(ctx, view = {x:0,y:0}) {
   const { width, height } = ctx.canvas;
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, width, height);
-  const dx = ((view.x % 25) + 25) % 25;
-  const dy = ((view.y % 200) + 200) % 200;
-  for (let i = 0; i <= 40; i++) {
+  for (let i = Math.ceil(view.x / gridX); i * gridX < view.x + 1000; i++) {
     ctx.fillStyle = "#eaf1f5";
-    ctx.fillRect(Math.round((i * 25 - dx) * width / 1000), 0, 1, height);
+    ctx.fillRect(Math.round((i * gridX - view.x) * width / 1000), 0, 1, height);
+  }
+  for (let i = Math.ceil(view.y / gridY); i * gridY < view.y + 1000; i++) {
     ctx.fillStyle = i % 5 ? "#eaf1f5" : "#c9dde3";
-    ctx.fillRect(0, Math.round((i * 40 - dy) * height / 1000), width, 1);
+    ctx.fillRect(0, Math.round((i * gridY - view.y) * height / 1000), width, 1);
   }
   ctx.restore();
 }
