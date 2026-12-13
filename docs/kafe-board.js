@@ -1,14 +1,14 @@
 import { home, viewAt, clampView, placed, inView, sourceOf } from "./kafe-plan.js?v=kd34";
-import { boardNavigator } from "./kafe-navigasjon.js?v=kd36";
+import { boardNavigator } from "./kafe-navigasjon.js?v=kd37";
 import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
 import { boardView } from "./kafe-tavlevisning.js?v=kd33";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd36";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd37";
 import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd36";
 import { objectEditor } from "./kafe-objektverktoy.js?v=kd36";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd36";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd37";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,

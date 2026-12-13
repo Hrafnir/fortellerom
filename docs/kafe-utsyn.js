@@ -1,4 +1,4 @@
-import { visibleMarks } from "./kafe-ink.js?v=kd36";
+import { visibleMarks } from "./kafe-ink.js?v=kd37";
 import { clampView, home } from "./kafe-plan.js?v=kd34";
 import { clock } from "./project.js";
 

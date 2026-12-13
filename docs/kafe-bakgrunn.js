@@ -1,6 +1,6 @@
-import { validMark, maxMarks } from "./kafe-ink.js?v=kd36";
+import { validMark, maxMarks } from "./kafe-ink.js?v=kd37";
 import { validOrigin } from "./kafe-plan.js?v=kd34";
-import { validMath } from "./kafe-regning.js?v=kd36";
+import { validMath } from "./kafe-regning.js?v=kd37";
 
 // Save only the visible teacher drawing. An ordinary JPEG still shows
 // the centre, even if the recipient has an older viewer.

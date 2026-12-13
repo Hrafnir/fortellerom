@@ -24,10 +24,14 @@ test("an equation moves down in its own column, with room for fractions and work
     {...term([], "6", "3"), x: 440, y: 300},
     {...term([], "x", "3"), x: 115, y: 500},
   ];
-  assert.equal(nextMathRow(cells, 100, 115), 200);
-  assert.equal(nextMathRow(cells, 100, 440), 500);
-  assert.equal(nextMathRow(cells, 300, 115), 700);
-  assert.equal(nextMathRow(cells, 700, 115), 800);
+  assert.equal(nextMathRow(cells, 100, 115), 180);
+  assert.equal(nextMathRow(cells, 100, 440), 180);
+  assert.equal(nextMathRow(cells, 300, 115), 380);
+  // A fraction that just fits below must not displace the new row.
+  // One step closer, the new line must clear the whole fraction.
+  assert.equal(nextMathRow(cells, 140, 440), 420);
+  assert.equal(nextMathRow(cells, 340, 115), 620);
+  assert.equal(nextMathRow(cells, 700, 115), 780);
   assert.equal(nextMathRow(cells, 900, 115), undefined);
 });
 
@@ -176,13 +180,13 @@ test("turning an equation step into a fraction leaves vertical room in just its 
   const first = formula("x = 3", [], undefined, { left: 115 });
   const step = text => formula(text, [first], undefined, { row: 200, left: 115 });
   assert.equal(step("3x = 9").y, 200);
-  assert.equal(step("3/4").y, 300);
+  assert.equal(step("3/4").y, 220);
   const draft = makeFormula(pen, layoutMath(pen, [first]), { text: "3/", row: 200, left: 115, preview: true });
-  assert.equal(draft.y, 300);
+  assert.equal(draft.y, 220);
   const cells = layoutMath(pen, [first, step("3/4")]);
-  assert.equal(nextMathRow(cells, 300, 115), 500);
-  assert.equal(nextMathRow(cells, 300, 500), 400);
-  assert.equal(factorAt(pen, cells, 132, 339).line, 1);
+  assert.equal(nextMathRow(cells, 220, 115), 340);
+  assert.equal(nextMathRow(cells, 220, 500), 300);
+  assert.equal(factorAt(pen, cells, 132, 259).line, 1);
   const second = step("3x = 9");
   assert.throws(() => formula("3/4", [first, second], second, { row: 200 }), /plass/);
 });

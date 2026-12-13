@@ -1,9 +1,9 @@
-import { startCopy } from "./kafe-elevfil.js?v=kd36";
+import { startCopy } from "./kafe-elevfil.js?v=kd37";
 import { connectPeer, roomId, formatCode, send } from "./kafe-room.js";
 import { el } from "./view.js";
 import { cameraConstraints, recordingOptions } from "./kafe-settings.js";
-import { validMark, maxMarks } from "./kafe-ink.js?v=kd36";
-import { makeBoard } from "./kafe-board.js?v=kd36";
+import { validMark, maxMarks } from "./kafe-ink.js?v=kd37";
+import { makeBoard } from "./kafe-board.js?v=kd37";
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 const $ = (id) => document.getElementById(id);
 export function joinStudent(code, name, status, copies) {

@@ -2,9 +2,9 @@ import { home, inView, placed, onScreen } from "./kafe-plan.js?v=kd34";
 import { downloadBlob } from "./kafe-film.js";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js?v=kd36";
-import { equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd36";
+import { equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd37";
 import { operationBar } from "./kafe-formel.js?v=kd36";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd36";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd37";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow }) {
   const panel = el("div", "math-panel");
@@ -93,10 +93,11 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     else insert(operationBar);
   };
   const symbols = panel.querySelector(".math-symbols");
-  for (const key of ["/", "+", "−", "·", "÷", "=", "(", ")", "x", "²", "a²", "b²", "c²", "^", "√", "π", "%", "±", "≤", "≥", "⇒", "⇔"]) {
+  for (const key of ["/", "+", "−", "·", "÷", "=", "≈", "(", ")", "x", "²", "a²", "b²", "c²", "^", "√", "π", "%", "±", "≤", "≥", "⇒", "⇔"]) {
     const b = el("button", "", key === "/" ? "Brøk /" : key);
     b.type = "button";
     if (key === "/") b.title = "Skriv teller, / og nevner";
+    if (key === "≈") b.title = "Tilnærmet lik, for eksempel 0,33 ≈ 1/3";
     b.onclick = () => insert(key);
     symbols.append(b);
   }
@@ -105,6 +106,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   const tips = el("details", "math-tips");
   tips.innerHTML = '<summary>Regnetips og nedlasting</summary>' +
     '<p><strong>Brøk</strong> · Klikk på tavlen og skriv 1/2 + 2/3 =. Trykk Enter for ny linje eller «Sett inn» for å fortsette på samme linje. Bruk ÷ når du vil vise et delingstegn.</p>' +
+    '<p><strong>Avrunding</strong> · Velg «≈» for et avrundet svar, for eksempel 1/3 ≈ 0,33.</p>' +
     '<p><strong>Flere faktorer</strong> · Skriv 12/18 = (2*6)/(3*6). Velg «Stryk» og trykk på hver sekser. Fortsett med «Regn».</p>' +
     '<p><strong>Stryk en parentes</strong> · Skriv (x-4)/(x+2)(x-4). Velg «Stryk» og trykk på (x−4) i telleren og i nevneren. Trykk igjen for å fjerne en strek, eller velg «Angre stryking» for å fjerne din siste.</p>' +
     '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
@@ -268,7 +270,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     const first = visible.find(m => m.y === row && m.x === start && m.group && mine(m.group));
     equalAt = equalColumn(ctx, first?.group);
     const next = nextMathRow(visible, row, start, first?.group.w, false, gridView());
-    if (!next && continueBelow && first && row >= 700) {
+    // Keep one extra grid step free so typing "/" on the new line
+    // can expand a plain term into a fraction without leaving the board.
+    const roomForFraction = next && next + halfLine(false) + halfLine(true) <= 1000;
+    if (!roomForFraction && continueBelow && first && row >= 700) {
       if (!continueBelow(row-500)) return;
       const more = nextMathRow(visible, 500, start, first.group.w, false, gridView());
       row = more ?? 500;
@@ -390,7 +395,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     cursor.style.left = Math.min(rawText ? 660 : 992, Math.max(4, x)) / 10 + "%";
     cursor.style.top = y / 10 + "%";
   }
-  function outline(x, y, w, dashed, half) {
+  function outline(cells, dashed) {
+    const { x, y } = cells[0], right = cells.at(-1).x + cells.at(-1).w;
     ctx.save();
     ctx.scale(ctx.canvas.width / 1000, ctx.canvas.height / 1000);
     ctx.lineWidth = 2;
@@ -398,7 +404,29 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     ctx.fillStyle = "rgba(25, 143, 114, 0.055)";
     if (dashed) ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.roundRect(x - 2, y - half, w + 4, 2 * half, 7);
+    // Trace changes in height so the top border of a fraction never
+    // crosses text in the preceding line over the plain part of this row.
+    const heights = cells.map(cell => halfLine(tallCell(cell)));
+    if (heights.every(h => h === heights[0])) {
+      ctx.roundRect(x - 2, y - heights[0], right - x + 4, 2 * heights[0], 7);
+    } else {
+      ctx.lineJoin = "round";
+      ctx.moveTo(x - 2, y - heights[0]);
+      for (let i = 1; i < cells.length; i++) {
+        const edge = cells[i].x - 1.5;
+        ctx.lineTo(edge, y - heights[i-1]);
+        ctx.lineTo(edge, y - heights[i]);
+      }
+      ctx.lineTo(right + 2, y - heights.at(-1));
+      ctx.lineTo(right + 2, y + heights.at(-1));
+      for (let i = cells.length - 1; i > 0; i--) {
+        const edge = cells[i].x - 1.5;
+        ctx.lineTo(edge, y + heights[i]);
+        ctx.lineTo(edge, y + heights[i-1]);
+      }
+      ctx.lineTo(x - 2, y + heights[0]);
+      ctx.closePath();
+    }
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -463,7 +491,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       report(input.value.trimEnd().endsWith(operationBar) ? "Skriv hva du gjør på begge sider, f.eks. −x+4." :
         edit ? "Enter lagrer endringen. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
       return { layout, writing: writing(formula.source, active[0].x, formula.y), outline: () => {
-        outline(active[0].x, formula.y, formula.w, !edit, halfLine(active.some(m => m.lower)));
+        outline(active, !edit);
         highlight(ctx, lines, input.selectionStart, input.selectionEnd);
       } };
     } catch (e) {
@@ -480,7 +508,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
 
   function hit(x, y) {
-    return hitAreas.find(m => !m.strike && Math.abs(m.y - y) < halfLine(m.lower) && x >= m.x - 1 && x <= m.x + m.w + 1);
+    return hitAreas.find(m => !m.strike && Math.abs(m.y - y) < halfLine(tallCell(m)) && x >= m.x - 1 && x <= m.x + m.w + 1);
   }
   function canEdit(x, y) {
     const cell = hit(x, y);

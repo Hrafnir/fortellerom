@@ -5,10 +5,11 @@ import { operationBar, parseFormula } from "./kafe-formel.js?v=kd36";
 // x, y and w are thousandths of the board. Each committed term or strike
 // belongs to its author's timeline. It never changes another pupil's mark.
 export const operators = ["", "=", "+", "−", "·", "÷", ":", "≈", "≠", "<", ">", "≤", "≥", "⇒", "⇔", "±"];
-// Keep the five original baselines intact in saved work. Ordinary equations
-// also fit between them. Only fractions need the extra vertical clearance.
+// These are the storage baselines in existing .kafe files. The editor can
+// put a line between them using the usual world offset in placed().
 export const rows = [100, 200, 300, 400, 500, 600, 700, 800, 900];
-export const halfLine = fraction => fraction ? 84 : 44;
+// One grid square above and below plain text, two for a stacked fraction.
+export const halfLine = fraction => fraction ? 2 * gridY : gridY;
 export function nearestRow(y) {
   return rows.reduce((best, row) => Math.abs(row - y) < Math.abs(best - y) ? row : best);
 }
@@ -23,17 +24,42 @@ export function mathOrigin(x, y, gridView) {
 }
 
 export function mathRows(gridView) {
-  if (!gridView) return rows;
   const result = [];
-  for (let y = mathOrigin(0, 0, gridView).row; y <= 1000 - halfLine(true); y += gridY) result.push(y);
+  const step = gridView ? gridY : 2 * halfLine(false);
+  for (let y = mathOrigin(0, 0, gridView).row; y <= 1000 - halfLine(true); y += step) result.push(y);
   return result;
 }
-function overlaps(m, row, left, width, fraction) {
-  return m.kind === "math" && !m.strike && m.x < left + width && m.x + m.w > left &&
-    Math.abs(m.y - row) < halfLine(m.lower) + halfLine(fraction);
+// Only the part of a line that actually contains a fraction needs extra
+// height. In 0,33=1/3 the decimal can sit directly below a short equation.
+export function tallCell(cell) {
+  return !!cell.lower || (cell.upper === operationBar && !!cell.group && parts(cell.group).some(c => c.lower));
+}
+function clearBelow(marks, row, spans, sameLine = false) {
+  let lower = row;
+  for (const m of marks) {
+    if (m.kind !== "math" || m.strike || (sameLine && m.y === row)) continue;
+    const distance = Math.abs(m.y - row);
+    if (distance >= 2 * halfLine(true)) continue;
+    const half = halfLine(tallCell(m));
+    for (const span of spans) {
+      if (m.x < span.right && m.x + m.w > span.left && distance < half + span.half)
+        lower = Math.max(lower, m.y + half + span.half);
+    }
+  }
+  return lower;
+}
+function freeRow(marks, start, spans, gridView) {
+  const snap = y => gridView ? Math.ceil((y + gridView.y) / gridY) * gridY - gridView.y : y;
+  let y = snap(start);
+  while (y <= 1000 - halfLine(true)) {
+    const below = clearBelow(marks, y, spans);
+    if (below === y) return y;
+    y = snap(below);
+  }
 }
 export function nextMathRow(placed, row, left, width = 40, fraction = false, gridView) {
-  return mathRows(gridView).find(y => y > row && !placed.some(m => overlaps(m, y, left, width, fraction)));
+  const half = halfLine(fraction);
+  return freeRow(placed, row + halfLine(false) + half, [{ left, right: left + width, half }], gridView);
 }
 const height = 562.5;
 const signWidth = 35;
@@ -155,20 +181,20 @@ function geometry(ctx, m) {
   return { left, y, lines };
 }
 
-// Use the first printed equality on the baseline, not characters in a
+// Align = and ≈ on the baseline. Ignore comparisons inside a
 // fraction, in <= / => or in the operation to the right of the bar.
 export function equalColumn(ctx, formula) {
   if (!formula?.formula) return;
   let x = formula.x;
   for (const cell of parts(formula)) {
     if (cell.upper === operationBar) break;
-    const i = cell.upper.indexOf("=");
+    const i = cell.upper.search(/[=≈]/);
     if (!cell.lower && i >= 0) {
       ctx.save();
       ctx.font = font;
       const line = geometry(ctx, { ...cell, x }).lines[0];
       const before = ctx.measureText(cell.upper.slice(0, i)).width;
-      const center = line.x + (before + ctx.measureText("=").width / 2) * line.ratio;
+      const center = line.x + (before + ctx.measureText(cell.upper[i]).width / 2) * line.ratio;
       ctx.restore();
       return Math.round(center);
     }
@@ -244,17 +270,27 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
   // boards therefore need no alignment setting or reference to older rows.
   if (!after && Number.isInteger(equalAt)) {
     const column = equalColumn(ctx, { x, y: row, formula: "draft", source, widths, grouped: true });
-    if (column != null) x += equalAt - column;
-    if (x < 0 || x + w > 986)
-      throw Error("For lite plass til å justere likhetstegnet. Slå av «Juster =» eller velg mer plass.");
+    // Near an edge prefer a readable formula to forcing its sign off-screen.
+    if (column != null) {
+      const aligned = x + equalAt - column;
+      if (aligned >= 0 && aligned + w <= 986) x = aligned;
+    }
   }
   if (x + w > 986 || widths.length > 40)
     throw Error("For lite plass. Fortsett på en ny linje.");
   // A pupil may turn a plain term into a fraction after pressing Enter.
   // Move only this new line, never an existing formula or its continuation.
-  const fraction = cells.some(cell => cell.lower);
-  if (marks.some(m => m.y !== row && overlaps(m, row, x, w, fraction))) {
-    const next = !edit && (left != null || !prior) && nextMathRow(marks, row, x, w, fraction, gridView);
+  let start = x;
+  const hasFraction = cells.some(cell => cell.lower);
+  const spans = cells.map((cell, i) => {
+    const tall = cell.lower || (cell.upper === operationBar && hasFraction);
+    const span = { left: start, right: start + widths[i], half: halfLine(tall) };
+    start = span.right + gap;
+    return span;
+  });
+  const below = clearBelow(marks, row, spans, true);
+  if (below > row) {
+    const next = !edit && (left != null || !prior) && freeRow(marks, below, spans, gridView);
     if (!next) throw Error("Brøken trenger mer plass. Velg en ledig linje.");
     row = next;
   }

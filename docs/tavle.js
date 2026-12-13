@@ -1,9 +1,9 @@
-import { makeBoard } from "./kafe-board.js?v=kd36";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd36";
+import { makeBoard } from "./kafe-board.js?v=kd37";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd37";
 import { prepareImage } from "./kafe-room.js";
 import { downloadBlob } from "./kafe-film.js";
 import { icon, el } from "./view.js";
-import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd36";
+import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd37";
 import { openDraft } from "./tavle-kladd.js?v=kd36";
 
 const $ = (id) => document.getElementById(id);

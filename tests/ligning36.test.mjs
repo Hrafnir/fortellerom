@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { caretLines, caretPosition, clickPosition } from "../docs/kafe-markor.js";
+import { caretLines, caretPosition, clickPosition, verticalPosition } from "../docs/kafe-markor.js";
 import { drawMath, equalColumn, factorAt, fixedTerms, grid, layoutMath, makeFormula, mathOrigin,
   mathRows, nextMathRow, validMath } from "../docs/kafe-regning.js";
 import { gridPosition } from "../docs/kafe-ruter.js";
@@ -93,6 +93,49 @@ test("peer drafts, teacher backgrounds and local playback retain the adjusted or
   assert.equal(marks[0].source, first.source);
 });
 
+test("a decimal with a fraction uses only the space underneath that fraction", () => {
+  const first = formula("x=9");
+  const above = layoutMath(ctx, [first]);
+  const row = nextMathRow(above, first.y, first.x, first.w);
+  assert.equal(row, 180);
+  for (const [text, preview] of [["0,33=1", true], ["0,33=1/", true], ["0,33=1/3", false]]) {
+    const step = makeFormula(ctx, above, { text, row, left: first.x, color, preview });
+    assert.equal(step.y, row);
+    assert.equal(step.source, text);
+    if (preview) continue;
+    const stored = placed(step);
+    assert.ok(validMath(stored));
+    const cells = layoutMath(ctx, [inView(stored)]);
+    assert.deepEqual(cells.map(m => [m.upper, m.lower, m.y]), [["0,33=", "", row], ["1", "3", row]]);
+    const lines = caretLines(ctx, cells, text);
+    const end = caretPosition(lines, text.length);
+    assert.equal(end.line.side, 1);
+    assert.equal(verticalPosition(lines, end, -1).at, text.indexOf("/"));
+  }
+  const wide = layoutMath(ctx, [formula("2x-4=x+15")]);
+  const lower = makeFormula(ctx, wide, { text: "0,33≈1/3", row, left: first.x, color });
+  assert.equal(lower.y, first.y + 120);
+  const under = makeFormula(ctx, layoutMath(ctx, [lower]), { text: "0,33≈1/3",
+    row: lower.y + 120, left: lower.x, color });
+  assert.equal(under.y, lower.y + 160);
+  assert.equal(column(lower), column(under));
+});
+
+test("keep fractions editable where the previous equality would push a line off the board", () => {
+  const left = 24;
+  const first = formula("x=19", { left });
+  for (const text of ["0,33=1/3", "0,33 ≈ 1/3"]) {
+    const step = formula(text, { row: 180, left, equalAt: column(first) });
+    assert.equal(step.x, left);
+    assert.equal(step.source, text);
+    assert.equal(layoutMath(ctx, [step]).at(-1).lower, "3");
+    assert.ok(validMath(placed(step)));
+    const aligned = formula(text, { left, equalAt: 250 });
+    assert.equal(column(aligned), 250);
+    assert.equal(formula(text, { left, equalAt: 974 }).x, left);
+  }
+});
+
 test("grid follows the board in both directions and matches the geometry cursor and successive maths lines", () => {
   assert.deepEqual(mathOrigin(241, 143), { left: 235, row: 100 });
   for (const view of [{ x: -5411, y: 9203 }, { x: 1213, y: -6259 }, { x: 0, y: 0 }]) {
@@ -111,11 +154,11 @@ test("grid follows the board in both directions and matches the geometry cursor 
     const first = formula("2x-4=x+15", { left, row });
     const terms = layoutMath(ctx, [first]);
     const next = nextMathRow(terms, row, left, first.w, false, view);
-    assert.ok(ys.includes(next) && next - row >= 88);
+    assert.ok(ys.includes(next) && next - row === 80);
     const adjusted = makeFormula(ctx, terms, { left, row: next, color, text: "x=19", equalAt: column(first), gridView: view });
     assert.equal(column(adjusted), column(first));
     const fraction = makeFormula(ctx, terms, { left, row: next, color, text: "x/2=4", gridView: view });
-    assert.ok(ys.includes(fraction.y) && fraction.y - row >= 128);
+    assert.ok(ys.includes(fraction.y) && fraction.y - row === 120);
     const stored = placed(fraction, view);
     assert.ok(validMath(stored));
     assert.equal(inView(stored, view).y, fraction.y);
