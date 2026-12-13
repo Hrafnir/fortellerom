@@ -1,4 +1,4 @@
-import { writingLines } from "./kafe-regning.js?v=kd37";
+import { writingLines } from "./kafe-regning.js?v=kd38";
 
 // Each typeset line has its own x coordinates. Map them back to the single
 // native input, excluding an automatically suggested "=" or "⇒" prefix.

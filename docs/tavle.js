@@ -1,9 +1,10 @@
-import { makeBoard } from "./kafe-board.js?v=kd37";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd37";
+import { tavlestudio } from "./tavlestudio.js?v=kd38";
+import { makeBoard } from "./kafe-board.js?v=kd38";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd38";
 import { prepareImage } from "./kafe-room.js";
-import { downloadBlob } from "./kafe-film.js";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { icon, el } from "./view.js";
-import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd37";
+import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd38";
 import { openDraft } from "./tavle-kladd.js?v=kd36";
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,7 @@ let project,
   messageTimer,
   changes = 0,
   saved = 0;
+const studio = tavlestudio({ board: () => board, project: () => project, notify });
 function notify(text) {
   const message = $("message");
   (document.fullscreenElement || document.body).append(message);
@@ -78,6 +80,7 @@ function selectPage(id) {
   const p = current();
   if (imageUrl) URL.revokeObjectURL(imageUrl);
   imageUrl = p.image ? URL.createObjectURL(p.image) : null;
+  studio.page(p);
   board.setImage(p.id, imageUrl, { terms: [], calculator: true, overlay: p.kind !== "math" }, p.marks);
   renderTabs();
 }
@@ -89,7 +92,11 @@ function loadProject(data) {
   const stage = el("div", "picture-stage"),
     tools = el("div", "board-tools");
   work.replaceChildren(stage, tools);
-  board = makeBoard(stage, tools, { time: () => 0, mathEditor, status: notify, onMark: changed });
+  board = makeBoard(stage, tools, {
+    time: studio.time, mathEditor, status: notify, onWriting: studio.writing, onLaser: studio.mark,
+    onMark(mark) { studio.mark(mark); changed(); },
+  });
+  studio.attach();
   selectPage(project.selected);
   board.start();
 }
@@ -145,7 +152,11 @@ async function exportPicture() {
   downloadBlob(blob, name + ".png");
 }
 async function importFiles(files) {
-  if (!files.length) return;
+  if (!files.length || studio.blocked()) return;
+  if (files.some(f => /\.tavle(film)?$/i.test(f.name))) {
+    if (studio.active()) throw Error("Stopp opptaket før du åpner en annen fil.");
+    if (files.length === 1 && /\.tavlefilm$/i.test(files[0].name)) return studio.open(files[0]);
+  }
   const owner = project;
   if (files.length === 1 && /\.tavle$/i.test(files[0].name)) {
     const next = await decodeBoard(files[0]);
@@ -162,11 +173,11 @@ async function importFiles(files) {
           URL.revokeObjectURL(img.src);
         }
       }
-    if (owner === project) replaceProject(next);
+    if (owner === project && !studio.active() && !studio.blocked()) replaceProject(next);
     return;
   }
   if (files.some((f) => !f.type.startsWith("image/")))
-    throw Error("Velg en .tavle-fil eller ett eller flere bilder.");
+    throw Error("Velg en tavlefilm, en tavle eller ett eller flere bilder.");
   if (files.length + project.pages.length > 200) throw Error("En tavle kan ha opptil 200 sider.");
   const additions = [];
   for (const file of files) {
@@ -177,7 +188,7 @@ async function importFiles(files) {
       image: blob,
     });
   }
-  if (owner === project) addPages(additions);
+  if (owner === project && !studio.blocked()) addPages(additions);
 }
 function duplicate() {
   board.finishPage();
@@ -221,6 +232,7 @@ function setup() {
   const actions = {
     new: () => replaceProject(emptyProject()),
     open: () => $("projectFile").click(),
+    openLesson: () => $("projectFile").click(),
     png: exportPicture,
     save: saveFile,
     math: () => newPage("math"),
@@ -248,6 +260,7 @@ function setup() {
     if (!e.target.closest("#manage")) $("manage").open = false;
   });
   document.addEventListener("keydown", (e) => {
+    if (studio.blocked()) return;
     if (e.key === "Escape") $("manage").open = false;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       e.preventDefault();
@@ -272,7 +285,7 @@ function setup() {
   });
   window.addEventListener("beforeunload", (e) => {
     if (
-      saved < changes ||
+      studio.needsSave() || saved < changes ||
       work.querySelector(".math-input input")?.value.trim() ||
       work.querySelector(".board-editor:not([hidden])")
     ) {

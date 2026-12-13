@@ -1,7 +1,7 @@
-import { publishableBoard } from "./kafe-gruppepakke.js?v=sky2";
-import { readBoard } from "./kafe-bord.js?v=sky2";
+import { publishableBoard } from "./kafe-gruppepakke.js?v=kd38";
+import { readBoard } from "./kafe-bord.js?v=kd38";
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
-import { downloadBlob } from "./kafe-film.js";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { el } from "./view.js";
 
 const $ = (id) => document.getElementById(id);

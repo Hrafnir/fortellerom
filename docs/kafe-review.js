@@ -1,5 +1,6 @@
+import { filmklipp, filmRanges, usableClip } from "./filmklipp.js?v=kd38";
 import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
-import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd30";
+import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd38";
 import { waveforms } from "./kafe-lydspor.js?v=2";
 import { clock } from "./project.js";
 import { el, icon } from "./view.js";
@@ -7,13 +8,13 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=kd37";
+} from "./kafe-store.js?v=kd38";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd37";
+import { setupPlayer } from "./kafe-player.js?v=kd38";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=kd37";
-import { reviewNavigation } from "./kafe-utsyn.js?v=kd37";
-import { downloadBlob, renderFilm } from "./kafe-film.js";
+import { makeStage } from "./kafe-stage.js?v=kd38";
+import { reviewNavigation } from "./kafe-utsyn.js?v=kd38";
+import { downloadBlob, renderFilm } from "./kafe-film.js?v=kd38";
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
@@ -84,7 +85,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     if (t !== null) seek(t);
     selectSpeaker(id);
   });
-  let panel;
+  let panel, clips, preview, generation = 0;
   function remember() {
     s.project.editing = editing;
     if (editing) s.project.filmPosition = position;
@@ -141,6 +142,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     const message = playbackError || availability;
     if ($("trackMessage").textContent !== message)
       $("trackMessage").textContent = message;
+    if (editing) clips?.update(position);
     slider.value = position;
     $("time").textContent = stamp(position) + " / " + clock(s.duration);
     $("play").textContent = playing ? "Pause" : "Spill av";
@@ -164,7 +166,14 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     stage.draw(position, shot, !playing && position === 0, navigation.display);
     display();
   }
+  function stopPreview() {
+    if (!preview) return;
+    preview = null;
+    clips.setPreview(false);
+  }
   function pause() {
+    generation++;
+    stopPreview();
     playing = false;
     cancelAnimationFrame(frame);
     stage.hold();
@@ -173,6 +182,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   }
   function seek(t) {
     if (exporting) return;
+    if (preview) pause();
     position = clamp(t, 0, s.duration);
     origin = performance.now() - position * 1000 / speed;
     render(true);
@@ -181,30 +191,48 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   function tick() {
     if (!playing || closed) return;
     position = Math.min(s.duration, (performance.now() - origin) * speed / 1000);
+    if (preview && position >= preview[0].end) {
+      position = preview.shift().end;
+      stage.hold();
+      playing = false;
+      if (preview.length) {
+        position = preview[0].start;
+        startPlay();
+      } else {
+        pause();
+        render(true);
+      }
+      return;
+    }
     render();
     if (position >= s.duration) pause();
     else frame = requestAnimationFrame(tick);
   }
-  $("play").onclick = async () => {
-    if (playing) {
+  $("play").onclick = () => {
+    if (playing || preview) {
       pause();
       return;
     }
     if (opening || exporting) return;
     if (position >= s.duration) seek(0);
+    startPlay();
+  };
+  async function startPlay() {
+    const request = ++generation;
     opening = true;
     try {
       await stage.prepare(position, current(), navigation.display);
-      if (closed || exporting) return;
+      if (closed || exporting || generation !== request) return;
       playing = true;
       origin = performance.now() - position * 1000 / speed;
       tick();
     } catch (e) {
+      stopPreview();
       status(e.message);
     } finally {
       opening = false;
     }
-  };
+  }
   slider.max = s.duration;
   slider.oninput = () => seek(Number(slider.value));
   $("rewind").onclick = () => seek(position - 5);
@@ -447,60 +475,27 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     shot.boardFront = false;
     commit(shot);
   };
-  function ranges() {
-    $("rangeLabel").textContent = stamp(edit.start) + " – " + stamp(edit.end);
-    $("clipList").replaceChildren(
-      ...edit.clips.map((r, i) => {
-        const li = el("li"),
-          jump = el("button", "subtle", stamp(r.start) + " – " + stamp(r.end)),
-          del = el("button", "subtle", "Fjern utdrag");
-        jump.onclick = () => seek(r.start);
-        del.onclick = () => {
-          edit.clips.splice(i, 1);
-          ranges();
-          save(true);
-        };
-        li.append(jump, del);
-        return li;
-      }),
-    );
-    $("exportState").textContent = edit.clips.length
-      ? "Filmen består av " + edit.clips.length + " utdrag i rekkefølgen over."
-      : "Filmen blir utdraget mellom start og slutt.";
-  }
-  $("markIn").onclick = () => {
-    edit.start = position;
-    if (edit.end < position) edit.end = s.duration;
-    ranges();
-    save(true);
-  };
-  $("markOut").onclick = () => {
-    edit.end = position;
-    if (edit.start > position) edit.start = 0;
-    ranges();
-    save(true);
-  };
-  $("resetRange").onclick = () => {
-    edit.start = 0;
-    edit.end = s.duration;
-    ranges();
-    save(true);
-  };
-  $("addClip").onclick = () => {
-    if (edit.end - edit.start < 0.1) {
-      status("Velg et utdrag på minst et tidels sekund.");
-      return;
-    }
-    edit.clips.push({ start: edit.start, end: edit.end });
-    ranges();
-    save(true);
-  };
+  clips = filmklipp($("filmklipp"), {
+    edit, duration: s.duration, getTime: () => position, seek, pause, status,
+    save: () => { $("exportState").textContent = ""; save(true); },
+    preview: () => {
+      if (preview) return pause();
+      if (!editing || opening || exporting) return;
+      pause();
+      const ranges = filmRanges(edit);
+      if (!ranges.length || !ranges.every(usableClip))
+        return status("Velg minst et tidels sekund før du forhåndsviser filmen.");
+      navigation.reset();
+      preview = ranges;
+      position = ranges[0].start;
+      clips.setPreview(true);
+      startPlay();
+    },
+  });
   $("exportFilm").onclick = async () => {
     if (!editing || exporting || opening) return;
-    const selected = edit.clips.length
-      ? edit.clips
-      : [{ start: edit.start, end: edit.end }];
-    if (selected.some((r) => r.end - r.start < 0.1)) {
+    const selected = filmRanges(edit);
+    if (!selected.length || !selected.every(usableClip)) {
       status("Velg et lengre utdrag.");
       return;
     }
@@ -742,6 +737,5 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   );
   $("trackMessage").textContent = "";
   editList();
-  ranges();
   setMode(!!resumeFilm, true);
 }

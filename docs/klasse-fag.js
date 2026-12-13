@@ -1,5 +1,5 @@
 import { el, icon } from "./view.js";
-import { fillScale } from "./kafe-vurderingspanel.js?v=kd30";
+import { fillScale } from "./kafe-vurderingspanel.js?v=kd38";
 import {
   makeTemplate, restoreTemplate, savedTemplate, selectedRubric, subjects,
   subjectIds, templateKey, templates, visibleSections,

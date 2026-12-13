@@ -1,4 +1,4 @@
-import { visibleMarks } from "./kafe-ink.js?v=kd37";
+import { visibleMarks } from "./kafe-ink.js?v=kd38";
 import { clampView, home } from "./kafe-plan.js?v=kd34";
 import { clock } from "./project.js";
 
@@ -125,5 +125,5 @@ export function reviewNavigation(canvas, render) {
     }));
     return true;
   }
-  return { display, start, move, end, arrow, reset: () => change(null) };
+  return { display, start, move, end, arrow, manualView: () => manual, reset: () => change(null) };
 }

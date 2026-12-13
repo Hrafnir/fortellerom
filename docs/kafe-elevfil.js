@@ -7,8 +7,8 @@ import {
   restore,
   listSessions,
   deleteSession,
-} from "./kafe-store.js?v=kd37";
-import { downloadBlob } from "./kafe-film.js";
+} from "./kafe-store.js?v=kd38";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { el } from "./view.js";
 
 export function startCopy({

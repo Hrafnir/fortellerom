@@ -1,6 +1,6 @@
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { downloadBlob } from "./kafe-film.js";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { assessmentCSV, changeCriteria, criteriaList, feedback, progressText } from "./kafe-vurdering.js?v=fag1";
 
 const $ = id => document.getElementById(id);

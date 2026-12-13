@@ -1,12 +1,12 @@
-import { home, inView, placed, onScreen } from "./kafe-plan.js?v=kd34";
-import { downloadBlob } from "./kafe-film.js";
+import { home, inView, placed, onScreen, sourceOf } from "./kafe-plan.js?v=kd34";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js?v=kd36";
-import { equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd37";
+import { lineBreakBefore, equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd38";
 import { operationBar } from "./kafe-formel.js?v=kd36";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd37";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd38";
 
-export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow }) {
+export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow, continueRight }) {
   const panel = el("div", "math-panel");
   panel.innerHTML = '<div class="math-line">' +
     '<button type="button" class="math-align" aria-pressed="false" title="Still likhetstegnene under hverandre når du trykker Enter">Juster =</button>' +
@@ -67,9 +67,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     // insertText participates in the same native undo stack as keyboard input.
     focus();
     if (document.activeElement === input && document.execCommand?.("insertText", false, text)) return;
+    before = input.value;
     input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
     preferred = undefined;
-    paint();
+    paintInput();
   }
   align.onclick = () => {
     aligning = !aligning;
@@ -109,7 +110,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     '<p><strong>Avrunding</strong> · Velg «≈» for et avrundet svar, for eksempel 1/3 ≈ 0,33.</p>' +
     '<p><strong>Flere faktorer</strong> · Skriv 12/18 = (2*6)/(3*6). Velg «Stryk» og trykk på hver sekser. Fortsett med «Regn».</p>' +
     '<p><strong>Stryk en parentes</strong> · Skriv (x-4)/(x+2)(x-4). Velg «Stryk» og trykk på (x−4) i telleren og i nevneren. Trykk igjen for å fjerne en strek, eller velg «Angre stryking» for å fjerne din siste.</p>' +
-    '<p><strong>Rett en feil</strong> · Klikk mellom tegn i ditt eget regnestykke. Dobbeltklikk for å velge et tall, eller dra for å markere. Enter lagrer og Esc avbryter.</p>' +
+    '<p><strong>Fortsett under</strong> · Klikk i en tidligere linje og trykk Enter eller «Ny linje». Du kan rette først. «Lagre endring» tar deg tilbake til der du var. Esc avbryter rettingen.</p>' +
+    '<p><strong>Marker</strong> · Dobbeltklikk for å velge et tall, eller dra for å markere flere tegn.</p>' +
     '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
     '<p><strong>Ligninger</strong> · Slå på «Juster =» for å stille likhetstegnene under hverandre. Skriv 2x−4=x+15, velg «Føring» og skriv −x+4. Trykk Enter og skriv 2x−x=15+4. «Bruk linjen over» kopierer ligningen uten føringen.</p>' +
     '<p><strong>Ruter</strong> · «Fest til ruter» plasserer starten av hver linje på rutenettet. Med «Juster =» følger likhetstegnet kolonnen over.</p>' +
@@ -260,14 +262,27 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     return commit() && (!pending() || commit());
   }
   function nextLine() {
+    const selected = edit?.formula;
     let start = left ?? visible.find(m => m.y === row && m.group && mine(m.group))?.x ?? insertionX();
     const writing = pending();
-    if (!commit()) return;
-    // The committed origin can differ from the draft when the left side
-    // changes width. Continue from the actual row, including after panning.
-    const saved = writing && lastFormula();
-    if (saved && !saved.after) start = saved.x;
-    const first = visible.find(m => m.y === row && m.x === start && m.group && mine(m.group));
+    // Committing an edit restores the suspended cursor. Keep an unfinished
+    // draft there, but otherwise continue from the expression we clicked.
+    if (!commit() || pending()) return;
+    const id = selected || (writing && lastFormula()?.formula);
+    let first = visible.find(m => m.group && m.part === 0 && mine(m.group) &&
+      (id ? m.group.formula === id : m.y === row && m.x === start));
+    // Follow linked terms back to their own start, not another equation
+    // sharing this row. A revision can have changed the printed origin.
+    while (first?.group.after) {
+      const prev = visible.find(m => m.part === 0 && m.group?.formula === first.group.after &&
+        m.y === first.y && m.x < first.x && mine(m.group));
+      if (!prev) break;
+      first = prev;
+    }
+    if (first) {
+      row = first.y;
+      start = first.x;
+    }
     equalAt = equalColumn(ctx, first?.group);
     const next = nextMathRow(visible, row, start, first?.group.w, false, gridView());
     // Keep one extra grid step free so typing "/" on the new line
@@ -342,10 +357,49 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     }
     return false;
   }
+  // Only the local keyboard can move the viewport. A repaint caused by a
+  // classmate, an image or a video frame must never trigger a pan.
+  let panBy = 0, lineFull = false, before = "";
+  input.onbeforeinput = () => { before = input.value; };
+  function paintInput() {
+    const text = input.value;
+    panBy = 0;
+    lineFull = false;
+    paint();
+    if (lineFull && !panBy && !edit && text.startsWith(before) && before && text.length > before.length) {
+      const split = lineBreakBefore(text);
+      if (split > 0 && split <= before.length) {
+        input.value = text.slice(0, split);
+        nextLine();
+        if (!pending()) {
+          input.value = text.slice(split);
+          preferred = undefined;
+          paint();
+          return;
+        }
+        input.value = text;
+        paint();
+      }
+    }
+    if (!panBy || !continueRight || !viewport) return;
+    const dx = panBy, view = viewport();
+    panBy = 0;
+    const old = { left, equalAt, edit, suspended };
+    if (left != null) left -= dx;
+    if (equalAt != null) equalAt -= dx;
+    if (edit) edit = inView(sourceOf(edit), { x: view.x + dx, y: view.y });
+    if (suspended) suspended = { ...suspended,
+      left: suspended.left == null ? undefined : Math.max(4, suspended.left - dx),
+      equalAt: suspended.equalAt == null ? undefined : suspended.equalAt - dx };
+    if (!continueRight(dx)) {
+      ({ left, equalAt, edit, suspended } = old);
+      paint();
+    }
+  }
   input.oninput = e => {
     redoInput = e.inputType === "historyUndo";
     preferred = undefined;
-    paint();
+    paintInput();
   };
   const refresh = () => { if (!cursor.hidden && document.activeElement === input) paint(); };
   input.addEventListener("selectionchange", refresh);
@@ -355,7 +409,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      if (edit || e.ctrlKey || e.metaKey) commit();
+      if (e.ctrlKey || e.metaKey) commit();
       else nextLine();
     } else if (e.key === "Escape" && (pending() || input.value)) {
       e.preventDefault();
@@ -462,7 +516,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     if (view && !edit && !lastOnRow()) row = mathOrigin(0, row, view).row;
     last.hidden = pending() || !lastFormula();
     cancel.hidden = !pending();
-    linebreak.hidden = !!edit;
+    linebreak.disabled = !!suspended?.text.trim();
     repeat.hidden = !lineAbove();
     operation.disabled = !input.value.trim() && (editing() || !lastOnRow());
     submit.disabled = !input.value.trim();
@@ -489,12 +543,15 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       if (!pos) throw Error("Fullfør regnestykket på tavlen.");
       showCaret(pos.x, pos.y);
       report(input.value.trimEnd().endsWith(operationBar) ? "Skriv hva du gjør på begge sider, f.eks. −x+4." :
-        edit ? "Enter lagrer endringen. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
+        linebreak.disabled ? "Enter lagrer og går tilbake til kladden." :
+        edit ? "Enter fortsetter på linjen under. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
       return { layout, writing: writing(formula.source, active[0].x, formula.y), outline: () => {
         outline(active, !edit);
         highlight(ctx, lines, input.selectionStart, input.selectionEnd);
       } };
     } catch (e) {
+      panBy = e.panBy || 0;
+      lineFull = !!e.lineFull;
       // Temporarily invalid input still belongs in the live preview.
       // The stricter commit path remains the only way into a recording.
       const x = insertionX();

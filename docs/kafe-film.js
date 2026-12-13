@@ -10,6 +10,15 @@ export function downloadBlob(blob, filename) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+// Prefer native MP4, including browsers that only advertise the container.
+export function filmMime() {
+  return [
+    "video/mp4;codecs=avc1.42001F,mp4a.40.2",
+    "video/mp4",
+    "video/webm;codecs=vp8,opus",
+    "video/webm",
+  ].find(t => globalThis.MediaRecorder?.isTypeSupported(t));
+}
 export async function renderFilm({
   canvas,
   stage,
@@ -23,12 +32,7 @@ export async function renderFilm({
     throw Error(
       "Denne nettleseren kan ikke eksportere film. Åpne øktfilen i Chrome eller Edge.",
     );
-  const mime = [
-    "video/mp4;codecs=avc1.42001E,mp4a.40.2",
-    "video/webm;codecs=vp8,opus",
-    "video/mp4",
-    "video/webm",
-  ].find((t) => MediaRecorder.isTypeSupported(t));
+  const mime = filmMime();
   if (!mime) throw Error("Nettleseren mangler et støttet filmformat.");
   const ext = mime.includes("mp4") ? "mp4" : "webm",
     name = title.replace(/[\\/:*?"<>|]/g, "-") + " - klipp." + ext;

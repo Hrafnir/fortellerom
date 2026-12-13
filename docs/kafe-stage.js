@@ -1,9 +1,9 @@
-import { imageAt } from "./kafe-store.js?v=kd37";
+import { imageAt } from "./kafe-store.js?v=kd38";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
 import { updateGain } from "./kafe-gain.js?v=2";
-import { drawBoardLayers, contain } from "./kafe-board.js?v=kd37";
+import { drawBoardLayers, contain } from "./kafe-board.js?v=kd38";
 import { viewAt } from "./kafe-plan.js?v=kd34";
-import { readBackdrop } from "./kafe-bakgrunn.js?v=kd37";
+import { readBackdrop } from "./kafe-bakgrunn.js?v=kd38";
 import { shotAt } from "./kafe-cut.js";
 
 export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
@@ -22,7 +22,7 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
   const assets = new Map(s.images.map((i) => [i.id, i]));
   const pendingBackdrops = new Set();
   function loadImage(id) {
-    if (!assets.has(id) || images.has(id)) return images.get(id);
+    if (!assets.get(id)?.blob || images.has(id)) return images.get(id);
     const img = new Image();
     img.onload = repaint;
     img.onerror = () => mediaError("Et oppgavebilde kunne ikke åpnes.");
@@ -147,7 +147,11 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
       // Only interactive review supplies an override. Export always follows
       // the pupil selected by the current cut, including a pinned board.
       const local = explore?.({ t, id, focus, layers, board, recorded, backdrop: picture?.kafeBackdrop });
-      drawBoardLayers(ctx, picture, layers, id, t, undefined, local ?? recorded);
+      // Standalone lessons include in-progress writing. A classroom
+      // recording only contains the pupils' committed marks as before.
+      const draft = focus.drafts?.findLast(d => d.t <= t)?.entry;
+      const showing = draft ? [{ ...focus, writing: draft }] : layers;
+      drawBoardLayers(ctx, picture, showing, id, t, draft ? () => null : undefined, local ?? recorded);
       if (board.size !== 1) ctx.restore();
     }
     const free = layout.mode === "free";
@@ -156,7 +160,7 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
       const source = videos.get(b.id);
       // At rest show the first frame for cameras that started a fraction
       // later. Playback and exported movies always keep the actual offsets.
-      if (!source || t >= source.p.end ||
+      if (!source || source.p.blob.type.startsWith("audio/") || t >= source.p.end ||
           (t < source.p.offset && !(firstFrame && source.p.offset - t <= 1))) continue;
       const bounds = free ? boxRect(b) : cameraCell(
         layout, roster.indexOf(source.p), roster.length, s.people.indexOf(source.p),
@@ -191,6 +195,7 @@ export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {
       ctx.fillRect(x, y, bw, bh);
       if (source.video.readyState >= 2)
         contain(ctx, source.video, x, y, bw, bh);
+      if (s.lesson) continue;
       ctx.fillStyle = "rgba(15,32,27,.86)";
       const font = Math.max(13, Math.round(bh * 0.09));
       ctx.font = "600 " + font + "px system-ui, sans-serif";

@@ -1,14 +1,14 @@
 import { home, viewAt, clampView, placed, inView, sourceOf } from "./kafe-plan.js?v=kd34";
-import { boardNavigator } from "./kafe-navigasjon.js?v=kd37";
+import { boardNavigator } from "./kafe-navigasjon.js?v=kd38";
 import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
 import { boardView } from "./kafe-tavlevisning.js?v=kd33";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd37";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd38";
 import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd36";
 import { objectEditor } from "./kafe-objektverktoy.js?v=kd36";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd37";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd38";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -159,7 +159,7 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
   for (const m of lasers) laserPoint(ctx, m, time, w, h);
   return lasers.length > 0;
 }
-export function makeBoard(container, tools, { time, onMark, onWriting, status, mathEditor, draft }) {
+export function makeBoard(container, tools, { time, onMark, onWriting, onLaser, status, mathEditor, draft }) {
   const canvas = el("canvas"),
     ctx = canvas.getContext("2d"),
     pen = el("button", "", "Penn"),
@@ -222,6 +222,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
     mine: mark => marks.includes(sourceOf(mark)),
     viewport: () => viewport,
     continueBelow: dy => remember({x:viewport.x,y:viewport.y+dy}),
+    continueRight: dx => viewport.x + dx <= 10000000 && remember({x:viewport.x+dx,y:viewport.y}),
     undo: () => undo.click(), redo: () => redo.click(),
     add: mark => add({ ...mark, image, t: time() }),
     capture,
@@ -395,7 +396,12 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       status("Kunne ikke lagre endringen. Flytt tavlen så hele figuren vises og prøv igjen.");
       return false;
     }
-    marks.push(mark);
+    // Notebook pages are timeless. The studio keeps the real times and
+    // offsets separately, so even a draft saved mid-take remains editable.
+    const stored = localPage ? { ...mark, t: 0 } : mark;
+    if (localPage && mark.kind === "pen")
+      stored.points = mark.points.map(([x, y]) => [x, y, 0]);
+    marks.push(stored);
     onMark(mark);
     if(mark.kind !== "view" && mark.kind !== "laser") nav?.areas(participants());
     paint();
@@ -418,9 +424,10 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
       return;
     }
     if (mode === "laser") {
-      // Standalone pages have no recording clock. Never save a pointer in a file.
+      // A laser belongs to the lesson timeline, never the static notebook.
       if (localPage) {
         localLaser = placed({ kind: "laser", image, t: performance.now() / 1000, x, y }, viewport);
+        onLaser?.({ ...localLaser, t });
         paint();
       } else add({ kind: "laser", image, t, x, y });
       return;
@@ -564,6 +571,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, status, m
   paint();
   return {
     setPeers,
+    leaveFullscreen: () => view?.leave(),
     capture,
     finishPage() {
       nav.end();

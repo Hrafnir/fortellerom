@@ -1,5 +1,5 @@
 import { downloadZip } from "./vendor/client-zip-2.6.0.js";
-import { downloadBlob } from "./kafe-film.js";
+import { downloadBlob } from "./kafe-film.js?v=kd38";
 const signature = "KAFEBORD1";
 // Bound the JSON read independently of the number or combined size of the images.
 const maxHeaderBytes = 16 * 1024 * 1024;

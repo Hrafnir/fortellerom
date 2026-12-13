@@ -1,4 +1,4 @@
-import { packBoard, readBoard } from "./kafe-bord.js?v=sky2";
+import { packBoard, readBoard } from "./kafe-bord.js?v=kd38";
 
 const alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const utf8 = new TextEncoder();

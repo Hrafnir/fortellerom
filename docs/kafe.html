@@ -13,14 +13,15 @@
     <link rel="stylesheet" href="./kafe-vurdering.css?v=2" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd35" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd36" />
+    <link rel="stylesheet" href="./filmklipp.css?v=kd38" />
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./?v=kd37" aria-label="Kafédialog – til forsiden">
+      <a class="brand" href="./?v=kd38" aria-label="Kafédialog – til forsiden">
         <img src="./assets/logo.svg" alt="" width="38" height="38" />Kafédialog
       </a>
       <nav aria-label="Velg modus">
-        <a href="./klasse.html?v=kd37">Lærersiden</a>
+        <a href="./klasse.html?v=kd38">Lærersiden</a>
         <a href="./studio.html">Presentasjonsstudio</a>
       </nav>
     </header>
@@ -119,7 +120,7 @@
                 hele klassens elevfiler her.
               </p>
             </div>
-            <a class="mode-link" href="./klasse.html?v=kd37">Åpne klasserommet</a>
+            <a class="mode-link" href="./klasse.html?v=kd38">Åpne klasserommet</a>
           </div>
         </div>
         <p class="intro">
@@ -177,7 +178,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <a class="mode-link" href="./kafe.html?v=kd37#samle">Åpne nedlastet økt</a>
+        <a class="mode-link" href="./kafe.html?v=kd38#samle">Åpne nedlastet økt</a>
         </div>
       </section>
       <section id="host" hidden>
@@ -401,17 +402,8 @@
             <details class="review-tools">
               <summary>Klipp og lagre film</summary>
               <fieldset class="editor-group">
-              <legend>Velg utdrag</legend>
-              <div class="actions">
-                <button id="markIn">Sett start her</button
-                ><button id="markOut">Sett slutt her</button
-                ><output id="rangeLabel"></output>
-              </div>
-              <div class="actions">
-                <button id="addClip">Legg til utdrag</button
-                ><button id="resetRange">Velg hele økten</button>
-              </div>
-              <ol id="clipList"></ol>
+              <legend>Rediger film</legend>
+              <div id="filmklipp"></div>
               <div class="actions">
                 <button id="exportFilm" class="primary">
                   Eksporter ferdig film</button
@@ -427,7 +419,7 @@
               <div class="pane-title"><h2 id="speakerHeading">Velg elev</h2><span id="reviewProgress"></span></div>
               <div id="trackList" class="track-list"></div>
               <span id="trackCaption"></span>
-              <p id="editHint" hidden>Mikrofonbytter lagres i filmen fra tidspunktet du velger. Åpne klippeverktøyene under filmen.</p>
+              <p id="editHint" hidden>Mikrofonbytter lagres i filmen fra tidspunktet du velger. Du kan klippe og forhåndsvise filmen under avspilleren.</p>
             </div>
             <div id="assessment">
               <div class="switcher" role="group" aria-label="Vurderingsverktøy">
@@ -518,6 +510,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=kd37"></script>
+    <script type="module" src="./kafe.js?v=kd38"></script>
   </body>
 </html>

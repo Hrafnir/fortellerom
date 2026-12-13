@@ -252,6 +252,21 @@ export function selectionAt(ctx, cell, x, y) {
   return [start, start + selected[0].length];
 }
 
+// A very long expression can continue on the next line at an outer
+// operator. Never split a decimal, a signed exponent or a grouped sum.
+export function lineBreakBefore(text) {
+  let depth = 0, split = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "(") depth++;
+    if (c === ")") depth--;
+    if (depth || !"+-−=≈⇒⇔".includes(c)) continue;
+    const prev = text.slice(0, i).trimEnd().at(-1);
+    if (prev && !"^+-−*/÷·×:<>=≤≥⇒⇔≈│".includes(prev)) split = i;
+  }
+  return split;
+}
+
 // One press of Enter creates one event. Save widths measured on the author's
 // computer, and the literal text (not just its typeset representation).
 export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false, equalAt, gridView }) {
@@ -276,8 +291,18 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
       if (aligned >= 0 && aligned + w <= 986) x = aligned;
     }
   }
-  if (x + w > 986 || widths.length > 40)
-    throw Error("For lite plass. Fortsett på en ny linje.");
+  if (x + w > 986 || widths.length > 40) {
+    const err = Error("Linjen er full. Del opp regnestykket eller forkort uttrykket.");
+    err.lineFull = true;
+    // Offer a world-space pan to the interactive editor. The formula
+    // stays anchored to its original grid position, without scaling text.
+    if (widths.length <= 40 && w <= 982) {
+      const room = Math.max(0, x - 4);
+      const step = Math.ceil((x + w - 900) / gridX) * gridX;
+      err.panBy = Math.min(room, step);
+    }
+    throw err;
+  }
   // A pupil may turn a plain term into a fraction after pressing Enter.
   // Move only this new line, never an existing formula or its continuation.
   let start = x;

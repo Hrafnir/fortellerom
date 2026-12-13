@@ -1,9 +1,9 @@
-import { sheetCalculator } from "./kafe-regneark.js?v=kd37";
+import { sheetCalculator } from "./kafe-regneark.js?v=kd38";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=kd37";
+import { listSessions } from "./kafe-store.js?v=kd38";
 import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
-import { setupRubric } from "./klasse-fag.js?v=kd30";
+import { setupRubric } from "./klasse-fag.js?v=kd38";
 import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
 
 const $ = id => document.getElementById(id);
@@ -23,7 +23,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=kd37#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=kd38#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];
@@ -148,7 +148,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       )
         return;
       message.textContent = "Lager oppgavemal …";
-      const { saveTemplate } = await import("./klasse-mal.js?v=kd37");
+      const { saveTemplate } = await import("./klasse-mal.js?v=kd38");
       const groups = tables();
       const tasks = common()
         ? [{ text: $("commonTask").value, ...commonPictures.material() }]
@@ -182,7 +182,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     $("templateFile").value = "";
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
-      const { readTemplate } = await import("./klasse-mal.js?v=kd37");
+      const { readTemplate } = await import("./klasse-mal.js?v=kd38");
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
       if (
