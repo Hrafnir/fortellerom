@@ -133,13 +133,13 @@ Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra e
 4. **Kopier tilbakemelding** kopierer bare de to tilbakemeldingsfeltene. CSV-eksporten inkluderer private notater. Ved klasseimport kan du laste ned CSV med de åpnede bordrundene fra bordoversikten.
 5. Velg **Rediger film** for å klippe, velge layout og bytte mikrofon på tidslinjen. Lydstyrke, visning og avspillingspunkt er egne innstillinger i de to modusene.
 6. Velg **Lagre prosjekt → Last ned prosjekt**. Én `.kafeprosjekt`-fil inneholder originalsporene du har valgt, synkronisering, oppgave, tavler, bilder, bidrag, lydnivåer, filmvalg, notater, kladder og vurderinger. Åpne filen i [Kafédialog](https://hrafnir.github.io/fortellerom/kafe.html?v=kd40#samle) med **Åpne lærerprosjekt**. Programmet kontrollerer filen og åpner en egen kopi. Du trenger verken lærernøkkel, elevfiler eller serverkopi for å fortsette.
+7. Nettleseren lagrer arbeidet lokalt. For å dele en ferdig film uten vurderinger, velg **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
 ### Dele et bord med en kollega
 
-Sjekk navnene i **Lagre prosjekt**. Filen inneholder hele de valgte originalopptakene, også bortklipte deler, skjulte bidrag og private vurderinger. Bruk skolens delingsløsning og gi bare tilgang til kolleger som skal ha innsyn. I **Hvordan åpner kollegaen filen?** kan du kopiere lenken til åpningssiden. Send selve filen i tillegg. Lagre en ny prosjektfil for å sende endringene tilbake. Kopiene synkroniseres ikke.
+Sjekk navnene i **Lagre prosjekt**. Prosjektfilen har kontrollsum og er uten passord. Den inneholder hele de valgte originalopptakene, også bortklipte deler, skjulte bidrag og private vurderinger. Bruk skolens delingsløsning og gi bare tilgang til kolleger som skal ha innsyn. I **Hvordan åpner kollegaen filen?** kan du kopiere lenken til åpningssiden. Send selve filen i tillegg. Lagre en ny prosjektfil for å sende endringene tilbake. Kopiene synkroniseres ikke.
 
 **Dobbeltklikk på datamaskin** krever et engangsoppsett på hver maskin. Åpne [installasjonsveiledningen](https://hrafnir.github.io/fortellerom/kafe.html?v=kd40#installer) i Chrome og installer Kafédialog. Dobbeltklikk deretter på en `.kafeprosjekt`-fil og gi appen tilgang når nettleseren spør. På Mac kan du velge **Vis info → Åpne med → Kafédialog → Endre alle** hvis filtypen ikke er koblet til appen. Hvis skolen sperrer installasjon eller nettleseren mangler støtte, velg **Åpne lærerprosjekt** på nettsiden eller dra filen dit. Nettsiden må være tilgjengelig ved oppstart.
-7. Nettleseren lagrer arbeidet lokalt. Lagre en ny prosjektfil etter videre redigering. Del bare med kolleger som skal ha innsyn, via skolens godkjente løsning. Prosjektfilen har kontrollsum, men er ikke passordbeskyttet. Kopier redigeres hver for seg. Hvis du trenger en ferdig film uten vurderinger, bruk **Rediger film → Klipp og lagre film → Eksporter ferdig film**.
 
 [Åpne opptak eller prosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd40#samle) · [Lag eller bli med i et samtalerom](https://hrafnir.github.io/fortellerom/kafe.html?rom=1)
 
