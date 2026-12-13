@@ -1,3 +1,4 @@
+import { browserProject } from "./kafe-apningsside.js?v=kd41";
 import { copyProjectAddress, projectContents } from "./kafe-prosjekt.js?v=kd40";
 import { filmklipp, filmRanges, usableClip } from "./filmklipp.js?v=kd38";
 import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
@@ -655,14 +656,19 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       }),
     );
   const dialog = $("projectDialog"), projectName = $("projectName");
-  const safeName = text => text.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").trim().replace(/\.kafeprosjekt$/i, "");
+  const safeName = text => text.replace(/[\\/:*?"<>|\x00-\x1f]/g, "-").trim().replace(/(?: - Kafédialog)?(?:\.kafeprosjekt|\.html)$/i, "");
   $("copyAddress").onclick = copyProjectAddress;
   $("saveArchive").onclick = () => {
     if (exporting || closed) return;
     pause();
     const { names, count, bytes, warning } = projectContents(s);
-    $("projectSummary").textContent = count + " elevopptak · " + clock(s.duration) +
-      " · ca. " + Math.max(1, Math.round(bytes / 1e6)) + " MB";
+    const format = $("projectFormat");
+    format.onchange = () => {
+      const size = bytes * ($("browserFormat").checked ? 4 / 3 : 1);
+      $("projectSummary").textContent = count + " elevopptak · " + clock(s.duration) +
+        " · ca. " + Math.max(1, Math.round(size / 1e6)) + " MB";
+    };
+    format.onchange();
     $("projectNames").textContent = names;
     $("projectWarning").hidden = !warning;
     $("projectWarning").textContent = warning;
@@ -685,20 +691,30 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
       $("projectStatus").textContent = "Skriv et filnavn.";
       return projectName.focus();
     }
-    downloading.disabled = $("cancelProject").disabled = projectName.disabled = true;
+    const portable = $("browserFormat").checked;
+    downloading.disabled = $("cancelProject").disabled = projectName.disabled = $("projectFormat").disabled = true;
     $("projectStatus").textContent = "Samler originalopptak og beregner kontrollsum …";
     const revision = change;
     flush();
     try {
       const [file] = await Promise.all([encodeProject(s), storage]);
-      downloadBlob(file, filename + ".kafeprosjekt");
+      if (portable) {
+        const html = await browserProject(file, done => {
+          $("projectStatus").textContent = "Pakker prosjektet for nettleseren … " + Math.round(done * 100) + " %";
+        });
+        downloadBlob(html, filename + " - Kafédialog.html");
+      } else {
+        downloadBlob(file, filename + ".kafeprosjekt");
+      }
       durable = Math.max(durable, revision);
       dialog.close();
-      status("Nedlasting startet. Del .kafeprosjekt-filen med en lærer som skal ha innsyn. Åpne den med dobbeltklikk i installert app eller «Åpne lærerprosjekt» på nettsiden.");
+      status(portable
+        ? "Nedlasting startet. Dobbeltklikk på HTML-filen og velg «Åpne i Chrome». Hvis en annen nettleser starter, velg «Åpne med → Google Chrome» på filen."
+        : "Nedlasting startet. Åpne .kafeprosjekt-filen med dobbeltklikk i installert app eller «Åpne lærerprosjekt» på nettsiden.");
     } catch (e) {
       $("projectStatus").textContent = "Kunne ikke lagre prosjektet. " + e.message;
     } finally {
-      downloading.disabled = $("cancelProject").disabled = projectName.disabled = false;
+      downloading.disabled = $("cancelProject").disabled = projectName.disabled = $("projectFormat").disabled = false;
     }
   };
   async function exit(next) {

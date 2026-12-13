@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="./kafe-gjennomgang.css?v=kd40" />
     <link rel="stylesheet" href="./kafe-player.css?v=kd34" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./kafe-vurdering.css?v=kd40" />
+    <link rel="stylesheet" href="./kafe-vurdering.css?v=kd41" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd39" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd39" />
     <link rel="stylesheet" href="./filmklipp.css?v=kd38" />
@@ -67,7 +67,7 @@
             <div class="actions">
               <button id="collect" type="button" class="primary">Velg ZIP eller filer</button>
               <button id="openProject" type="button">Åpne lærerprosjekt</button>
-              <input id="projectFile" accept=".kafeprosjekt,.kafe" type="file" hidden />
+              <input id="projectFile" accept=".kafeprosjekt,.kafe,.html" type="file" hidden />
               <button id="chooseDirectory" type="button">Velg mappe</button>
             </div>
             <p class="local-promise">
@@ -77,10 +77,11 @@
           </div>
           <details id="projectInstall">
             <summary>Åpne prosjektfiler med dobbeltklikk</summary>
-            <p id="installInBrowser">Installer Kafédialog én gang på denne maskinen. I Chrome kan du bruke installasjonsikonet i adressefeltet eller velge <strong>⋮ → Cast, lagre og del → Installer siden som app</strong>.</p>
+            <p>Har du fått en <strong>HTML-fil</strong>? Dobbeltklikk på filen og velg «Åpne i Chrome». Hvis en annen nettleser åpner seg, høyreklikk på filen og velg <strong>Åpne med → Google Chrome</strong>.</p>
+            <p id="installInBrowser">For <strong>.kafeprosjekt</strong> kan du installere Kafédialog én gang på denne maskinen. I Chrome kan du bruke installasjonsikonet i adressefeltet eller velge <strong>⋮ → Cast, lagre og del → Installer siden som app</strong>.</p>
             <button id="installApp" type="button" class="primary" hidden>Installer Kafédialog</button>
             <p id="installState" role="status"></p>
-            <p>Dobbeltklikk på en <strong>.kafeprosjekt</strong>-fil og tillat åpning. Om nødvendig, velg Kafédialog under <strong>Åpne med</strong>. På Mac kan du bruke <strong>Vis info → Åpne med → Endre alle</strong>.</p>
+            <p>Dobbeltklikk på en <strong>.kafeprosjekt</strong>-fil og velg «Åpne i Chrome». Om nødvendig, velg Kafédialog under <strong>Åpne med</strong>. På Mac kan du bruke <strong>Vis info → Åpne med → Endre alle</strong>.</p>
             <p>Uten installasjon kan du dra filen hit eller velge <strong>Åpne lærerprosjekt</strong>. Du trenger ingen lærernøkkel.</p>
           </details>
           <p id="importProgress" role="status" hidden></p>
@@ -188,7 +189,7 @@
             <button>Bli med i samtalen</button>
           </form>
         </div>
-        <a class="mode-link" href="./kafe.html?v=kd40#samle">Åpne nedlastet økt</a>
+        <a class="mode-link" href="./kafe.html?v=kd41#samle">Åpne nedlastet økt</a>
         </div>
       </section>
       <section id="host" hidden>
@@ -283,7 +284,7 @@
               <button id="assessMode" aria-pressed="true">Vurdering</button>
               <button id="editMode" aria-pressed="false">Rediger film</button>
             </div>
-            <button class="primary" id="saveArchive" aria-haspopup="dialog" title="Last ned hele bordet som en redigerbar .kafeprosjekt-fil">Lagre prosjekt</button>
+            <button class="primary" id="saveArchive" aria-haspopup="dialog" title="Last ned hele bordet som én redigerbar fil">Lagre prosjekt</button>
             <button id="nextDesk" hidden>Neste bord →</button
             ><button id="exitReview">Tilbake</button>
           </div>
@@ -491,10 +492,21 @@
       <input
         type="file"
         id="individualFiles"
-        accept=".kafe,.zip,.kafeprosjekt"
+        accept=".kafe,.zip,.kafeprosjekt,.html"
         multiple
         hidden
       /><input type="file" id="directory" webkitdirectory multiple hidden />
+      <dialog id="launchDialog" aria-labelledby="launchTitle">
+        <h2 id="launchTitle">Åpne prosjektet i en ny fane?</h2>
+        <strong id="launchName"></strong>
+        <p>Du får en redigerbar kopi i Kafédialog. Opptak og vurderinger blir på maskinen.</p>
+        <p id="launchStatus" role="status"></p>
+        <form method="dialog" class="actions">
+          <button type="button" class="primary" id="launchTab" autofocus>Åpne i Chrome</button>
+          <button type="button" id="launchHere">Åpne her</button>
+          <button class="subtle">Avbryt</button>
+        </form>
+      </dialog>
       <dialog id="projectDialog" aria-labelledby="projectHeading">
         <h2 id="projectHeading">Lagre bordet som én prosjektfil</h2>
         <div class="project-contents">
@@ -502,14 +514,24 @@
           <span id="projectSummary"></span>
         </div>
         <p id="projectWarning" role="alert" class="notice attention" hidden></p>
-        <p>Kollegaen din får alle valgte originalopptak, tavler, lydinnstillinger og klipp. Dere kan begge redigere og vurdere videre i hver deres kopi.</p>
-        <p class="notice attention"><strong>Private notater, kladder og vurderinger følger med.</strong> Skjulte bidrag og bortklipte partier kan også hentes fram. Filen er uten passord. Del bare med lærere som skal ha innsyn.</p>
+        <p>Begge filtypene gir kollegaen en redigerbar kopi med originalopptak, tavler, lydinnstillinger og klipp.</p>
+        <p class="notice attention"><strong>Private notater, kladder og vurderinger følger med.</strong> Også skjulte og bortklipte deler kan hentes fram. Filen er uten passord. Del bare med lærere som skal ha innsyn.</p>
         <form id="projectForm">
           <label>Filnavn<input id="projectName" required maxlength="150" autocomplete="off" /></label>
-          <small>Filtypen .kafeprosjekt legges til automatisk.</small>
+          <fieldset id="projectFormat">
+            <legend>Filtype</legend>
+            <label>
+              <input type="radio" name="format" value="project" checked />
+              <span><strong>Prosjekt (.kafeprosjekt)</strong><small>Tar minst plass. Dobbeltklikk med Kafédialog installert.</small></span>
+            </label>
+            <label>
+              <input type="radio" id="browserFormat" name="format" value="browser" />
+              <span><strong>Dobbeltklikk uten installasjon (.html)</strong><small>Bekreft for å åpne i nettleseren. Omtrent 33 % større.</small></span>
+            </label>
+          </fieldset>
           <details id="projectShare">
             <summary>Hvordan åpner kollegaen filen?</summary>
-            <p>Send prosjektfilen via skolens delingsløsning. Kollegaen kan dobbeltklikke på den med Kafédialog installert, eller bruke <strong>Åpne lærerprosjekt</strong> på nettsiden.</p>
+            <p>Send filen via skolens delingsløsning. Med HTML-filen kan kollegaen dobbeltklikke og velge <strong>Åpne i Chrome</strong>. Begge filtypene kan også åpnes med <strong>Åpne lærerprosjekt</strong> på nettsiden.</p>
             <button id="copyAddress" type="button">Kopier lenke til åpningssiden</button>
             <input id="projectAddress" aria-label="Lenke til åpningssiden" readonly hidden />
             <p id="addressStatus" role="status"></p>
@@ -531,6 +553,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=kd40"></script>
+    <script type="module" src="./kafe.js?v=kd41"></script>
   </body>
 </html>

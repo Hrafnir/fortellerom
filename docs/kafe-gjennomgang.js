@@ -1,3 +1,4 @@
+import { extractHtmlProject } from "./kafe-htmlfil.js?v=kd41";
 import { progressText, planFor } from "./kafe-vurdering.js?v=fag1";
 import { exportRows } from "./kafe-vurderingspanel.js?v=kd38";
 import { el, icon } from "./view.js";
@@ -37,6 +38,13 @@ async function unpack(files) {
   for (const file of files) {
     if (file.name.startsWith("._") || file.webkitRelativePath?.includes("__MACOSX/")) continue;
     if (/\.(?:kafe|kafeprosjekt)$/i.test(file.name)) recordings.push(file);
+    if (/\.html$/i.test(file.name) && (!file.webkitRelativePath || /kaf[eé](?:dialog|prosjekt)/i.test(file.name))) {
+      try {
+        recordings.push(await extractHtmlProject(file));
+      } catch (e) {
+        warnings.push(file.name + " – " + e.message);
+      }
+    }
     if (/\.zip$/i.test(file.name)) {
       try {
         const archive = await openClassZip(file);
@@ -48,7 +56,7 @@ async function unpack(files) {
     }
   }
   if (!recordings.length)
-    throw Error(warnings.join(" ") || "Fant ingen opptak. Velg en ZIP, .kafe eller .kafeprosjekt.");
+    throw Error(warnings.join(" ") || "Fant ingen opptak. Velg en ZIP-fil, et elevopptak eller en prosjektfil (.kafeprosjekt eller .html).");
   return { recordings, warnings };
 }
 
@@ -95,7 +103,7 @@ export function setupRecordingBrowser(review) {
     const regions = [workspace, drop, $("overviewGrades"), $("fileActions"), $("readyProjects"), $("savedProjects")];
     for (const region of regions) region.inert = true;
     try {
-      await fn();
+      return await fn();
     } catch (e) {
       notice([e.message || "Kunne ikke lese filene. Velg dem på nytt."]);
       $("importIssues").scrollIntoView({ block: "nearest" });
@@ -116,7 +124,7 @@ export function setupRecordingBrowser(review) {
     $("dropHelp").textContent = target?.number
       ? "Du kan også velge filene som starter med Bord-" +
         String(target.number).padStart(2, "0") + "-opptak."
-      : "Velg en .kafeprosjekt-fil for å fortsette. Du kan også velge flere elevfiler (.kafe) samtidig.";
+      : "Velg en prosjektfil (.kafeprosjekt eller .html) eller flere elevfiler (.kafe) samtidig.";
     $("fileActions").hidden = workspace.hidden = $("readyProjects").hidden = true;
     drop.hidden = false;
     document.title = "Åpne nedlastet økt · Kafédialog";
@@ -238,7 +246,7 @@ export function setupRecordingBrowser(review) {
     await updateReviews();
     $("browserTitle").scrollIntoView({ block: "nearest" });
     if (!tables.length && result.projects.length === 1 && !problems.length)
-      await openProject(result.projects[0]);
+      return openProject(result.projects[0]);
   }
 
   function showProjects(projects) {
@@ -261,6 +269,7 @@ export function setupRecordingBrowser(review) {
     let saved = true;
     try { await storeImported(project); } catch { saved = false; }
     review(project, saved, project.project ? "Prosjektet er åpnet som en egen kopi. Lagre en ny prosjektfil når du er ferdig." : "");
+    return true;
   }
 
   function showDesk(next) {

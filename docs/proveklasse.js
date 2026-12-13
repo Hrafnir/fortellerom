@@ -114,7 +114,7 @@ function tables() {
     action(
       "Alle har levert. Du kan øve på vurdering med tre korte eksempelopptak.",
       "Vurder bord 8",
-      () => (location.href = "./kafe.html?v=kd40#demo"),
+      () => (location.href = "./kafe.html?v=kd41#demo"),
     );
   else if (count)
     action("Alt i orden her.", "Vis neste bord som trenger deg", () => {
