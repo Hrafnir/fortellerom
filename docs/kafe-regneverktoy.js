@@ -2,9 +2,9 @@ import { home, inView, placed, onScreen, sourceOf } from "./kafe-plan.js?v=kd34"
 import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js?v=kd36";
-import { lineBreakBefore, equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, nextMathRow, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd38";
+import { lineBreakBefore, equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, mathSpaceWidth, nextMathRow, panToMathEnd, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd39";
 import { operationBar } from "./kafe-formel.js?v=kd36";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd38";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd39";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow, continueRight }) {
   const panel = el("div", "math-panel");
@@ -238,9 +238,12 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     return { formula, layout };
   }
   function commit() {
-    if (!pending()) return true;
+    if (!pending()) {
+      if (input.value) input.value = "";
+      return true;
+    }
     try {
-      if (!edit || input.value.trim() !== edit.source) {
+      if (!edit || input.value.trimEnd() !== edit.source) {
         const { formula } = compose(false);
         saving = true;
         try { if (!add(formula)) return false; }
@@ -444,13 +447,15 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   };
 
   function showCaret(x, y, rawText = false) {
+    if (!rawText && x > 992) panBy = panToMathEnd(insertionX(), x);
     cursor.classList.toggle("math-raw", rawText);
     cursor.classList.toggle("has-selection", input.selectionStart !== input.selectionEnd);
     cursor.style.left = Math.min(rawText ? 660 : 992, Math.max(4, x)) / 10 + "%";
     cursor.style.top = y / 10 + "%";
   }
   function outline(cells, dashed) {
-    const { x, y } = cells[0], right = cells.at(-1).x + cells.at(-1).w;
+    const { x, y } = cells[0];
+    const right = Math.max(cells.at(-1).x + cells.at(-1).w, lines.at(-1).xs.at(-1) + 2);
     ctx.save();
     ctx.scale(ctx.canvas.width / 1000, ctx.canvas.height / 1000);
     ctx.lineWidth = 2;
@@ -526,7 +531,8 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     cursor.classList.toggle("math-empty", !pending() && left == null && !visible.length && row === mathRows(view)[0]);
     if (!pending()) {
       const x = insertionX();
-      showCaret(x + 6, row);
+      const indent = input.value ? Math.round(activeEnd() * mathSpaceWidth(ctx)) : 0;
+      showCaret(x + 6 + indent, row);
       if (fullRow === row) report("Ingen ledig linje nedenfor. Klikk et ledig sted eller velg en ny tavle.");
       else if (x > 964) report("Linjen er full. Velg en ny linje.");
       else if (!repeat.hidden) report("Skriv neste trinn her.");
@@ -565,7 +571,11 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
 
   function hit(x, y) {
-    return hitAreas.find(m => !m.strike && Math.abs(m.y - y) < halfLine(tallCell(m)) && x >= m.x - 1 && x <= m.x + m.w + 1);
+    const cell = hitAreas.find(m => !m.strike && Math.abs(m.y - y) < halfLine(tallCell(m)) && x >= m.x - 1 && x <= m.x + m.w + 1);
+    if (cell || !input.value.endsWith(" ")) return cell;
+    const end = lines.at(-1);
+    if (end && Math.abs(end.y - y) < 31 && x >= end.xs[0] && x <= end.xs.at(-1) + 2)
+      return hitAreas.find(m => m.group && !raw.includes(m.group) && m.part === end.part);
   }
   function canEdit(x, y) {
     const cell = hit(x, y);
@@ -640,6 +650,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     }
     fullRow = undefined;
     equalAt = undefined;
+    if (input.value) input.value = "";
     ({ row, left } = mathOrigin(x, y, gridView()));
     preferred = undefined;
     paint();

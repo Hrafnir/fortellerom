@@ -1,6 +1,6 @@
 import { validOrigin } from "./kafe-plan.js?v=kd34";
-import { validObject } from "./kafe-objekt.js?v=kd36";
-import { rows } from "./kafe-regning.js?v=kd38";
+import { validObject } from "./kafe-objekt.js?v=kd39";
+import { rows } from "./kafe-regning.js?v=kd39";
 
 // Only the visible board entry travels. In particular, a maths editor's
 // suspended draft, selection, calculator input and undo history stay local.
@@ -28,8 +28,11 @@ export function writingEntry(value) {
       "w",
       "h",
       "notes",
+      "labelBox",
       "square",
       "vertices",
+      "regularSide",
+      "angleLink",
       "radius",
       "sweep",
       "degrees",
@@ -60,6 +63,7 @@ export function writingEntry(value) {
   if (kind !== "text" || text.length > 1200) return;
   const { object, w, h, angle, paper, size, parent } = value;
   Object.assign(entry, { object, w, h, angle, paper, size });
+  if (value.fixedSize !== undefined) entry.fixedSize = value.fixedSize;
   if (parent) entry.parent = parent;
   // Deleting the last letter is a valid preview, not a permanent deletion.
   if (validObject({ ...entry, text: text.trim() || "x" })) return entry;

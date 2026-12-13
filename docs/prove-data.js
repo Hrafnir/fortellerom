@@ -1,4 +1,4 @@
-import { newSession } from "./kafe-store.js?v=kd38";
+import { newSession } from "./kafe-store.js?v=kd39";
 import { newAssessment } from "./kafe-vurdering.js?v=fag1";
 
 export const criteria = [

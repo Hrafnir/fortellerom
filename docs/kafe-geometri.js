@@ -19,6 +19,7 @@ const sideCount = (m) =>
           : 0;
 
 export function validGeometry(m) {
+  if (m.labelBox !== undefined && typeof m.labelBox !== "boolean") return false;
   if (marker(m)) {
     if (m.w || m.h || !Number.isInteger(m.radius)) return false;
     if (m.form === "point" && (m.radius < 2 || m.radius > 14)) return false;
@@ -114,28 +115,50 @@ export function constrainLine([a, b], [x, y], direction, shift) {
   return [x, y];
 }
 
-export function nearestAnchor(marks, cursor, skip) {
-  let best,
-    radius = 12;
+// Only the local editor displays these points. Shared vertices are collected
+// once, even when several edges or different contributors meet there.
+export function geometryAnchors(marks, skip) {
+  const corners = new Map(), middles = new Map();
+  function add(set, [x, y]) {
+    if (x >= 0 && x <= 1000 && y >= 0 && y <= 1000) set.set(x * 1001 + y, [x, y]);
+  }
   for (const m of marks) {
-    if (m.kind !== "shape" || m.card || m.object === skip) continue;
-    const points = endpoints(m);
-    const candidates = [...points];
-    for (let i = 0; i < sideCount(m); i++) {
-      const [x, y] = points[i],
-        [u, v] = points[(i + 1) % points.length];
-      candidates.push([Math.round((x + u) / 2), Math.round((y + v) / 2)]);
-    }
-    for (const p of candidates) {
-      if (p.some((v) => v < 0 || v > 1000)) continue;
-      const d = distance(p, cursor);
-      if (d < radius) {
-        best = p;
-        radius = d;
+    if (m.kind !== "shape" || m.card || m.removed || (skip && m.object === skip)) continue;
+    if (m.form === "circle" || m.form === "oval") {
+      // The four axis ends rotate with the ellipse.
+      const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+      const c = Math.cos(m.angle * rad), s = Math.sin(m.angle * rad);
+      for (const d of [-0.5, 0.5]) {
+        add(corners, [Math.round(cx + d * m.w * c), Math.round(cy + d * m.w * s / ratio)]);
+        add(corners, [Math.round(cx - d * m.h * s * ratio), Math.round(cy + d * m.h * c)]);
       }
+      add(middles, [Math.round(cx), Math.round(cy)]);
+      continue;
+    }
+    const points = endpoints(m);
+    for (const p of points) add(corners, p);
+    for (let i = 0; i < sideCount(m); i++) {
+      const [x, y] = points[i], [u, v] = points[(i + 1) % points.length];
+      add(middles, [Math.round((x + u) / 2), Math.round((y + v) / 2)]);
     }
   }
-  return best;
+  return { corners: [...corners.values()], middles: [...middles.values()] };
+}
+
+export function nearestAnchor(marks, cursor, skip, start) {
+  const { corners, middles } = geometryAnchors(marks, skip);
+  // A drawn vertex takes precedence even if a computed midpoint is closer.
+  function nearest(points, radius) {
+    let best;
+    for (const p of points) {
+      const d = distance(p, cursor);
+      if (d >= radius || (start && distance(p, start) < 1)) continue;
+      best = p;
+      radius = d;
+    }
+    return best;
+  }
+  return nearest(corners, 15) ?? nearest(middles, 8);
 }
 
 export function angleAt(vertex, first, last) {
@@ -222,7 +245,7 @@ export function measure(m) {
 
 // Labels are stored on the shape and placed in upright screen coordinates
 // after rotation. This also handles a flipped segment or a resized polygon.
-function label(ctx, value, x, y, color) {
+function label(ctx, value, x, y, { color, labelBox }) {
   if (!value?.trim() || x < -135 || x > 1135 || y < -14 || y > 1000 * ratio + 14) return;
   ctx.save();
   ctx.font = "600 19px system-ui, sans-serif";
@@ -231,10 +254,12 @@ function label(ctx, value, x, y, color) {
   const w = Math.min(270, ctx.measureText(value).width) + 12;
   x = clamp(x, w / 2 + 2, 998 - w / 2);
   y = clamp(y, 16, 1000 * ratio - 16);
-  ctx.fillStyle = "rgba(255,255,255,.94)";
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 14, w, 28, 6);
-  ctx.fill();
+  if (labelBox) {
+    ctx.fillStyle = "rgba(255,255,255,.94)";
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - 14, w, 28, 6);
+    ctx.fill();
+  }
   ctx.fillStyle = color;
   ctx.fillText(value, x, y, w - 12);
   ctx.restore();
@@ -250,7 +275,7 @@ function square(ctx, [x, y], a, sign, r) {
   ctx.stroke();
   ctx.restore();
 }
-export function drawGeometry(ctx, m, chosen) {
+export function drawGeometry(ctx, m, chosen, parent) {
   const { width, height } = ctx.canvas;
   ctx.save();
   ctx.scale(width / 1000, height / (1000 * ratio));
@@ -282,13 +307,29 @@ export function drawGeometry(ctx, m, chosen) {
       ctx.restore();
     }
     const name = angleLabel(m);
-    const d = Math.min(185, Math.max(r + 24, 21 / Math.sin((m.sweep * rad) / 2)) + 5 * name.length);
-    label(ctx, name, cx + d * Math.cos(mid), cy + d * Math.sin(mid), m.color);
+    let d = Math.min(185, Math.max(r + 24, 21 / Math.sin((m.sweep * rad) / 2)) + 5 * name.length);
+    if (m.angleLink && parent && name) {
+      const vertices = endpoints(parent);
+      const i = m.angleLink.corner, n = vertices.length;
+      if (i < n) {
+        const length = Math.min(distance(vertices[i], vertices[(i + 1) % n]),
+          distance(vertices[i], vertices[(i + n - 1) % n]));
+        ctx.font = "600 19px system-ui, sans-serif";
+        const halfWidth = Math.min(135, ctx.measureText(name).width / 2) + (m.labelBox ? 7 : 2);
+        const margin = Math.hypot(halfWidth, 12);
+        const half = m.sweep * rad / 2;
+        d = Math.max(r + margin + 2, margin / Math.sin(half));
+        // Each label has half of the adjacent sides to itself. Move it
+        // outside when the two corner labels would meet inside the shape.
+        if (d * Math.cos(half) + margin > length / 2) d = -margin - 5;
+      }
+    }
+    label(ctx, name, cx + d * Math.cos(mid), cy + d * Math.sin(mid), m);
   } else if (m.form === "point") {
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, 2 * Math.PI);
     ctx.fill();
-    label(ctx, notes.name, cx + 18, cy - r - 16, m.color);
+    label(ctx, notes.name, cx + 18, cy - r - 16, m);
   } else if (segment(m) && m.square) {
     const i = Math.abs(m.square) - 1,
       [x, y] = points[i],
@@ -301,12 +342,12 @@ export function drawGeometry(ctx, m, chosen) {
       Math.min(23, Math.hypot(u - x, v - y) * 0.35),
     );
   }
-  if (!marker(m)) label(ctx, notes.name, cx, cy, m.color);
+  if (!marker(m)) label(ctx, notes.name, cx, cy, m);
   for (let i = 0; i < points.length; i++) {
     const [x, y] = points[i],
       [u, v] = points[(i + 1) % points.length];
     const out = Math.atan2(y - cy, x - cx);
-    label(ctx, notes["p" + i], x + 21 * Math.cos(out), y + 21 * Math.sin(out), m.color);
+    label(ctx, notes["p" + i], x + 21 * Math.cos(out), y + 21 * Math.sin(out), m);
     const normal = Math.atan2(v - y, u - x) - Math.PI / 2;
     const mx = (x + u) / 2,
       my = (y + v) / 2;
@@ -320,7 +361,7 @@ export function drawGeometry(ctx, m, chosen) {
       caption,
       mx + side * offset * Math.cos(normal),
       my + side * offset * Math.sin(normal),
-      m.color,
+      m,
     );
     if (chosen && (segment(m) || m.form === "point")) {
       ctx.beginPath();

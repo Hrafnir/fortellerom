@@ -1,6 +1,6 @@
-import { decodeBoard, encodeBoard, validateBoard } from "./tavle-fil.js?v=kd38";
-import { validMark } from "./kafe-ink.js?v=kd38";
-import { writingEntry } from "./kafe-skriving.js?v=kd38";
+import { decodeBoard, encodeBoard, validateBoard } from "./tavle-fil.js?v=kd39";
+import { validMark } from "./kafe-ink.js?v=kd39";
+import { writingEntry } from "./kafe-skriving.js?v=kd39";
 import { viewAt } from "./kafe-plan.js?v=kd34";
 import { validShot } from "./kafe-cut.js?v=bord1";
 import { validLayout } from "./kafe-layout.js?v=tavle1";

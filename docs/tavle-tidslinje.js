@@ -1,4 +1,4 @@
-import { writingEntry } from "./kafe-skriving.js?v=kd38";
+import { writingEntry } from "./kafe-skriving.js?v=kd39";
 
 // The notebook stays editable at t=0. A lesson owns a separate, immutable
 // timeline and only captures pages the presenter actually visits.

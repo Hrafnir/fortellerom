@@ -1,6 +1,6 @@
-import { gridX, gridY } from "./kafe-ruter.js?v=kd36";
+import { gridX, gridY } from "./kafe-ruter.js?v=kd39";
 import { el } from "./view.js";
-import { endpoints, marker, measure, segment, squareAngle } from "./kafe-geometri.js?v=kd36";
+import { endpoints, marker, measure, segment, squareAngle } from "./kafe-geometri.js?v=kd39";
 
 // Keep annotation controls beside the selected figure. All values live on
 // its own immutable revisions, never in a separate page or DOM overlay.
@@ -82,6 +82,12 @@ export function geometryPanel(bar, current, change, paint, again, focusCanvas) {
     tools.append(b);
     return b;
   }
+  const labelBox = option("Hvit boks", () => {
+    change({ labelBox: !current().labelBox });
+    focusCanvas();
+  });
+  labelBox.className = "geo-label-box";
+  labelBox.title = "Vis en hvit boks bak teksten på den valgte figuren";
   const corner = option("Rett vinkel", () => change({ square: current().square ? 0 : -2 }));
   const reverse = option("Bytt side", () => change({ square: -current().square }));
   const swap = option("Bytt ende", () => {
@@ -124,6 +130,7 @@ export function geometryPanel(bar, current, change, paint, again, focusCanvas) {
     grade.show(m, angle && m.degrees !== false ? "grader" : null, "Grader", angle ? measure(m) : "");
     from.show(m, count ? "p" + index : null);
     to.show(m, count ? "p" + ((index + 1) % count) : null);
+    labelBox.setAttribute("aria-pressed", String(!!m.labelBox));
     corner.hidden = next.hidden = !line;
     corner.setAttribute("aria-pressed", String(!!m.square));
     reverse.hidden = swap.hidden = !m.square;
@@ -165,7 +172,7 @@ export function geometryPanel(bar, current, change, paint, again, focusCanvas) {
 
 // Local guides only. The persisted geometry contains the snapped positions,
 // never cursor state, highlights or grid dots.
-export function guides(ctx, view, dots, point, first, hovered) {
+export function guides(ctx, view, dots, point, first, hovered, corners = []) {
   const scale = ctx.canvas.width / 1000;
   ctx.save();
   ctx.scale(scale, scale);
@@ -175,6 +182,18 @@ export function guides(ctx, view, dots, point, first, hovered) {
     for (let x = offset(view.x, gridX); x <= 1000; x += gridX)
       for (let y = offset(view.y, gridY); y <= 1000; y += gridY)
         ctx.fillRect(x - 1, y * 0.5625 - 1, 2, 2);
+  }
+  // Contrasting rings remain legible over both a diagram and a photo.
+  let attached = false;
+  ctx.lineWidth = 2.1;
+  ctx.strokeStyle = "#006753";
+  ctx.fillStyle = "#ffffff";
+  for (const [x, y] of corners) {
+    if (point && x === point[0] && y === point[1]) attached = true;
+    ctx.beginPath();
+    ctx.arc(x, y * 0.5625, 4.4, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
   }
   if (point) {
     const x = point[0],
@@ -190,10 +209,10 @@ export function guides(ctx, view, dots, point, first, hovered) {
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.beginPath();
-    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    ctx.arc(x, y, attached ? 8.5 : 6, 0, 2 * Math.PI);
     ctx.lineWidth = 2.6;
     ctx.strokeStyle = "#046552";
-    ctx.fillStyle = "#c2ffb7";
+    ctx.fillStyle = attached ? "#ffc55a" : "#c2ffb7";
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#046552";

@@ -1,6 +1,6 @@
 import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { el } from "./view.js";
-import { jpeg } from "./kafe-regneark.js?v=kd38";
+import { jpeg } from "./kafe-regneark.js?v=kd39";
 import { placementOf, slotRect, cardLimit, placementFile } from "./kafe-kort.js?v=kd34";
 import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd34";
 
@@ -50,7 +50,7 @@ export function placementEditor(file, save) {
         <strong></strong><div class="card-preview"></div>
         <p>Bruk inntil 16 kort per oppgave. Bland gjerne ord og bilder.</p>
         <div class="actions">
-          <a class="try-example" href="./proveklasse.html?v=kd38#kort" target="_blank" rel="noopener">Prøv kaféeksempelet som elev ↗</a>
+          <a class="try-example" href="./proveklasse.html?v=kd39#kort" target="_blank" rel="noopener">Prøv kaféeksempelet som elev ↗</a>
           <a class="teacher-key" href="./eksempler/fordoyelse-laerer.html" target="_blank" rel="noopener" hidden>Lærerveiledning og fasit ↗</a>
         </div>
       </div>
@@ -93,7 +93,7 @@ export function placementEditor(file, save) {
     const picture = anatomy ? figure : photo;
     by("photo").parentElement.hidden = mode.value !== "photo";
     find(".teacher-key").hidden = !anatomy;
-    find(".try-example").href = "./proveklasse.html?v=kd38#" + (anatomy ? "fordoyelse" : "kort");
+    find(".try-example").href = "./proveklasse.html?v=kd39#" + (anatomy ? "fordoyelse" : "kort");
     find(".try-example").textContent = anatomy
       ? "Prøv fordøyelsen som elev ↗"
       : "Prøv kaféeksempelet som elev ↗";

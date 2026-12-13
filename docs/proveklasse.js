@@ -1,8 +1,8 @@
 import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd34";
-import { house, criteria } from "./prove-data.js?v=kd38";
-import { makeBoard } from "./kafe-board.js?v=kd38";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd38";
+import { house, criteria } from "./prove-data.js?v=kd39";
+import { makeBoard } from "./kafe-board.js?v=kd39";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd39";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();
@@ -114,7 +114,7 @@ function tables() {
     action(
       "Alle har levert. Du kan øve på vurdering med tre korte eksempelopptak.",
       "Vurder bord 8",
-      () => (location.href = "./kafe.html?v=kd38#demo"),
+      () => (location.href = "./kafe.html?v=kd39#demo"),
     );
   else if (count)
     action("Alt i orden her.", "Vis neste bord som trenger deg", () => {

@@ -1,5 +1,6 @@
+import { validAngleLink } from "./kafe-vinkelfeste.js?v=kd39";
 import { validCard } from "./kafe-kort.js?v=kd34";
-import { drawGeometry, marker, segment, validGeometry } from "./kafe-geometri.js?v=kd36";
+import { drawGeometry, marker, segment, validGeometry } from "./kafe-geometri.js?v=kd39";
 
 // Coordinates use the same 0–1000 axes as the pen. One immutable revision
 // per change lets seeking, projects and per-pupil undo share the same model.
@@ -27,10 +28,16 @@ export function validObject(m) {
     Math.abs(m.angle) > 360
   )
     return false;
+  if (m.angleLink !== undefined && (m.form !== "angle" || m.kind !== "shape" ||
+      (m.angleLink !== null && !validAngleLink(m.angleLink)))) return false;
+  if (m.regularSide !== undefined &&
+      (m.kind !== "shape" || m.form !== "polygon" || !Number.isFinite(m.regularSide) ||
+        m.regularSide < 0.25 || m.regularSide > 40)) return false;
   if (m.kind === "text")
     return (
       m.w >= 90 &&
       m.h >= 48 &&
+      (m.fixedSize === undefined || typeof m.fixedSize === "boolean") &&
       typeof m.text === "string" &&
       m.text.length <= 1200 &&
       m.text.trim().length > 0 &&
@@ -151,14 +158,14 @@ export function objectAt(marks, x, y, pad = 15) {
   for (const m of marks) {
     if (!m.object || m.card) continue;
     const distance = hitDistance(m, x, y, pad);
-    if (distance <= best) {
+    if (distance <= best && !(distance === best && marker(found) && !marker(m))) {
       best = distance;
       found = m;
     }
   }
   return found;
 }
-export { gridPosition } from "./kafe-ruter.js?v=kd36";
+export { gridPosition } from "./kafe-ruter.js?v=kd39";
 export function polygon(points) {
   const xs = points.map((p) => p[0]),
     ys = points.map((p) => p[1]);
@@ -209,8 +216,8 @@ export function drawConnections(ctx, marks) {
   }
   ctx.restore();
 }
-export function drawObject(ctx, m, chosen = false) {
-  if (marker(m)) return drawGeometry(ctx, m, chosen);
+export function drawObject(ctx, m, chosen = false, parent) {
+  if (marker(m)) return drawGeometry(ctx, m, chosen, parent);
   const { width: W, height: H } = ctx.canvas;
   const { x, y, w, h, a } = geometry(m, W, H);
   ctx.save();
@@ -287,9 +294,11 @@ export function drawObject(ctx, m, chosen = false) {
   ctx.setLineDash([6, 4]);
   ctx.strokeRect(-w / 2, -h / 2, w, h);
   ctx.setLineDash([]);
-  ctx.fillStyle = "white";
-  const r = W * 0.009;
-  ctx.fillRect(w / 2 - r, h / 2 - r, 2 * r, 2 * r);
-  ctx.strokeRect(w / 2 - r, h / 2 - r, 2 * r, 2 * r);
+  if (m.kind !== "text") {
+    ctx.fillStyle = "white";
+    const r = W * 0.009;
+    ctx.fillRect(w / 2 - r, h / 2 - r, 2 * r, 2 * r);
+    ctx.strokeRect(w / 2 - r, h / 2 - r, 2 * r, 2 * r);
+  }
   ctx.restore();
 }

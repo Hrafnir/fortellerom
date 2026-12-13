@@ -1,9 +1,9 @@
-import { imageAt } from "./kafe-store.js?v=kd38";
+import { imageAt } from "./kafe-store.js?v=kd39";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
 import { updateGain } from "./kafe-gain.js?v=2";
-import { drawBoardLayers, contain } from "./kafe-board.js?v=kd38";
+import { drawBoardLayers, contain } from "./kafe-board.js?v=kd39";
 import { viewAt } from "./kafe-plan.js?v=kd34";
-import { readBackdrop } from "./kafe-bakgrunn.js?v=kd38";
+import { readBackdrop } from "./kafe-bakgrunn.js?v=kd39";
 import { shotAt } from "./kafe-cut.js";
 
 export function makeStage(s, canvas, repaint, mediaError, view = () => s.edit) {

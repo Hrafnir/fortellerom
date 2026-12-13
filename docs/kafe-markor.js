@@ -1,15 +1,43 @@
-import { writingLines } from "./kafe-regning.js?v=kd38";
+import { mathSpaceWidth, writingLines } from "./kafe-regning.js?v=kd39";
 
 // Each typeset line has its own x coordinates. Map them back to the single
 // native input, excluding an automatically suggested "=" or "⇒" prefix.
 export function caretLines(ctx, cells, text) {
   if (!cells.length) return [];
-  const offset = cells[0].group.source.length - text.trimEnd().length;
-  return cells.flatMap(cell => writingLines(ctx, cell)).flatMap(line => {
+  const end = text.trimEnd().length;
+  const offset = cells[0].group.source.length - end;
+  const lines = cells.flatMap(cell => writingLines(ctx, cell)).flatMap(line => {
     const start = line.start - offset;
     const xs = line.xs.slice(Math.max(0, -start));
     return xs.length ? [{ ...line, start: Math.max(0, start), xs }] : [];
   });
+  // Multiple spaces between separately printed cells share the existing
+  // typographic gap. Keep their stops distinct when moving back into it.
+  for (let i = 1; i < lines.length; i++) {
+    const prev = lines[i - 1], next = lines[i];
+    const from = prev.start + prev.xs.length - 1;
+    const gap = next.start - from;
+    if (gap < 2 || text.slice(from, next.start).trim()) continue;
+    const x = prev.xs.at(-1), dx = (next.xs[0] - x) / gap;
+    for (let j = 1; j < gap; j++) prev.xs.push(x + j * dx);
+  }
+  // The parser trims the ends of a draft. The native input still has an
+  // editable position for every space, even before the next glyph exists.
+  const indent = text.length - text.trimStart().length;
+  if (!lines.length || (!indent && end === text.length)) return lines;
+  const step = mathSpaceWidth(ctx);
+  const first = lines[0], last = lines.at(-1);
+  if (indent && first.start === indent) {
+    first.xs.unshift(...Array.from({ length: indent }, (_, i) => first.xs[0] - (indent - i) * step));
+    first.start = 0;
+  }
+  if (end < text.length) {
+    // A grouped denominator can have a closing parenthesis which isn't
+    // printed. Give it zero width before advancing over the spaces.
+    while (last.start + last.xs.length <= end) last.xs.push(last.xs.at(-1));
+    for (let i = end; i < text.length; i++) last.xs.push(last.xs.at(-1) + step);
+  }
+  return lines;
 }
 
 const clamp = (i, n) => Math.max(0, Math.min(i, n));

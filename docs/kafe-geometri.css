@@ -51,3 +51,36 @@
   color: #653f13;
   font-size: 0.85rem;
 }
+.board-tools .poly-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #deeee5;
+}
+.board-tools .poly-settings label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+  font-size: .88rem;
+  white-space: nowrap;
+}
+.board-tools .poly-settings label input:is([type="number"], [type="text"]) {
+  width: 4.7rem;
+  min-width: 0;
+  padding: 5px 7px;
+  min-height: 34px;
+  background: white;
+  color: #133d34;
+  border: 1px solid #8fafa3;
+  border-radius: 7px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.board-tools .poly-settings input[aria-invalid=true] { border-color: #9b4207; }
+.board-tools .geo-notice:empty { display: none; }

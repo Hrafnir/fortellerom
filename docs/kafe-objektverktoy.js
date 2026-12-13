@@ -1,5 +1,4 @@
 import {
-  gridPosition as pointOnGrid,
   polygon,
   drawObject,
   forms,
@@ -7,9 +6,12 @@ import {
   linePrefix,
   localPoint,
   papers,
-} from "./kafe-objekt.js?v=kd36";
+} from "./kafe-objekt.js?v=kd39";
 import { el } from "./view.js";
-import { gridX, gridY } from "./kafe-ruter.js?v=kd36";
+import { textGrip } from "./kafe-tekststorrelse.js?v=kd39";
+import { angleLink, followAngle } from "./kafe-vinkelfeste.js?v=kd39";
+import { polygonTools, resizeRegular } from "./kafe-mangekant.js?v=kd39";
+import { gridX, gridY, quarterGridPosition as pointOnGrid } from "./kafe-ruter.js?v=kd39";
 import {
   angleAt,
   angleBetween,
@@ -21,9 +23,10 @@ import {
   lineBetween,
   marker,
   nearestAnchor,
+  geometryAnchors,
   segment,
-} from "./kafe-geometri.js?v=kd36";
-import { geometryPanel, guides } from "./kafe-geometriverktoy.js?v=kd36";
+} from "./kafe-geometri.js?v=kd39";
+import { geometryPanel, guides } from "./kafe-geometriverktoy.js?v=kd39";
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, Math.round(n)));
 function sized(form, dx, dy, x, y) {
@@ -38,7 +41,7 @@ function sized(form, dx, dy, x, y) {
     );
     return [w, Math.round(w / 0.5625)];
   }
-  const min = form === "line" || form === "arrow" ? 0 : 10;
+  const min = form === "line" || form === "arrow" ? 0 : 1;
   return [clamp(dx, min, 1000 - x), clamp(dy, min, 1000 - y)];
 }
 
@@ -84,7 +87,7 @@ export function objectEditor({
     else focusCanvas();
   });
   snap.className = "geo-grid";
-  snap.title = "Fest til rutenett. Hold Alt for å tegne fritt.";
+  snap.title = "Fest til hver ¼ rute. Hjørner og endepunkter har forrang. Hold Alt for å tegne fritt.";
   function showSnap() {
     snap.hidden = pickingSides() || !["shape", "pick", "map", "box"].includes(mode);
     snap.setAttribute("aria-pressed", String(snapping()));
@@ -162,11 +165,24 @@ export function objectEditor({
     },
     focusCanvas,
   );
-  function snapAt(x, y, e, skip) {
-    if (e.altKey) return [x, y];
-    const anchor = nearestAnchor(anchors(), [x, y], skip);
-    if (anchor?.every((n) => n >= 0 && n <= 1000)) return anchor;
-    return snapping() ? gridPosition(x, y) : [x, y];
+  const polygons = polygonTools(shapes, bar, button, paint, display, change, () => selected, focusCanvas);
+  const placingRegular = () => mode === "shape" && form === "polygon" && polygons.regular();
+
+  function snapAt(x, y, e, skip, start, axis) {
+    const anchor = !e.altKey && nearestAnchor(anchors(), [x, y], skip, start);
+    const point = anchor || (snapping() && !e.altKey ? gridPosition(x, y) : [x, y]);
+    // An explicitly locked direction still wins. Automatic straightening
+    // must never pull a side off the corner under the highlighted cursor.
+    if (start && axis && (e.shiftKey || !(anchor && axis === "auto")))
+      return constrainLine(start, point, axis, e.shiftKey);
+    return point;
+  }
+  function placeAngle(angle, secondSide) {
+    const own = mine();
+    const link = angleLink(angle, own, firstSide, secondSide);
+    if (!link) return place({ ...angle, angleLink: null });
+    const parent = own.find(o => o.object === link.shapeId);
+    place(followAngle({ ...angle, radius: clamp(angle.radius * 0.65, 8, 32), angleLink: link }, parent));
   }
   function place(extra) {
     const item = {
@@ -236,6 +252,21 @@ export function objectEditor({
   const size = select("Tekststørrelse", { 30: "Liten", 42: "Middels", 56: "Stor" }, (v) =>
     change({ size: Number(v) }),
   );
+  const autoHeight = button("Autohøyde", () => {
+    selected.fixedSize = !selected.fixedSize;
+    if (!selected.fixedSize && !typing) open();
+    display();
+    fitText();
+    push();
+    paint();
+    if (typing) field.focus({ preventScroll: true });
+  }, typeTools);
+  autoHeight.title = "La boksen vokse i høyden når du skriver.";
+  const grip = textGrip(canvas, () => !tools.inert && selected?.kind === "text" && selected, push, (next) => {
+    selected = next;
+    position();
+    paint();
+  });
   function list(numbered) {
     if (!typing) open();
     const start = field.selectionStart,
@@ -281,6 +312,10 @@ export function objectEditor({
   const unlink = button("Fjern forbindelse", () => change({ parent: null }), typeTools);
   function resize(by) {
     const m = selected;
+    if (m.regularSide) {
+      change(resizeRegular(m, m.regularSide * by));
+      return;
+    }
     if (marker(m)) {
       const point = m.form === "point";
       change({ radius: clamp(m.radius * by, point ? 2 : 8, point ? 14 : 130) });
@@ -288,7 +323,8 @@ export function objectEditor({
     }
     const [w, h] = sized(m.form, m.w * by, m.h * by, 0, 0);
     if (m.kind === "text" && (w < 90 || h < 48)) return;
-    change({ w, h, x: Math.min(m.x, 1000 - w), y: Math.min(m.y, 1000 - h) });
+    change({ w, h, x: Math.min(m.x, 1000 - w), y: Math.min(m.y, 1000 - h),
+      ...(m.kind === "text" && { fixedSize: true }) });
   }
   button("−", () => resize(0.85), bar).setAttribute("aria-label", "Forminsk");
   button("+", () => resize(1.15), bar).setAttribute("aria-label", "Forstørr");
@@ -312,6 +348,11 @@ export function objectEditor({
   }
   function position() {
     const m = selected;
+    grip(m);
+    if (m?.kind === "text") {
+      autoHeight.setAttribute("aria-pressed", String(!m.fixedSize));
+      autoHeight.textContent = m.fixedSize ? "Autohøyde av" : "Autohøyde på";
+    }
     if (!typing || !m) return;
     Object.assign(field.style, {
       left: m.x / 10 + "%",
@@ -323,6 +364,12 @@ export function objectEditor({
       color: m.color,
       background: m.paper === "clear" ? "#ffffffed" : papers[m.paper],
     });
+    textHint();
+  }
+  function textHint() {
+    hint.textContent = field.scrollHeight > field.clientHeight + 2
+      ? "Rull for å se mer tekst. Dra i hjørnet for større plass, eller slå på autohøyde."
+      : "Dra i hjørnet for å endre størrelse. Start en liste med 1) eller * og mellomrom. Enter fortsetter listen.";
   }
   function display() {
     choose.setAttribute("aria-pressed", String(mode === "pick"));
@@ -332,8 +379,9 @@ export function objectEditor({
     choose.hidden = false;
     mapTool.setAttribute("aria-pressed", String(mode === "map"));
     showSnap();
-    closePoly.hidden = form !== "polygon";
-    undoPoly.hidden = form !== "polygon" && !vertices.length && !firstSide;
+    polygons.display(mode === "shape" && form === "polygon", !!vertices.length, selected);
+    closePoly.hidden = form !== "polygon" || placingRegular();
+    undoPoly.hidden = closePoly.hidden && !vertices.length && !firstSide;
     undoPoly.textContent = firstSide
       ? "Angre side"
       : form === "polygon"
@@ -359,10 +407,7 @@ export function objectEditor({
         size.value = String(selected.size);
       }
     }
-    if (typing)
-      hint.textContent =
-        "Start en linje med 1) eller * og mellomrom. Enter fortsetter listen. Tomt punkt avslutter.";
-    else if (mode === "pick")
+    if (mode === "pick")
       hint.textContent = selected
         ? "Dra for å flytte. Dra i hjørnet for å endre størrelsen."
         : "Velg en figur eller tekst. Du kan også dobbeltklikke med andre verktøy.";
@@ -375,7 +420,9 @@ export function objectEditor({
         ? "Klikk for å skrive en ny gren, eller velg en annen tekstboks for å koble dem sammen."
         : "Klikk for å lage et hovedtema, eller velg en tekstboks som utgangspunkt.";
     if (mode === "shape" && form === "polygon")
-      hint.textContent = "Klikk på hjørnene i rekkefølge og velg «Lukk formen».";
+      hint.textContent = placingRegular()
+        ? "Klikk der midten skal være. Én rute måles vannrett. Alle sidene blir like lange."
+        : "Klikk på hjørnene i rekkefølge og velg «Lukk formen», eller velg «Regulær mangekant».";
     if (mode === "shape" && segment({ form }))
       hint.textContent = vertices.length
         ? "Klikk på sluttpunktet. Du kan skrive navn eller mål mens du tegner."
@@ -408,6 +455,7 @@ export function objectEditor({
     clearTimeout(debounce);
     typing = false;
     selected = drag = null;
+    grip(null);
     field.hidden = bar.hidden = true;
   }
   function push() {
@@ -438,6 +486,14 @@ export function objectEditor({
     push();
     paint();
   }
+  function fitText() {
+    if (!typing) return;
+    if (!selected.fixedSize && field.scrollHeight > field.clientHeight + 2 && canvas.clientHeight) {
+      selected.h = Math.min(1000, Math.ceil((1000 * (field.scrollHeight + 6)) / canvas.clientHeight));
+      selected.y = Math.min(selected.y, 1000 - selected.h);
+      position();
+    } else textHint();
+  }
   function input() {
     if (!typing) return;
     const b = field.selectionStart;
@@ -445,11 +501,7 @@ export function objectEditor({
       field.setRangeText("• ", b - 2, b, "end");
     if (field.value.length > 1200) field.value = field.value.slice(0, 1200);
     selected.text = field.value;
-    if (field.scrollHeight > field.clientHeight + 2 && canvas.clientHeight) {
-      selected.h = Math.min(1000, Math.ceil((1000 * (field.scrollHeight + 6)) / canvas.clientHeight));
-      selected.y = Math.min(selected.y, 1000 - selected.h);
-      position();
-    }
+    fitText();
     // Group boards send a temporary preview. Saving every typing pause
     // would fill the undo stack and recording with unfinished revisions.
     if (liveWriting) paint();
@@ -542,16 +594,16 @@ export function objectEditor({
         paint();
       } else {
         const angle = angleBetween(firstSide, side);
-        if (angle && [angle.x, angle.y].every((v) => v >= 0 && v <= 1000)) place(angle);
+        if (angle && [angle.x, angle.y].every((v) => v >= 0 && v <= 1000)) placeAngle(angle, side);
         else anglePrompt("Velg en annen side som møter den første på tavlen.");
       }
       return true;
     }
-    const prev = selected,
+    const prev = selected, raw = [x, y],
       target = pick(x, y);
     if (selected?.kind === "shape" && selected.notes !== original()?.notes) push();
     if (mode === "shape") {
-      [x, y] = snapAt(x, y, e);
+      [x, y] = snapAt(x, y, e, null, vertices.at(-1), segment({ form }) && direction.value);
       hover = null;
     } else if (snapping() && mode !== "pick" && !e.altKey) {
       [x, y] = mode === "box" ? gridPosition(x, y, 620, 770) : gridPosition(x, y);
@@ -566,7 +618,7 @@ export function objectEditor({
       if (vertices.length === 2) {
         const arc = angleAt(vertices[0], vertices[1], [x, y]);
         if (!arc) hint.textContent = "Velg et annet punkt på den andre siden.";
-        else place({ x: vertices[0][0], y: vertices[0][1], ...arc });
+        else placeAngle({ x: vertices[0][0], y: vertices[0][1], ...arc });
       } else {
         vertices.push([x, y]);
         hover = null;
@@ -576,7 +628,7 @@ export function objectEditor({
       return true;
     }
     if (mode === "shape" && segment({ form }) && vertices.length) {
-      const dest = constrainLine(vertices[0], [x, y], direction.value, e.shiftKey);
+      const dest = [x, y];
       if (distance(vertices[0], dest) >= 3) place(lineBetween(vertices[0], dest));
       else hint.textContent = "Velg et sluttpunkt lenger unna.";
       return true;
@@ -628,7 +680,12 @@ export function objectEditor({
       return true;
     }
     if (mode === "shape" && form === "polygon") {
-      if (vertices.length >= 3 && Math.hypot(x - vertices[0][0], y - vertices[0][1]) < 15)
+      if (placingRegular()) {
+        const regular = polygons.at([x, y]);
+        if (regular) place(regular);
+        return true;
+      }
+      if (vertices.length >= 3 && distance([x, y], vertices[0]) < 5)
         closePoly.click();
       else if (vertices.length < 32) {
         vertices.push([x, y]);
@@ -671,12 +728,13 @@ export function objectEditor({
         angle: 0,
         color: color.value,
       };
-      drag = { type: "new", x, y };
+      drag = { type: "new", x, y, raw };
     } else {
       const [u, v] = prev ? localPoint(prev, x, y) : [0, 0];
       const endpoint = segment(prev) ? endpoints(prev).findIndex((p) => distance(p, [x, y]) < 13) : -1;
       const handle =
         prev &&
+        prev.kind !== "text" &&
         !marker(prev) &&
         !segment(prev) &&
         Math.hypot(u - prev.w / 2, v - (prev.h * 0.5625) / 2) < 18;
@@ -727,10 +785,8 @@ export function objectEditor({
         }
         return true;
       }
-      let point = snapAt(x, y, e);
-      if (vertices.length && segment({ form }))
-        point = constrainLine(vertices[0], point, direction.value, e.shiftKey);
-      if (!vertices.length && (e.altKey || (!snapping() && x === point[0] && y === point[1])))
+      let point = snapAt(x, y, e, null, vertices.at(-1), segment({ form }) && direction.value);
+      if (!vertices.length && !placingRegular() && (e.altKey || (!snapping() && x === point[0] && y === point[1])))
         point = null;
       if (point?.[0] !== hover?.[0] || point?.[1] !== hover?.[1]) {
         hover = point;
@@ -741,23 +797,25 @@ export function objectEditor({
     if (!drag || drag.id !== e.pointerId) return false;
     const o = selected,
       { old, type } = drag;
-    if (type === "new" || type === "endpoint") [x, y] = snapAt(x, y, e, o.object);
-    else if (snapping() && !e.altKey && type !== "move") [x, y] = gridPosition(x, y);
-    hover = snapping() && !e.altKey ? [x, y] : null;
+    const raw = [x, y];
+    if (type === "new") {
+      const start = [drag.x, drag.y];
+      [x, y] = distance(raw, drag.raw) < 2
+        ? start : snapAt(x, y, e, o.object, start, segment(o) && direction.value);
+    } else if (type === "size" && snapping() && !e.altKey) [x, y] = gridPosition(x, y);
+    hover = !e.altKey && (snapping() || raw[0] !== x || raw[1] !== y) ? [x, y] : null;
     if (type === "endpoint") {
       const points = endpoints(old),
         other = points[1 - drag.endpoint];
       if (distance([drag.x, drag.y], [x, y]) < 2 || other.some((v) => v < 0 || v > 1000)) return true;
-      const pos = constrainLine(other, [x, y], "auto", e.shiftKey);
+      const pos = snapAt(x, y, e, o.object, other, "auto");
       if (distance(pos, other) < 3) return true;
       points[drag.endpoint] = pos;
-      if (hover) hover = pos;
+      hover = e.altKey ? null : pos;
       Object.assign(o, lineBetween(...points));
     } else if (type === "new" && segment(o)) {
       const start = [drag.x, drag.y];
-      const end = constrainLine(start, [x, y], direction.value, e.shiftKey);
-      Object.assign(o, lineBetween(start, end));
-      if (hover) hover = end;
+      Object.assign(o, lineBetween(start, [x, y]));
     } else if (type === "new") {
       o.x = Math.min(x, drag.x);
       o.y = Math.min(y, drag.y);
@@ -766,19 +824,30 @@ export function objectEditor({
       o.reverse = drag.x > x;
     } else if (type === "move") {
       if (x === drag.x && y === drag.y) {
-        Object.assign(o, { x: old.x, y: old.y });
+        Object.assign(o, old);
+        grip(o);
         return true;
       }
       let a = old.x + x - drag.x,
         b = old.y + y - drag.y;
-      if (snapping() && !e.altKey && Math.hypot(x - drag.x, y - drag.y) > 3)
-        [a, b] = gridPosition(a, b, 1000 - o.w, 1000 - o.h);
+      if (Math.hypot(x - drag.x, y - drag.y) > 3) {
+        if (o.form === "point") [a, b] = snapAt(a, b, e, o.object);
+        else if (snapping() && !e.altKey) [a, b] = gridPosition(a, b, 1000 - o.w, 1000 - o.h);
+      }
       o.x = clamp(a, 0, 1000 - o.w);
       o.y = clamp(b, 0, 1000 - o.h);
+      grip(o);
+      if (old.angleLink) o.angleLink = o.x === old.x && o.y === old.y ? old.angleLink : null;
       if (hover) hover = [o.x, o.y];
     } else {
       const [u, v] = localPoint(old, x, y);
-      [o.w, o.h] = sized(
+      if (o.regularSide) {
+        const dx = u + old.w / 2, dy = v / 0.5625 + old.h / 2;
+        const scale = (dx * old.w + dy * old.h) / (old.w ** 2 + old.h ** 2);
+        Object.assign(o, resizeRegular(old, old.regularSide * scale, true));
+        polygons.display(false, false, o);
+        if (hover) hover = [o.x + o.w, o.y + o.h];
+      } else [o.w, o.h] = sized(
         o.form,
         Math.max(o.kind === "text" ? 90 : 8, u + old.w / 2),
         Math.max(o.kind === "text" ? 48 : 8, v / 0.5625 + old.h / 2),
@@ -814,7 +883,7 @@ export function objectEditor({
       paint();
       return;
     }
-    if (drag.type === "new" && !segment(m) && Math.abs(m.w) + Math.abs(m.h) < 23) {
+    if (drag.type === "new" && !segment(m) && m.w <= 1 && m.h <= 2) {
       const snap = snapping() && !e?.altKey;
       [m.w, m.h] = sized(form, snap ? gridX * 6 : 160, snap ? gridY * 4 : 165, 0, 0);
       m.x = clamp(drag.x - m.w / 2, 0, 1000 - m.w);
@@ -888,6 +957,7 @@ export function objectEditor({
     } else if (arrow) {
       e.preventDefault();
       change({
+        ...(selected.angleLink && { angleLink: null }),
         x: clamp(selected.x + arrow[0], 0, 1000 - selected.w),
         y: clamp(selected.y + arrow[1], 0, 1000 - selected.h),
       });
@@ -905,8 +975,15 @@ export function objectEditor({
     transition,
     finish,
     reset,
+    transforming() {
+      return drag && selected?.kind === "shape" && drag.type !== "new" ? selected : null;
+    },
     writing() {
       if (selected?.kind === "shape" && (drag || selected.notes !== original()?.notes)) return selected;
+      if (selected?.kind === "text" && selected.text) {
+        const old = original();
+        if (old && (old.w !== selected.w || old.h !== selected.h)) return selected;
+      }
       if (!typing) return null;
       const old = original();
       if (old ? old.text === selected.text : !selected.text) return null;
@@ -917,15 +994,28 @@ export function objectEditor({
       showSnap();
     },
     overlay(visible, layout, mathDraft) {
-      const dots = mode === "shape" && !pickingSides() && snapping();
+      const drawing = mode === "shape" || drag?.type === "endpoint" || (drag && selected?.form === "point");
+      const dots = drawing && !pickingSides() && snapping();
+      const corners = drawing ? geometryAnchors(visible, drag && selected?.object).corners : [];
       function guide(ctx) {
+        if (placingRegular() && hover) {
+          const preview = polygons.at(hover);
+          if (preview) {
+            ctx.save();
+            ctx.setLineDash([9, 5]);
+            ctx.globalAlpha = 0.78;
+            drawObject(ctx, { ...preview, form, kind: "shape", color: color.value, angle: 0 });
+            ctx.restore();
+          }
+        }
         guides(
           ctx,
           viewport?.() || { x: 0, y: 0 },
           dots,
-          vertices.length && !snapping() ? null : hover,
+          vertices.length && !snapping() && !corners.some(p => p[0] === hover?.[0] && p[1] === hover?.[1]) ? null : hover,
           firstSide,
           hoverSide,
+          corners,
         );
       }
       if (vertices.length)
@@ -970,7 +1060,7 @@ export function objectEditor({
             }
           },
         };
-      if (!selected && !dots && !firstSide && !hoverSide && !hover) return mathDraft;
+      if (!selected && !dots && !corners.length && !firstSide && !hoverSide && !hover) return mathDraft;
       const source = original();
       const drawn = (mathDraft?.layout || layout).filter((m) => m !== source);
       return {
@@ -978,7 +1068,10 @@ export function objectEditor({
         outline() {
           mathDraft?.outline?.();
           const ctx = canvas.getContext("2d");
-          if (selected && !typing) drawObject(ctx, selected, true);
+          if (selected && !typing) {
+            const parent = selected.angleLink && visible.find(m => m.object === selected.angleLink.shapeId);
+            drawObject(ctx, selected, true, parent);
+          }
           guide(ctx);
         },
       };

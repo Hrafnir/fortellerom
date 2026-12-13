@@ -1,14 +1,14 @@
 import { home, viewAt, clampView, placed, inView, sourceOf } from "./kafe-plan.js?v=kd34";
-import { boardNavigator } from "./kafe-navigasjon.js?v=kd38";
+import { boardNavigator } from "./kafe-navigasjon.js?v=kd39";
 import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
 import { boardView } from "./kafe-tavlevisning.js?v=kd33";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd38";
-import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd36";
-import { objectEditor } from "./kafe-objektverktoy.js?v=kd36";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd39";
+import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd39";
+import { objectEditor } from "./kafe-objektverktoy.js?v=kd39";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd38";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd39";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -85,10 +85,10 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
     if (id === "math-draft" || /^regne-/.test(id) || img?.kafeSheet) grid(ctx,view);
     if(img) contain(ctx, img, -view.x*w/1000, -view.y*h/1000, w, h);
   }
-  const live = [], replaced = new Set();
+  const live = [], replaced = new Set(), parents = new Map();
   const visible = layers
-    .flatMap(({ drawings, tools, writing }) => {
-      const layer = visibleMarks(drawings, id, time, tools).map(m=>inView(m,view));
+    .flatMap(({ drawings, tools, writing, transforming }) => {
+      const layer = visibleMarks(drawings, id, time, tools, transforming ?? (overlay && writing?.image === id ? writing : null)).map(m=>inView(m,view));
       if(writing) writing=inView(writing,view);
       const show = overlay && writing && writing.image === id && tools?.[writing.kind] !== false;
       if (show) {
@@ -98,6 +98,13 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
           ? m.kind === writing.kind && m.object === writing.object
           : writing.formula && m.formula === writing.formula);
         if (old) replaced.add(old);
+      }
+      for (const angle of layer) {
+        if (!angle.angleLink) continue;
+        const id = angle.angleLink.shapeId;
+        const preview = transforming ?? (show && writing);
+        const parent = preview?.object === id ? preview : layer.find(m => m.object === id);
+        if (parent) parents.set(angle, parent);
       }
       if (layer.some(m => m.parent) || (show && writing.parent))
         drawConnections(ctx, show && writing.kind === "text"
@@ -118,7 +125,7 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
       lasers.push(m);
       continue;
     }
-    if (m.object) { drawObject(ctx,m); continue; }
+    if (m.object) { drawObject(ctx, m, false, parents.get(m)); continue; }
     if (m.kind === "math") {
       drawMath(ctx, m);
       continue;
@@ -275,7 +282,9 @@ export function makeBoard(container, tools, { time, onMark, onWriting, onLaser, 
       redo.disabled = !active || math?.editing() || !history.future.length;
     }
     const layers = peers.filter((p) => !muted.has(p.id));
-    layers.push({ drawings: stroke ? [...marks, placed(stroke,viewport)] : marks });
+    const transforming = active && objects.transforming();
+    layers.push({ drawings: stroke ? [...marks, placed(stroke,viewport)] : marks,
+      transforming: transforming && placed(transforming, viewport) });
     let writing;
     const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible, layout) => {
       const formula = math?.preview(visible, layout);

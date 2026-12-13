@@ -1,5 +1,5 @@
 import { inView, placed } from "./kafe-plan.js?v=kd34";
-import { gridPosition, gridX, gridY } from "./kafe-ruter.js?v=kd36";
+import { gridPosition, gridX, gridY } from "./kafe-ruter.js?v=kd39";
 import { operationBar, parseFormula } from "./kafe-formel.js?v=kd36";
 
 // x, y and w are thousandths of the board. Each committed term or strike
@@ -139,6 +139,14 @@ export function factors(s, implicit = true) {
 }
 
 const font = '32px "Cambria Math", "STIX Two Math", "Times New Roman", serif';
+export function mathSpaceWidth(ctx) {
+  ctx.save();
+  ctx.font = font;
+  const width = ctx.measureText(" ").width;
+  ctx.restore();
+  return width;
+}
+
 export function termSize(ctx, upper, lower, sign) {
   if (upper === operationBar && !lower) return 18;
   ctx.save();
@@ -281,6 +289,10 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
   const position = edit && marks.find(m => m.group === edit)?.x;
   let x = position ?? edit?.x ?? left ?? (prior ? prior.x + prior.w + 7 : 24);
   const after = edit ? edit.after : left == null ? prior?.group?.formula : undefined;
+  // Store a deliberate indent as placement, keeping whitespace outside
+  // the expression out of the parser and linked continuations intact.
+  const indent = text.length - text.trimStart().length;
+  if (indent && !after && !prefix) x += Math.round(indent * mathSpaceWidth(ctx));
   // Commit the adjusted origin itself. Peer drafts, playback and exported
   // boards therefore need no alignment setting or reference to older rows.
   if (!after && Number.isInteger(equalAt)) {
@@ -297,9 +309,7 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
     // Offer a world-space pan to the interactive editor. The formula
     // stays anchored to its original grid position, without scaling text.
     if (widths.length <= 40 && w <= 982) {
-      const room = Math.max(0, x - 4);
-      const step = Math.ceil((x + w - 900) / gridX) * gridX;
-      err.panBy = Math.min(room, step);
+      err.panBy = panToMathEnd(x, x + w);
     }
     throw err;
   }
@@ -323,6 +333,11 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
     kind: "math", formula: edit?.formula ?? (preview ? "draft" : crypto.randomUUID()),
     ...(after && { after }), grouped: true, source, widths, x, y: row, w, color: edit?.color ?? color,
   };
+}
+
+export function panToMathEnd(left, right) {
+  const step = Math.ceil((right - 900) / gridX) * gridX;
+  return Math.min(Math.max(0, left - 4), step);
 }
 
 const parsed = new WeakMap();
