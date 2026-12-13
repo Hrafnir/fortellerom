@@ -56,6 +56,7 @@
 }
 .local-promise { justify-content: center; font-size: 0.84rem; gap: 0.4rem; }
 .local-promise .ico { width: 16px; height: 16px; }
+#assessmentDemo { display: inline-block; margin-top: 1.25rem; color: #155346; text-underline-offset: .2em; }
 #projectInstall {
   margin: 1rem auto;
   padding: .85rem 1.05rem;

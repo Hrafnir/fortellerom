@@ -1,4 +1,4 @@
-import { receiveProject, confirmProject } from "./kafe-fane.js?v=kd41";
+import { receiveProject, confirmProject } from "./kafe-fane.js?v=kd42";
 import { acceptProjects, installHelp } from "./kafe-prosjekt.js?v=kd40";
 import { progressText } from "./kafe-vurdering.js?v=fag1";
 import { roundLabel } from "./kafe-samle.js?v=kd39";

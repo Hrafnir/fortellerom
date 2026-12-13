@@ -95,7 +95,7 @@ export function confirmProject(files, open) {
     button.disabled = here.disabled = cancel.disabled = true;
     message.textContent = "Åpner prosjektet i en ny fane …";
     try {
-      const url = new URL("./kafe.html?v=kd41", location.href);
+      const url = new URL("./kafe.html?v=kd42", location.href);
       await openInTab(files[0], url);
       dialog.close();
       document.getElementById("status").textContent = "Prosjektet er åpnet i en ny fane. Du kan lukke dette vinduet.";

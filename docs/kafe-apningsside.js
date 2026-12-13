@@ -1,5 +1,5 @@
 import { htmlProject, decodeBlock } from "./kafe-htmlfil.js?v=kd41";
-import { openInTab } from "./kafe-fane.js?v=kd41";
+import { openInTab } from "./kafe-fane.js?v=kd42";
 
 // Runs from the downloaded file. Only the callback for the user's explicit
 // choice can open the site. Recordings are local blobs, never URL parameters.
@@ -25,7 +25,7 @@ function start(decode, launch) {
       primary.disabled = true;
       status.textContent = "Åpner Kafédialog … La denne fanen stå åpen litt til.";
       try {
-        await launch(project, "https://hrafnir.github.io/fortellerom/kafe.html?v=kd41");
+        await launch(project, "https://hrafnir.github.io/fortellerom/kafe.html?v=kd42");
         status.textContent = "Prosjektet er åpnet. Du kan lukke denne fanen.";
         primary.textContent = "Åpne på nytt";
       } catch (error) {

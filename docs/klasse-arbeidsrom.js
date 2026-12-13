@@ -23,7 +23,7 @@ async function recent() {
   $("recent").hidden = !sessions.length;
   $("recentRows").replaceChildren(...sessions.slice(0, 5).map(s => {
     const link = el("a", "action", s.assessment ? "Fortsett" : "Åpne");
-    link.href = "./kafe.html?v=kd41#prosjekt/" + encodeURIComponent(s.id);
+    link.href = "./kafe.html?v=kd42#prosjekt/" + encodeURIComponent(s.id);
     const info = [s.project?.exportedAt ? "Prosjektkopi" : "", date(s.lastReview || s.created),
       s.people.map(p => p.name).join(", "), progressText(s),
       s.assessment && clock(s.assessment.position) + " / " + clock(s.duration)];

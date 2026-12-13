@@ -1,4 +1,4 @@
-import { browserProject } from "./kafe-apningsside.js?v=kd41";
+import { browserProject } from "./kafe-apningsside.js?v=kd42";
 import { copyProjectAddress, projectContents } from "./kafe-prosjekt.js?v=kd40";
 import { filmklipp, filmRanges, usableClip } from "./filmklipp.js?v=kd38";
 import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
