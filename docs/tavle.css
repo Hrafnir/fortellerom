@@ -185,8 +185,8 @@ main {
   border-radius: 10px;
   border-color: #cbded4;
 }
-.board-space:not(.board-expanded, .board-zoomed) .board-viewport {
-  max-width: max(830px, calc(177.78dvh - 562px));
+.board-space:not(.board-expanded) .board-viewport .picture-stage {
+  max-width: calc(max(830px, 177.78dvh - 562px) * var(--tavle-zoom));
   margin: 0 auto;
 }
 .board-meta {

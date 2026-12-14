@@ -1,14 +1,14 @@
 import { home, viewAt, clampView, placed, inView, sourceOf } from "./kafe-plan.js?v=kd34";
-import { boardNavigator } from "./kafe-navigasjon.js?v=kd39";
+import { boardNavigator } from "./kafe-navigasjon.js?v=kd43";
 import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
-import { boardView } from "./kafe-tavlevisning.js?v=kd33";
+import { boardView } from "./kafe-tavlevisning.js?v=kd43";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd39";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd43";
 import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd39";
 import { objectEditor } from "./kafe-objektverktoy.js?v=kd39";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd39";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd43";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -59,7 +59,9 @@ function drawWriting(ctx, entry) {
   const { text, x, y, color } = entry;
   if (!text.trim()) return;
   try {
-    const formula = makeFormula(ctx, [], { text, left: sourceOf(entry).x, row: y, color, preview: true });
+    const formula = makeFormula(ctx, [], {
+      text, left: sourceOf(entry).x, row: y, color, preview: true, squared: entry.squared,
+    });
     formula.x = x;
     for (const cell of layoutMath(ctx, [formula])) drawMath(ctx, cell);
   } catch {

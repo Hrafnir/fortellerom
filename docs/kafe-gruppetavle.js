@@ -1,7 +1,7 @@
-import { sharedSheet } from "./kafe-bakgrunn.js?v=kd39";
+import { sharedSheet } from "./kafe-bakgrunn.js?v=kd43";
 import { placementHeader } from "./kafe-kort.js?v=kd34";
-import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd39";
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd39";
+import { liveWriter, clearWriting, receiveWriting } from "./kafe-skriving.js?v=kd43";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd43";
 
 // Pull one small window at a time. This also works with the JSON-only manual
 // connection and keeps a large picture from filling up the classroom link.

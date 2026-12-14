@@ -1,10 +1,10 @@
-import { tavlestudio } from "./tavlestudio.js?v=kd39";
-import { makeBoard } from "./kafe-board.js?v=kd39";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd39";
+import { tavlestudio } from "./tavlestudio.js?v=kd43";
+import { makeBoard } from "./kafe-board.js?v=kd43";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd43";
 import { prepareImage } from "./kafe-room.js";
 import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { icon, el } from "./view.js";
-import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd39";
+import { encodeBoard, decodeBoard, validateBoard } from "./tavle-fil.js?v=kd43";
 import { openDraft } from "./tavle-kladd.js?v=kd36";
 
 const $ = (id) => document.getElementById(id);

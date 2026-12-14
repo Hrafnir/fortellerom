@@ -2,16 +2,17 @@ import { home, inView, placed, onScreen, sourceOf } from "./kafe-plan.js?v=kd34"
 import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { el } from "./view.js";
 import { calculator } from "./kafe-kalkulator.js?v=kd36";
-import { lineBreakBefore, equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, mathSpaceWidth, nextMathRow, panToMathEnd, rows, selectionAt, strikeKey, tallCell, validMath } from "./kafe-regning.js?v=kd39";
+import { cellBounds, continuationX, lineBreakBefore, equalColumn, factorAt, halfLine, layoutMath, makeFormula, mathOrigin, mathRows, mathSpaceWidth, nextMathRow, panToMathEnd, rows, selectionAt, strikeKey, validMath } from "./kafe-regning.js?v=kd43";
+import { gridX, gridY } from "./kafe-ruter.js?v=kd39";
 import { operationBar } from "./kafe-formel.js?v=kd36";
-import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd39";
+import { caretLines, caretPosition, clickPosition, verticalPosition, highlight } from "./kafe-markor.js?v=kd43";
 
 export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, capture, mine, undo, redo, viewport, continueBelow, continueRight }) {
   const panel = el("div", "math-panel");
   panel.innerHTML = '<div class="math-line">' +
     '<button type="button" class="math-align" aria-pressed="false" title="Still likhetstegnene under hverandre når du trykker Enter">Juster =</button>' +
     '<button type="button" class="math-operation" title="Vis hva du gjør på begge sider av ligningen"><span aria-hidden="true">│</span> Føring</button>' +
-    '<button type="button" class="math-grid" aria-pressed="false" title="Fest starten på regnestykket til nærmeste rutekryss">Fest til ruter</button>' +
+    '<button type="button" class="math-grid" aria-pressed="false" title="Skriv ett tegn i hver rute og brøker over to rader">Fest til ruter</button>' +
     '<span class="math-info" role="status"></span>' +
     '<button type="button" class="math-last subtle" hidden>Endre siste</button>' +
     '<button type="button" class="math-repeat" hidden>Bruk linjen over</button>' +
@@ -114,7 +115,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     '<p><strong>Marker</strong> · Dobbeltklikk for å velge et tall, eller dra for å markere flere tegn.</p>' +
     '<p><strong>Piltaster</strong> · Bruk ← og → mellom tegn, og ↑ og ↓ mellom teller og nevner. Hold Skift inne for å markere.</p>' +
     '<p><strong>Ligninger</strong> · Slå på «Juster =» for å stille likhetstegnene under hverandre. Skriv 2x−4=x+15, velg «Føring» og skriv −x+4. Trykk Enter og skriv 2x−x=15+4. «Bruk linjen over» kopierer ligningen uten føringen.</p>' +
-    '<p><strong>Ruter</strong> · «Fest til ruter» plasserer starten av hver linje på rutenettet. Med «Juster =» følger likhetstegnet kolonnen over.</p>' +
+    '<p><strong>Fest til ruter</strong> gir hvert siffer, hver bokstav og hvert regnetegn én rute. Skriv 1/4+2/3 for å få brøkstreker og plusstegn på samme linje. Bruk − og + ved «Ruter» for å endre størrelsen på skjermen din.</p>' +
     '<button type="button">Last ned tavlen som bilde</button>';
   const saveImage = tips.querySelector("button");
   saveImage.onclick = async () => {
@@ -290,7 +291,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     const next = nextMathRow(visible, row, start, first?.group.w, false, gridView());
     // Keep one extra grid step free so typing "/" on the new line
     // can expand a plain term into a fraction without leaving the board.
-    const roomForFraction = next && next + halfLine(false) + halfLine(true) <= 1000;
+    const roomForFraction = next && (gridView() || next + halfLine(false) + halfLine(true) <= 1000);
     if (!roomForFraction && continueBelow && first && row >= 700) {
       if (!continueBelow(row-500)) return;
       const more = nextMathRow(visible, 500, start, first.group.w, false, gridView());
@@ -447,14 +448,16 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   };
 
   function showCaret(x, y, rawText = false) {
-    if (!rawText && x > 992) panBy = panToMathEnd(insertionX(), x);
+    const squared = edit ? !!edit.squared : !!gridView();
+    if (!rawText && x > (squared ? 1000 : 992)) panBy = panToMathEnd(insertionX(), x, squared);
+    cursor.classList.toggle("math-squared", squared);
     cursor.classList.toggle("math-raw", rawText);
     cursor.classList.toggle("has-selection", input.selectionStart !== input.selectionEnd);
-    cursor.style.left = Math.min(rawText ? 660 : 992, Math.max(4, x)) / 10 + "%";
+    cursor.style.left = Math.min(rawText ? 660 : squared ? 999 : 992, Math.max(squared ? 1 : 4, x)) / 10 + "%";
     cursor.style.top = y / 10 + "%";
   }
   function outline(cells, dashed) {
-    const { x, y } = cells[0];
+    const { x } = cells[0];
     const right = Math.max(cells.at(-1).x + cells.at(-1).w, lines.at(-1).xs.at(-1) + 2);
     ctx.save();
     ctx.scale(ctx.canvas.width / 1000, ctx.canvas.height / 1000);
@@ -465,25 +468,26 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     ctx.beginPath();
     // Trace changes in height so the top border of a fraction never
     // crosses text in the preceding line over the plain part of this row.
-    const heights = cells.map(cell => halfLine(tallCell(cell)));
-    if (heights.every(h => h === heights[0])) {
-      ctx.roundRect(x - 2, y - heights[0], right - x + 4, 2 * heights[0], 7);
+    const bounds = cells.map(cellBounds);
+    const { top, bottom } = bounds[0];
+    if (bounds.every(b => b.top === top && b.bottom === bottom)) {
+      ctx.roundRect(x - 2, top, right - x + 4, bottom - top, 7);
     } else {
       ctx.lineJoin = "round";
-      ctx.moveTo(x - 2, y - heights[0]);
+      ctx.moveTo(x - 2, top);
       for (let i = 1; i < cells.length; i++) {
-        const edge = cells[i].x - 1.5;
-        ctx.lineTo(edge, y - heights[i-1]);
-        ctx.lineTo(edge, y - heights[i]);
+        const edge = cells[i].x - (cells[i].squared ? 0 : 1.5);
+        ctx.lineTo(edge, bounds[i-1].top);
+        ctx.lineTo(edge, bounds[i].top);
       }
-      ctx.lineTo(right + 2, y - heights.at(-1));
-      ctx.lineTo(right + 2, y + heights.at(-1));
+      ctx.lineTo(right + 2, bounds.at(-1).top);
+      ctx.lineTo(right + 2, bounds.at(-1).bottom);
       for (let i = cells.length - 1; i > 0; i--) {
-        const edge = cells[i].x - 1.5;
-        ctx.lineTo(edge, y + heights[i]);
-        ctx.lineTo(edge, y + heights[i-1]);
+        const edge = cells[i].x - (cells[i].squared ? 0 : 1.5);
+        ctx.lineTo(edge, bounds[i].bottom);
+        ctx.lineTo(edge, bounds[i-1].bottom);
       }
-      ctx.lineTo(x - 2, y + heights[0]);
+      ctx.lineTo(x - 2, bottom);
       ctx.closePath();
     }
     ctx.fill();
@@ -493,15 +497,19 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   function draftLeft() {
     const view = gridView();
     if (!view || edit || (left == null && visible.some(m => !m.strike && m.y === row))) return left;
-    return mathOrigin((left ?? 24) + 6, row, view).left;
+    return mathOrigin(left ?? gridX, row, view).left;
   }
   function insertionX() {
     if (edit) return visible.find(m => m.group === edit)?.x ?? edit.x;
-    return draftLeft() ?? Math.max(24, ...visible.filter(m => !m.strike && m.y === row).map(m => m.x + m.w + 7));
+    const start = draftLeft();
+    if (start != null) return start;
+    const prior = visible.filter(m => !m.strike && m.y === row)
+      .reduce((last, m) => !last || m.x > last.x ? m : last, null);
+    return continuationX(prior, gridView());
   }
-  function writing(text, x, y = row) {
+  function writing(text, x, y = row, squared = edit ? edit.squared : !!gridView()) {
     if (edit && text === edit.source) return null;
-    return { kind: "math", text, x, y, color: edit?.color ?? color.value, formula: edit?.formula };
+    return { kind: "math", text, x, y, ...(squared && { squared }), color: edit?.color ?? color.value, formula: edit?.formula };
   }
   function preview(marks, layoutCells) {
     const fixed = sheet?.terms.map(term=>inView(term,viewport?.())).filter(onScreen);
@@ -531,10 +539,10 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     cursor.classList.toggle("math-empty", !pending() && left == null && !visible.length && row === mathRows(view)[0]);
     if (!pending()) {
       const x = insertionX();
-      const indent = input.value ? Math.round(activeEnd() * mathSpaceWidth(ctx)) : 0;
-      showCaret(x + 6 + indent, row);
+      const indent = input.value ? Math.round(activeEnd() * mathSpaceWidth(ctx, !!view)) : 0;
+      showCaret(x + (view ? 0 : 6) + indent, row);
       if (fullRow === row) report("Ingen ledig linje nedenfor. Klikk et ledig sted eller velg en ny tavle.");
-      else if (x > 964) report("Linjen er full. Velg en ny linje.");
+      else if (x > (view ? 1000 - gridX : 964)) report("Linjen er full. Velg en ny linje.");
       else if (!repeat.hidden) report("Skriv neste trinn her.");
       else if (sheet.overlay) report("Klikk der du vil regne. Enter gir ny linje.");
       else report(last.hidden ? "Klikk på tavlen og skriv f.eks. 1/2 + 2/3 =" : "Klikk på tavlen for å skrive eller rette.");
@@ -551,7 +559,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
       report(input.value.trimEnd().endsWith(operationBar) ? "Skriv hva du gjør på begge sider, f.eks. −x+4." :
         linebreak.disabled ? "Enter lagrer og går tilbake til kladden." :
         edit ? "Enter fortsetter på linjen under. Esc avbryter." : "Enter gir ny linje. «Sett inn» fortsetter på samme linje.");
-      return { layout, writing: writing(formula.source, active[0].x, formula.y), outline: () => {
+      return { layout, writing: writing(formula.source, active[0].x, formula.y, formula.squared), outline: () => {
         outline(active, !edit);
         highlight(ctx, lines, input.selectionStart, input.selectionEnd);
       } };
@@ -571,10 +579,14 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
   }
 
   function hit(x, y) {
-    const cell = hitAreas.find(m => !m.strike && Math.abs(m.y - y) < halfLine(tallCell(m)) && x >= m.x - 1 && x <= m.x + m.w + 1);
+    const cell = hitAreas.find(m => {
+      if (m.strike || x < m.x - 1 || x > m.x + m.w + 1) return false;
+      const { top, bottom } = cellBounds(m);
+      return y >= top && y < bottom;
+    });
     if (cell || !input.value.endsWith(" ")) return cell;
     const end = lines.at(-1);
-    if (end && Math.abs(end.y - y) < 31 && x >= end.xs[0] && x <= end.xs.at(-1) + 2)
+    if (end && Math.abs(end.y - y) < (end.squared ? gridY / 2 : 31) && x >= end.xs[0] && x <= end.xs.at(-1) + 2)
       return hitAreas.find(m => m.group && !raw.includes(m.group) && m.part === end.part);
   }
   function canEdit(x, y) {
@@ -589,6 +601,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     target.hidden = !factor;
     ctx.canvas.style.cursor = factor ? "pointer" : "";
     if (!factor) return;
+    target.classList.toggle("math-squared", !!factor.squared);
     target.style.left = factor.x / 10 + "%";
     target.style.top = factor.y / 10 + "%";
     target.style.width = factor.w / 10 + "%";
@@ -604,7 +617,7 @@ export function mathEditor({ ctx, tools, color, hint, setMode, paint, add, captu
     const key = factor && strikeKey(factor);
     // An older recording may have one long stroke over several factors.
     const existing = visible.find(m => m.strike && strikeKey(m) === key)
-      ?? visible.find(m => m.strike && Math.abs(y - m.y) < 38 && x >= m.x && x <= m.x + m.w);
+      ?? visible.find(m => m.strike && Math.abs(y - m.y) < (m.squared ? gridY / 2 : 38) && x >= m.x && x <= m.x + m.w);
     if (existing) {
       const own = myStrikes.find(m => strikeKey(m) === strikeKey(existing));
       if (own) removeStrike(own);

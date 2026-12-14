@@ -1,11 +1,11 @@
-import { makeStage } from "./kafe-stage.js?v=kd39";
+import { makeStage } from "./kafe-stage.js?v=kd43";
 import { shotAt } from "./kafe-cut.js?v=bord1";
-import { reviewNavigation } from "./kafe-utsyn.js?v=kd39";
+import { reviewNavigation } from "./kafe-utsyn.js?v=kd43";
 import { renderFilm, downloadBlob, filmMime } from "./kafe-film.js?v=kd38";
 import { filmklipp, filmRanges, usableClip, clipTime } from "./filmklipp.js?v=kd38";
-import { sequence } from "./tavle-tidslinje.js?v=kd39";
-import { encodeTavlefilm, projectAt } from "./tavlefilm-fil.js?v=kd39";
-import { encodeBoard } from "./tavle-fil.js?v=kd39";
+import { sequence } from "./tavle-tidslinje.js?v=kd43";
+import { encodeTavlefilm, projectAt } from "./tavlefilm-fil.js?v=kd43";
+import { encodeBoard } from "./tavle-fil.js?v=kd43";
 import { icon, el } from "./view.js";
 import { clock } from "./project.js";
 

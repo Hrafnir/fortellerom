@@ -10,12 +10,12 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=kd39";
+} from "./kafe-store.js?v=kd43";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd42";
+import { setupPlayer } from "./kafe-player.js?v=kd43";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=kd39";
-import { reviewNavigation } from "./kafe-utsyn.js?v=kd39";
+import { makeStage } from "./kafe-stage.js?v=kd43";
+import { reviewNavigation } from "./kafe-utsyn.js?v=kd43";
 import { downloadBlob, renderFilm } from "./kafe-film.js?v=kd38";
 
 const $ = (id) => document.getElementById(id);

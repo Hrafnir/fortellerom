@@ -42,6 +42,19 @@ export function boardView(stage, tools) {
   toggle(symbolSwitch, "symbols-folded", true);
   toolSwitch.onclick = () => toggle(toolSwitch, "tools-folded", root.classList.contains("tools-folded"));
   const mathPanel = tools.querySelector(".math-panel");
+  // The same local magnification keeps maths, drawings and paper aligned
+  // even on a teacher's pre-rendered sheet or a shared board.
+  const grid = mathPanel.querySelector(".math-grid");
+  const size = el("div", "math-grid-size");
+  size.setAttribute("role", "group");
+  size.setAttribute("aria-label", "Rutestørrelse på skjermen din");
+  size.innerHTML = `
+    <button type="button" aria-label="Mindre ruter" title="Zoom ut på tavla">−</button>
+    <button type="button" aria-label="Tilbakestill rutestørrelsen" title="Tilbakestill tavla til 100 %">Ruter 100 %</button>
+    <button type="button" aria-label="Større ruter" title="Zoom inn på tavla">+</button>`;
+  grid.after(size);
+  const [smaller, reset, larger] = size.querySelectorAll("button");
+  size.onmousedown = (e) => e.preventDefault();
   const symbols = tools.querySelector(".math-start");
   const syncSymbols = () =>
     symbolSwitch.setAttribute(
@@ -85,22 +98,31 @@ export function boardView(stage, tools) {
   });
   let scale = 100;
   function zoom(value) {
+    const caret = stage.querySelector(".math-input:focus-within, .board-editor:focus");
+    const before = caret?.getBoundingClientRect();
     const x = (viewport.scrollLeft + viewport.clientWidth / 2) / viewport.scrollWidth;
     const y = (viewport.scrollTop + viewport.clientHeight / 2) / viewport.scrollHeight;
     scale = value;
     root.classList.toggle("board-zoomed", scale > 100);
     root.style.setProperty("--tavle-zoom", scale / 100);
-    less.disabled = scale <= 75;
-    moreZoom.disabled = scale >= 250;
+    smaller.disabled = less.disabled = scale <= 75;
+    larger.disabled = moreZoom.disabled = scale >= 250;
     fit.textContent = scale + " %";
-    viewport.scrollLeft = x * viewport.scrollWidth - viewport.clientWidth / 2;
-    viewport.scrollTop = y * viewport.scrollHeight - viewport.clientHeight / 2;
-    const caret = stage.querySelector(".math-input:focus-within, .board-editor:focus");
-    if (caret) caret.scrollIntoView({ block: "nearest", inline: "nearest" });
+    reset.textContent = "Ruter " + fit.textContent;
+    if (caret) {
+      // Keep the insertion point still while the paper grows around it.
+      const after = caret.getBoundingClientRect();
+      viewport.scrollLeft += after.left - before.left;
+      viewport.scrollTop += after.top - before.top + (after.height - before.height) / 2;
+      caret.scrollIntoView({ block: "nearest", inline: "nearest" });
+    } else {
+      viewport.scrollLeft = x * viewport.scrollWidth - viewport.clientWidth / 2;
+      viewport.scrollTop = y * viewport.scrollHeight - viewport.clientHeight / 2;
+    }
   }
-  less.onclick = () => zoom(scale - 25);
-  moreZoom.onclick = () => zoom(scale + 25);
-  fit.onclick = () => zoom(100);
+  smaller.onclick = less.onclick = () => zoom(scale - 25);
+  larger.onclick = moreZoom.onclick = () => zoom(scale + 25);
+  reset.onclick = fit.onclick = () => zoom(100);
   root.style.setProperty("--tavle-zoom", "1");
   root.classList.remove("board-zoomed");
 

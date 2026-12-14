@@ -1,6 +1,6 @@
 import { angleLink, followAngle } from "./kafe-vinkelfeste.js?v=kd39";
 import { inView, validOrigin, validView } from "./kafe-plan.js?v=kd34";
-import { strikeKey, validMath } from "./kafe-regning.js?v=kd39";
+import { strikeKey, validMath } from "./kafe-regning.js?v=kd43";
 
 import { validObject } from "./kafe-objekt.js?v=kd39";
 export const maxMarks = 1600;

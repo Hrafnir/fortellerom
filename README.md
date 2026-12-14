@@ -1,6 +1,6 @@
 # Fortellerom
 
-[Åpne Kafédialog](https://hrafnir.github.io/fortellerom/) · [Tavlestudio](https://hrafnir.github.io/fortellerom/tavle.html?v=kd39) · [Åpne presentasjonsstudioet](https://hrafnir.github.io/fortellerom/studio.html)
+[Åpne Kafédialog](https://hrafnir.github.io/fortellerom/) · [Tavlestudio](https://hrafnir.github.io/fortellerom/tavle.html?v=kd43) · [Åpne presentasjonsstudioet](https://hrafnir.github.io/fortellerom/studio.html)
 
 På forsiden velger du **Jeg er elev** for å gå rett til klassekoden og bordkoden. **Jeg er lærer** åpner oppgaver, grupper og vurdering. Velg **Prøv demo** for å utforske en fiktiv klasse uten kamera og mikrofon. Trykk på en snakkeboble for å få et spørsmål dere kan diskutere.
 
@@ -33,11 +33,11 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ## Kafédialog 3.0
 
-[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=kd39) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=kd39) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=kd39)
+[Lærersiden](https://hrafnir.github.io/fortellerom/klasse.html?v=kd43) · [Elevsiden](https://hrafnir.github.io/fortellerom/test-elev.html?v=kd43) · [Prøv som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&v=kd43)
 
 ### Første gang med Kafédialog
 
-[Prøv demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39) uten lærernøkkel, kamera eller mikrofon. Se oppgaven, følg ti fiktive bord, prøv felles start og skriv på elevtavlen. Under **Vurder bord 8** kan du lytte til tre korte eksempelopptak med syntetisk tale. Demoklassen bruker et fast eksempel. Last ned prosjektet hvis du vil beholde vurderingen din.
+[Prøv demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43) uten lærernøkkel, kamera eller mikrofon. Se oppgaven, følg ti fiktive bord, prøv felles start og skriv på elevtavlen. Under **Vurder bord 8** kan du lytte til tre korte eksempelopptak med syntetisk tale. Demoklassen bruker et fast eksempel. Last ned prosjektet hvis du vil beholde vurderingen din.
 
 1. Velg **Ny økt** på lærersiden. Øverst ser du hvordan elevene skal levere. Aktiver privat innlevering hvis oppgaven og bildene skal følge kodene. Velg fag og åpne vurderingskriteriene hvis du vil endre forslaget.
 2. Fordel elevene eller velg antall bord. Under **Del** kan du laste ned en `.kafemal` med oppgaven, bilder, redigerbare regnetavler og valgte kriterier. Klasseliste, koder, lærernøkkel, vurderinger og opptak følger ikke med. Sjekk selv at tekst og bilder kan deles. En kollega velger **Åpne oppgavemal** på sin lærerside og får et nytt oppsett.
@@ -46,7 +46,7 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ### Flytt tavla og finn igjen arbeidet
 
-[Prøv på regnetavla](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#regnetavle) · [Se et opptak](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#demo)
+[Prøv på regnetavla](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#regnetavle) · [Se et opptak](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#demo)
 
 - Velg **Hånd** eller trykk **H** utenfor skrivefelt. Dra bildet eller tavla til siden for å finne ledig plass. Trykk **H** igjen for å fortsette med forrige verktøy. **Til start** henter fram det opprinnelige utsnittet.
 - **Finn på tavla** viser områder med arbeid. Når flere sitter ved samme tavle, kan du velge **Følg** og navnet på en medelev. Velg ditt eget verktøy for å arbeide videre uavhengig.
@@ -55,11 +55,11 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 ### Plasseringsoppgave
 
-[Prøv «Fordøyelsessystemet» som elev](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#fordoyelse) · [Last ned naturfagmalen](https://hrafnir.github.io/fortellerom/eksempler/fordoyelsessystemet.kafemal) · [Lærerveiledning og fasit](https://hrafnir.github.io/fortellerom/eksempler/fordoyelse-laerer.html)
+[Prøv «Fordøyelsessystemet» som elev](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#fordoyelse) · [Last ned naturfagmalen](https://hrafnir.github.io/fortellerom/eksempler/fordoyelsessystemet.kafemal) · [Lærerveiledning og fasit](https://hrafnir.github.io/fortellerom/eksempler/fordoyelse-laerer.html)
 
 I ungdomsskoleoppgaven følger elevene en brødskive med ost gjennom kroppen. Oppgavemalen er satt opp for 12 minutter i grupper på tre, med ni flyttbare kort og tre vurderingskriterier. Alle kort passer i alle felt, så gruppen må begrunne valgene.
 
-[Prøv «En el café» som elev](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#kort) · [Last ned oppgavemalen](https://hrafnir.github.io/fortellerom/eksempler/en-el-cafe.kafemal)
+[Prøv «En el café» som elev](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#kort) · [Last ned oppgavemalen](https://hrafnir.github.io/fortellerom/eksempler/en-el-cafe.kafemal)
 
 1. Åpne **Ny økt → Oppgave → + Plasseringsoppgave**. Velg **Fordøyelsessystemet** eller **En el café**. Du kan også bruke et eget bilde eller én tekstkategori per linje. Legg inn ord, bildekort eller begge deler. Det er plass til 16 kort på hver oppgave.
 2. Kontroller elevvisningen og velg **Legg til oppgave**. Du kan redigere den eller legge til flere. Velg samme oppgave til alle eller forskjellige oppgaver til bordene. Med privat innlevering følger oppgaven med når du deler. Ved lokal bruk må elevene få bordfilen med oppgaven.
@@ -86,19 +86,23 @@ Ved et tilkoblet bord ser medelevene på samme tavle det du skriver mens du skri
 
 ### Regnetavle
 
-Markøren flytter seg for hvert mellomrom mens du skriver. **Fest til ruter** plasserer det du skriver på rutenettet. Dra med **Hånd** for å få mer plass. Rutene fortsetter forbi den opprinnelige flaten, også i husoppgaven. Festing av skrift og **Juster =** er av når du åpner tavla.
+Slå på **Fest til ruter** og klikk i ruten du vil starte i. Hvert siffer, hver bokstav og hvert regnetegn får sin egen rute. `143` bruker tre ruter. I `1/4+2/3` står teller og nevner i hver sin rad, med plusstegnet på linjen mellom radene. Mellomrom hopper én rute fram. Trykk **Enter** for å fortsette under hele regnestykket.
+
+Med **−** og **+** ved **Ruter** kan du forminske eller forstørre tavla på din skjerm. Trykk på prosenttallet for å gå tilbake til 100 %. Det du allerede har skrevet, beholder plasseringen også når du slår av festing eller åpner filen på nytt.
+
+Dra med **Hånd** for å få mer plass. Rutene fortsetter forbi den opprinnelige flaten, også i husoppgaven. Festing av skrift og **Juster =** er av når du åpner tavla.
 
 Prøv **Juster =** med `2x-4=x+15`. Velg **│ Føring** og skriv `-x+4`. Trykk Enter og skriv `2x-x=15+4`, så havner likhetstegnene under hverandre. **Bruk linjen over** henter ligningen uten føringen. Ved bruk av begge valgene prioriteres plasseringen av likhetstegnet.
 
-[Åpne elevtavlen i demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#elev) og trykk **Jeg er klar**. Velg **Regn på bildet** over huset. Skriv `x^2 = 4^2 + 2^2`, trykk **Enter** og skriv `x = sqrt(20)`. Trykk Enter for å sette inn. Du kan også klikke der regnestykket skal stå.
+[Åpne elevtavlen i demoklassen](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#elev) og trykk **Jeg er klar**. Velg **Regn på bildet** over huset. Skriv `x^2 = 4^2 + 2^2`, trykk **Enter** og skriv `x = sqrt(20)`. Trykk Enter for å sette inn. Du kan også klikke der regnestykket skal stå.
 
 Velg **Regnetavle** over huset for å åpne et eget ruteark. **Huset**, **Ren tavle** og **Regnetavle** beholder hvert sitt innhold så lenge prøveøkten er åpen. I en vanlig elevøkt er **Regn på bildet** tilgjengelig over oppgavebilder, og **+ Regnetavle** lager et nytt ruteark.
 
-[Prøv regnetavlen direkte](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd39#regnetavle). **Fullskjerm** fyller skjermen med tavlen. Skjul **Verktøy** og **Symboler** hver for seg. Bruk pluss og minus for zoom og trykk på prosenttallet for å tilpasse tavlen. Trykk **Enter** for å fortsette to ruter lenger ned. Brøker får ekstra plass der de trenger det. Velg **≈** for avrundede svar, for eksempel `1/3 ≈ 0,33`.
+[Prøv regnetavlen direkte](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#regnetavle). **Fullskjerm** fyller skjermen med tavlen. Skjul **Verktøy** og **Symboler** hver for seg. Bruk pluss og minus for zoom og trykk på prosenttallet for å tilpasse tavlen. Ved fri skriving fortsetter **Enter** to ruter lenger ned. Brøker får ekstra plass der de trenger det. Velg **≈** for avrundede svar, for eksempel `1/3 ≈ 0,33`.
 
 Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra et annet verktøy. **Linje** forblir aktivt til du bytter verktøy eller trykker Esc på tavlen. **Cmd/Ctrl + Z** angrer, **Cmd/Ctrl + Skift + Z** gjør om. Når du skriver i et felt, gjelder snarveiene teksten i feltet.
 
-[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd39). Trykk **Bli med**. Du kan regne uten å slå på kamera og mikrofon.
+[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd43). Trykk **Gå til prøvebordet**. Du kan regne uten å slå på kamera og mikrofon.
 
 **For læreren**
 

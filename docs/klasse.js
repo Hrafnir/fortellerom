@@ -1,8 +1,8 @@
-import { placementEditor } from "./klasse-kortoppgave.js?v=kd39";
+import { placementEditor } from "./klasse-kortoppgave.js?v=kd43";
 import { placementOf } from "./kafe-kort.js?v=kd34";
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd39";
-import { taskImage } from "./kafe-regneark.js?v=kd39";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd39";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd43";
+import { taskImage } from "./kafe-regneark.js?v=kd43";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd43";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -15,9 +15,9 @@ import {
   groupCodePanel,
 } from "./klasse-gruppekoder.js?v=kd38";
 import { pupilView } from "./klasse-elevvisning.js";
-import { studentMode } from "./klasse-elev.js?v=kd39";
+import { studentMode } from "./klasse-elev.js?v=kd43";
 import { seatPlanner } from "./klasse-plassering.js?v=kd30";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd39";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd43";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";

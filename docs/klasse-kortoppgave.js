@@ -1,6 +1,6 @@
 import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { el } from "./view.js";
-import { jpeg } from "./kafe-regneark.js?v=kd39";
+import { jpeg } from "./kafe-regneark.js?v=kd43";
 import { placementOf, slotRect, cardLimit, placementFile } from "./kafe-kort.js?v=kd34";
 import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd34";
 

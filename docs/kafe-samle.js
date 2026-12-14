@@ -1,4 +1,4 @@
-import { newSession } from "./kafe-store.js?v=kd39";
+import { newSession } from "./kafe-store.js?v=kd43";
 import {
   conversationLabel,
   readConversationCode,

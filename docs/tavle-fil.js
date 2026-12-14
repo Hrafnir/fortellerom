@@ -1,4 +1,4 @@
-import { maxMarks, validMark } from "./kafe-ink.js?v=kd39";
+import { maxMarks, validMark } from "./kafe-ink.js?v=kd43";
 
 // Same framing as .kafemal. The header contains the complete ordered history
 // (including undo, redo and panning). Image bytes follow in page order.
@@ -62,6 +62,7 @@ const fields = {
     "after",
     "source",
     "grouped",
+    "squared",
     "widths",
     "sign",
     "upper",

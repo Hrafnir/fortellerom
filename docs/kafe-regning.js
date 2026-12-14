@@ -14,19 +14,20 @@ export function nearestRow(y) {
   return rows.reduce((best, row) => Math.abs(row - y) < Math.abs(best - y) ? row : best);
 }
 
-// The left edge of a plain formula includes six units of padding.
-// Snap the visible cursor, leaving room vertically for a full fraction.
+// A squared formula starts at a cell's left edge. Its y is the centre
+// of the first row, even when a denominator is added to the row below.
+const middle = gridY / 2;
+const lastRow = 1000 - gridY - middle;
 export function mathOrigin(x, y, gridView) {
   if (!gridView) return { left: Math.max(4, Math.min(944, x - 6)), row: nearestRow(y) };
-  const margin = halfLine(true);
-  const [start, row] = gridPosition(x, y, gridView, 950, 1000 - margin, 10, margin);
-  return { left: start - 6, row };
+  const [left, top] = gridPosition(x - gridX / 2, y - middle, gridView, 1000 - gridX, lastRow - middle);
+  return { left, row: top + middle };
 }
 
 export function mathRows(gridView) {
   const result = [];
   const step = gridView ? gridY : 2 * halfLine(false);
-  for (let y = mathOrigin(0, 0, gridView).row; y <= 1000 - halfLine(true); y += step) result.push(y);
+  for (let y = mathOrigin(0, 0, gridView).row; y <= (gridView ? lastRow : 1000 - halfLine(true)); y += step) result.push(y);
   return result;
 }
 // Only the part of a line that actually contains a fraction needs extra
@@ -34,32 +35,38 @@ export function mathRows(gridView) {
 export function tallCell(cell) {
   return !!cell.lower || (cell.upper === operationBar && !!cell.group && parts(cell.group).some(c => c.lower));
 }
+export function cellBounds(cell) {
+  if (cell.squared) return { top: cell.y - middle, bottom: cell.y + middle + (tallCell(cell) || cell.onBar ? gridY : 0) };
+  const half = halfLine(tallCell(cell));
+  return { top: cell.y - half, bottom: cell.y + half };
+}
 function clearBelow(marks, row, spans, sameLine = false) {
   let lower = row;
   for (const m of marks) {
     if (m.kind !== "math" || m.strike || (sameLine && m.y === row)) continue;
     const distance = Math.abs(m.y - row);
     if (distance >= 2 * halfLine(true)) continue;
-    const half = halfLine(tallCell(m));
+    const { top, bottom } = cellBounds(m);
     for (const span of spans) {
-      if (m.x < span.right && m.x + m.w > span.left && distance < half + span.half)
-        lower = Math.max(lower, m.y + half + span.half);
+      if (m.x < span.right && m.x + m.w > span.left && row - span.above < bottom && row + span.below > top)
+        lower = Math.max(lower, bottom + span.above);
     }
   }
   return lower;
 }
 function freeRow(marks, start, spans, gridView) {
-  const snap = y => gridView ? Math.ceil((y + gridView.y) / gridY) * gridY - gridView.y : y;
+  const snap = y => gridView ? Math.ceil((y + gridView.y - middle) / gridY) * gridY - gridView.y + middle : y;
   let y = snap(start);
-  while (y <= 1000 - halfLine(true)) {
+  while (y <= (gridView ? lastRow : 1000 - halfLine(true))) {
     const below = clearBelow(marks, y, spans);
     if (below === y) return y;
     y = snap(below);
   }
 }
 export function nextMathRow(placed, row, left, width = 40, fraction = false, gridView) {
-  const half = halfLine(fraction);
-  return freeRow(placed, row + halfLine(false) + half, [{ left, right: left + width, half }], gridView);
+  const above = gridView ? middle : halfLine(fraction);
+  const below = gridView && fraction ? middle + gridY : above;
+  return freeRow(placed, row + (gridView ? gridY : halfLine(false) + above), [{ left, right: left + width, above, below }], gridView);
 }
 const height = 562.5;
 const signWidth = 35;
@@ -75,6 +82,7 @@ function recordedCells(m, preview) {
 }
 export function validMath(m) {
   if (![m.x, m.y, m.w].every(Number.isInteger) || m.x < 0 || m.w < 2 || m.x + m.w > 1000) return false;
+  if (m.squared !== undefined && m.squared !== true) return false;
   if (m.removed !== undefined && (m.strike !== true || m.removed !== true)) return false;
   if (m.grouped !== undefined && (!m.formula || m.grouped !== true)) return false;
   if (m.strike === true) return m.formula === undefined && m.y >= 25 && m.y <= 975 &&
@@ -86,7 +94,11 @@ export function validMath(m) {
         !Array.isArray(m.widths) || m.widths.length > 40 ||
         !m.widths.every(w => Number.isInteger(w) && w >= 10 && w <= 1000) ||
         m.widths.reduce((n, w) => n + gap + w, -gap) !== m.w) return false;
-    try { return recordedCells(m, false).length === m.widths.length; }
+    try {
+      const cells = recordedCells(m, false);
+      return cells.length === m.widths.length && (!m.squared ||
+        paperParts(cells, m.source).every((p, i) => p.width === m.widths[i]));
+    }
     catch { return false; }
   }
   return m.strike === undefined && rows.includes(m.y) && operators.includes(m.sign) &&
@@ -139,7 +151,22 @@ export function factors(s, implicit = true) {
 }
 
 const font = '32px "Cambria Math", "STIX Two Math", "Times New Roman", serif';
-export function mathSpaceWidth(ctx) {
+const paperFont = size => font.replace("32px", size + "px");
+const paperWidth = text => [...text].length * gridX;
+// Keep the file format's three-unit inter-part gap inside the last square.
+// A space trimmed by the parser between two parts still takes a full square.
+function paperParts(cells, source) {
+  return cells.map(({ upper, lower, top }, i) => {
+    const previous = cells[i - 1];
+    const from = previous && (previous.bottom || previous.top)[1];
+    const indent = previous ? (source.slice(from, top[0]).match(/\s/g)?.length ?? 0) * gridX : 0;
+    const w = Math.max(paperWidth(mathText(upper)), paperWidth(mathText(lower)));
+    const width = indent + w - (i === cells.length - 1 ? 0 : gap);
+    return { indent, w, width };
+  });
+}
+export function mathSpaceWidth(ctx, squared) {
+  if (squared) return gridX;
   ctx.save();
   ctx.font = font;
   const width = ctx.measureText(" ").width;
@@ -179,6 +206,18 @@ export function nextTerm(ctx, marks, draft) {
 
 function geometry(ctx, m) {
   const left = m.x + (m.sign ? signWidth : 0);
+  if (m.squared) {
+    const y = m.y + (m.lower || m.onBar ? middle : 0);
+    // An odd spare column goes on the right. Centring a short numerator
+    // by half a column would put its digits directly on the vertical rules.
+    const line = (text, row) => {
+      const width = paperWidth(text);
+      const x = left + Math.floor((m.w - width) / (2 * gridX)) * gridX;
+      return { text, x, width, y: row * height / 1000 };
+    };
+    const lines = m.lower ? [line(m.upper, m.y), line(m.lower, m.y + gridY)] : [line(m.upper, y)];
+    return { left, y: y * height / 1000, lines };
+  }
   const y = m.y * height / 1000, center = (left + m.x + m.w) / 2;
   const line = (text, offset) => {
     const natural = ctx.measureText(text).width;
@@ -189,24 +228,24 @@ function geometry(ctx, m) {
   return { left, y, lines };
 }
 
+const advance = (ctx, line, text) => line.ratio == null ? paperWidth(text) : ctx.measureText(text).width * line.ratio;
+
 // Align = and ≈ on the baseline. Ignore comparisons inside a
 // fraction, in <= / => or in the operation to the right of the bar.
 export function equalColumn(ctx, formula) {
   if (!formula?.formula) return;
-  let x = formula.x;
-  for (const cell of parts(formula)) {
+  for (const cell of positionedParts(formula, formula.x)) {
     if (cell.upper === operationBar) break;
     const i = cell.upper.search(/[=≈]/);
     if (!cell.lower && i >= 0) {
       ctx.save();
       ctx.font = font;
-      const line = geometry(ctx, { ...cell, x }).lines[0];
-      const before = ctx.measureText(cell.upper.slice(0, i)).width;
-      const center = line.x + (before + ctx.measureText(cell.upper[i]).width / 2) * line.ratio;
+      const line = geometry(ctx, cell).lines[0];
+      const before = advance(ctx, line, cell.upper.slice(0, i));
+      const center = line.x + before + advance(ctx, line, cell.upper[i]) / 2;
       ctx.restore();
       return Math.round(center);
     }
-    x += cell.w + gap;
   }
 }
 
@@ -224,11 +263,11 @@ export function writingLines(ctx, cell) {
       const prefix = raw.slice(0, i);
       const printed = mathText(prefix) + prefix.slice(prefix.trimEnd().length);
       if (!line.text.startsWith(printed)) continue;
-      const x = line.x + ctx.measureText(printed).width * line.ratio;
+      const x = line.x + advance(ctx, line, printed);
       const previous = xs.at(-1), count = i - xs.length + 1;
       for (let j = 1; j <= count; j++) xs.push(previous + (x - previous) * j / count);
     }
-    return { part: cell.part, fraction: !!cell.lower, side, y: line.y * 1000 / height, start, xs };
+    return { part: cell.part, fraction: !!cell.lower, squared: cell.squared, side, y: line.y * 1000 / height, start, xs };
   });
   ctx.restore();
   return result;
@@ -237,7 +276,7 @@ export function writingLines(ctx, cell) {
 // Hit-test the original tokens against their typeset positions. This works
 // even when a token shrinks on screen, as in "x^2", "pi" or "<=".
 export function selectionAt(ctx, cell, x, y) {
-  const lower = cell.bottom && y > cell.y;
+  const lower = cell.bottom && y > cell.y + (cell.squared ? middle : 0);
   const span = lower ? cell.bottom : cell.top;
   const raw = cell.group.source.slice(...span);
   const tokens = [...raw.matchAll(/sqrt\(|\^(?:\([^()]*\)|[−-]?\d+|[a-z])|<=>|<=|>=|!=|=>|\d+(?:[.,]\d+)?|\p{L}+|\S/giu)];
@@ -245,11 +284,11 @@ export function selectionAt(ctx, cell, x, y) {
   ctx.save();
   ctx.font = font;
   const line = geometry(ctx, cell).lines[lower ? 1 : 0];
-  const pos = (x - line.x) / line.ratio;
+  const pos = x - line.x;
   let selected = tokens.at(-1);
   for (const token of tokens) {
     const end = token.index + token[0].length;
-    const width = ctx.measureText(mathText(raw.slice(0, end))).width;
+    const width = advance(ctx, line, mathText(raw.slice(0, end)));
     if (pos <= width) {
       selected = token;
       break;
@@ -277,39 +316,49 @@ export function lineBreakBefore(text) {
 
 // One press of Enter creates one event. Save widths measured on the author's
 // computer, and the literal text (not just its typeset representation).
-export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false, equalAt, gridView }) {
+export function makeFormula(ctx, marks, { text, row, left, color, edit, preview = false, equalAt, gridView,
+  squared = edit ? !!edit.squared : !!gridView }) {
+  // A peer preview already carries projected coordinates. Only the local
+  // writer supplies a gridView. Reopening an old formula keeps its style.
+  if (squared && gridView && !edit) {
+    const origin = mathOrigin(left ?? gridX, row, gridView);
+    row = origin.row;
+    if (left != null) left = origin.left;
+  }
   const prior = marks.filter(m => m.kind === "math" && !m.strike && m.y === row)
     .reduce((last, m) => !last || m.x > last.x ? m : last, null);
   const prefix = edit || text.trim().startsWith(operationBar) || /^[+−\-·*×÷:=<>≤≥⇒⇔≈≠±]/.test(text.trim()) ? "" : nextSign(marks, row, left);
   const source = (prefix ? prefix + " " : "") + text.trim();
   const cells = parseFormula(source, preview);
-  const widths = cells.map(({ upper, lower }) =>
+  const paper = squared && paperParts(cells, source);
+  const widths = squared ? paper.map(p => p.width) : cells.map(({ upper, lower }) =>
     termSize(ctx, mathText(upper), mathText(lower), ""));
   const w = widths.reduce((total, width) => total + width + gap, -gap);
   const position = edit && marks.find(m => m.group === edit)?.x;
-  let x = position ?? edit?.x ?? left ?? (prior ? prior.x + prior.w + 7 : 24);
-  const after = edit ? edit.after : left == null ? prior?.group?.formula : undefined;
+  let x = position ?? edit?.x ?? left ?? continuationX(prior, squared && gridView);
+  const after = edit ? edit.after : left == null && !!prior?.squared === squared ? prior?.group?.formula : undefined;
   // Store a deliberate indent as placement, keeping whitespace outside
   // the expression out of the parser and linked continuations intact.
   const indent = text.length - text.trimStart().length;
-  if (indent && !after && !prefix) x += Math.round(indent * mathSpaceWidth(ctx));
+  if (indent && !after && !prefix) x += Math.round(indent * mathSpaceWidth(ctx, squared));
   // Commit the adjusted origin itself. Peer drafts, playback and exported
   // boards therefore need no alignment setting or reference to older rows.
   if (!after && Number.isInteger(equalAt)) {
-    const column = equalColumn(ctx, { x, y: row, formula: "draft", source, widths, grouped: true });
+    const column = equalColumn(ctx, { x, y: row, formula: "draft", source, widths, grouped: true, squared });
     // Near an edge prefer a readable formula to forcing its sign off-screen.
     if (column != null) {
-      const aligned = x + equalAt - column;
-      if (aligned >= 0 && aligned + w <= 986) x = aligned;
+      const delta = equalAt - column;
+      const aligned = x + (squared ? Math.round(delta / gridX) * gridX : delta);
+      if (aligned >= 0 && aligned + w <= (squared ? 1000 : 986)) x = aligned;
     }
   }
-  if (x + w > 986 || widths.length > 40) {
+  if (x + w > (squared ? 1000 : 986) || widths.length > 40) {
     const err = Error("Linjen er full. Del opp regnestykket eller forkort uttrykket.");
     err.lineFull = true;
     // Offer a world-space pan to the interactive editor. The formula
     // stays anchored to its original grid position, without scaling text.
-    if (widths.length <= 40 && w <= 982) {
-      err.panBy = panToMathEnd(x, x + w);
+    if (widths.length <= 40 && w <= (squared ? 1000 : 982)) {
+      err.panBy = panToMathEnd(x, x + w, squared);
     }
     throw err;
   }
@@ -319,7 +368,8 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
   const hasFraction = cells.some(cell => cell.lower);
   const spans = cells.map((cell, i) => {
     const tall = cell.lower || (cell.upper === operationBar && hasFraction);
-    const span = { left: start, right: start + widths[i], half: halfLine(tall) };
+    const above = squared ? middle : halfLine(tall);
+    const span = { left: start, right: start + widths[i], above, below: squared && tall ? middle + gridY : above };
     start = span.right + gap;
     return span;
   });
@@ -331,13 +381,19 @@ export function makeFormula(ctx, marks, { text, row, left, color, edit, preview 
   }
   return {
     kind: "math", formula: edit?.formula ?? (preview ? "draft" : crypto.randomUUID()),
-    ...(after && { after }), grouped: true, source, widths, x, y: row, w, color: edit?.color ?? color,
+    ...(after && { after }), ...(squared && { squared }), grouped: true, source, widths, x, y: row, w, color: edit?.color ?? color,
   };
 }
 
-export function panToMathEnd(left, right) {
+export function continuationX(prior, view) {
+  if (!view) return prior ? prior.x + prior.w + 7 : 24;
+  if (!prior) return mathOrigin(gridX, 100, view).left;
+  return Math.ceil((prior.x + prior.w + view.x) / gridX) * gridX - view.x;
+}
+
+export function panToMathEnd(left, right, squared = false) {
   const step = Math.ceil((right - 900) / gridX) * gridX;
-  return Math.min(Math.max(0, left - 4), step);
+  return Math.min(Math.max(0, left - (squared ? 0 : 4)), step);
 }
 
 const parsed = new WeakMap();
@@ -345,12 +401,25 @@ function parts(m) {
   if (!parsed.has(m)) {
     // Earlier recordings measured the printed width without outer parentheses.
     const cells = recordedCells(m, true);
+    const paper = m.squared && paperParts(cells, m.source);
     parsed.set(m, cells.map(({ upper, lower, top, bottom }, part) => ({
       kind: "math", sign: "", upper: mathText(upper), lower: mathText(lower),
       top, bottom, y: m.y, color: m.color, w: m.widths[part], part, group: m,
+      ...(paper && { squared: true, indent: paper[part].indent, w: paper[part].w,
+        onBar: !lower && /^[+−·×÷:=%≈≠<>≤≥⇒⇔±]+$/.test(mathText(upper)) &&
+          !!(cells[part - 1]?.lower || cells[part + 1]?.lower) }),
     })));
   }
   return parsed.get(m);
+}
+
+function positionedParts(m, x) {
+  return parts(m).map(cell => {
+    x += cell.indent ?? 0;
+    const part = { ...cell, x };
+    x += cell.w + (cell.squared ? 0 : gap);
+    return part;
+  });
 }
 
 // A continuation can belong to a different pupil. Reposition it after an
@@ -368,13 +437,9 @@ export function layoutMath(ctx, marks) {
     placed.set(m, []);
     if (prev && prev.y === m.y) {
       const last = place(prev).at(-1);
-      if (last) x = last.x + last.w + 7;
+      if (last) x = last.x + last.w + (m.squared ? 0 : 7);
     }
-    const cells = parts(m).map(cell => {
-      const part = { ...cell, x };
-      x += cell.w + gap;
-      return part;
-    });
+    const cells = positionedParts(m, x);
     placed.set(m, cells);
     return cells;
   }
@@ -400,7 +465,8 @@ export function layoutMath(ctx, marks) {
 // needed to select factors, without any editor state or previous revisions.
 export function fixedTerms(ctx, marks) {
   return layoutMath(ctx, marks.map(m => inView(m))).filter(m => m.kind === "math" && !m.strike)
-    .map(({ x, y, w, sign, upper, lower, color }) => placed({ kind: "math", x, y, w, sign, upper, lower, color }));
+    .map(({ x, y, w, sign, upper, lower, color, squared }) =>
+      placed({ kind: "math", x, y, w, sign, upper, lower, color, ...(squared && { squared }) }));
 }
 
 // A strike follows the factor when the formula moves. Printed teacher
@@ -417,14 +483,15 @@ function strikesFor(ctx, m, implicit = true) {
     const ranges = factors(line.text, implicit);
     for (const [index, f] of ranges.entries()) {
       const before = line.text.slice(0, f.start);
-      const start = line.x + ctx.measureText(before).width * line.ratio;
-      const width = ctx.measureText(f.text).width * line.ratio;
+      const start = line.x + advance(ctx, line, before);
+      const width = advance(ctx, line, f.text);
       const end = f.start + f.text.length;
       // Leave a small gap between adjoining factors, including the round
       // caps of the two strokes.
-      const left = index && ranges[index - 1].start + ranges[index - 1].text.length === f.start ? 3 : -2;
-      const right = ranges[index + 1]?.start === end ? -3 : 2;
+      const left = m.squared ? 2 : index && ranges[index - 1].start + ranges[index - 1].text.length === f.start ? 3 : -2;
+      const right = m.squared ? -2 : ranges[index + 1]?.start === end ? -3 : 2;
       result.push({ kind: "math", strike: true, x: Math.round(start + left),
+        ...(m.squared && { squared: true }),
         y: Math.round(line.y * 1000 / height), w: Math.max(2, Math.round(width + right - left)), color: "#c63731",
         ...(m.group && { target: m.group.formula, part: m.part, line: i, factor: index, value: f.text }),
       });
@@ -437,10 +504,31 @@ function strikesFor(ctx, m, implicit = true) {
 export function factorAt(ctx, marks, x, y) {
   for (const m of [...marks].reverse()) {
     if (m.kind !== "math" || m.strike || x < m.x - 4 || x > m.x + m.w + 4) continue;
-    const hits = strikesFor(ctx, m).filter(f => Math.abs(y - f.y) < 38);
+    const hits = strikesFor(ctx, m).filter(f => Math.abs(y - f.y) < (f.squared ? middle : 38));
     const distance = f => Math.max(0, f.x - x, x - f.x - f.w);
     const hit = hits.sort((a, b) => distance(a) - distance(b))[0];
     if (hit && distance(hit) <= 3) return hit;
+  }
+}
+
+// Optical centring keeps both a small x and an equals sign in the intended
+// cell across system fonts. Punctuation and exponents retain their baseline.
+function drawSquares(ctx, line) {
+  const maxHeight = gridY * height / 1000 * .82;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  let x = line.x + gridX / 2;
+  for (const glyph of line.text) {
+    if (glyph !== " ") {
+      ctx.font = paperFont(30);
+      const { actualBoundingBoxAscent: ascent = 0, actualBoundingBoxDescent: descent = 0 } = ctx.measureText(glyph);
+      const scale = Math.min(1, maxHeight / (ascent + descent || 1));
+      if (scale < 1) ctx.font = paperFont(30 * scale);
+      const center = (ascent - descent) * scale / 2;
+      const offset = /[.,;]/.test(glyph) ? maxHeight * .32 : raised.includes(glyph) ? center - 4 : center;
+      ctx.fillText(glyph, x, line.y + offset, gridX * .84);
+    }
+    x += gridX;
   }
 }
 
@@ -462,16 +550,21 @@ export function drawMath(ctx, m) {
   const end = m.x + m.w;
   if (m.strike) {
     const y = m.y * height / 1000;
-    stroke(m.x, y + 14, end, y - 16, 3);
+    if (m.squared) stroke(m.x, y + 8, end, y - 8, 2.4);
+    else stroke(m.x, y + 14, end, y - 16, 3);
   } else if (m.upper === operationBar && !m.lower) {
-    const x = m.x + m.w / 2, y = m.y * height / 1000;
-    const half = m.group && parts(m.group).some(cell => cell.lower) ? 39 : 21;
+    const tall = tallCell(m);
+    const x = m.x + m.w / 2, y = (m.y + (m.squared && tall ? middle : 0)) * height / 1000;
+    const half = m.squared ? (tall ? 21 : 10) : (tall ? 39 : 21);
     stroke(x, y - half, x, y + half, 2.2);
   } else {
     const { left, y, lines } = geometry(ctx, m);
     if (m.sign) ctx.fillText(m.sign, m.x + 4, y, signWidth - 6);
-    if (m.lower) stroke(left + 2, y, end - 2, y, 2.1);
-    for (const l of lines) ctx.fillText(l.text, l.x, l.y, l.width);
+    if (m.lower) stroke(left + 2, y, end - 2, y, m.squared ? 1.6 : 2.1);
+    for (const l of lines) {
+      if (m.squared) drawSquares(ctx, l);
+      else ctx.fillText(l.text, l.x, l.y, l.width);
+    }
   }
   ctx.restore();
 }

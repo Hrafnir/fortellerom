@@ -1,5 +1,5 @@
 import { clampView, home, viewAt } from "./kafe-plan.js?v=kd34";
-import { visibleMarks } from "./kafe-ink.js?v=kd39";
+import { visibleMarks } from "./kafe-ink.js?v=kd43";
 import { el } from "./view.js";
 
 // One keyboard listener even when the teacher reopens the sheet dialog.

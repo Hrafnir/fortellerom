@@ -75,6 +75,8 @@
   pointer-events: none;
   scroll-margin-block: 48px;
 }
+.math-input.math-squared:not(.math-raw) { height: 3.5%; }
+.math-factor.math-squared { height: 4%; }
 .math-input input {
   position: absolute;
   inset: 0;
@@ -221,10 +223,16 @@
 .board-views .board-expand { background:#164f42; color:white; border-color:#164f42; }
 .board-views .board-expand:hover:not(:disabled) { background:#236555; }
 .board-zoom { gap:0; }
-.board-views .board-zoom button { border-radius: 0; min-width: 34px; padding-inline: 6px; }
-.board-views .board-zoom button:first-child { border-radius: 8px 0 0 8px; }
-.board-views .board-zoom button:last-child { border-radius: 0 8px 8px 0; }
-.board-views .board-zoom button:nth-child(2) { min-width: 58px; border-inline: 0; font-variant-numeric: tabular-nums; }
+.board-dock :is(.board-zoom, .math-grid-size) button { border-radius: 0; min-width: 34px; padding-inline: 6px; }
+.board-dock :is(.board-zoom, .math-grid-size) button:first-child { border-radius: 8px 0 0 8px; }
+.board-dock :is(.board-zoom, .math-grid-size) button:last-child { border-radius: 0 8px 8px 0; }
+.board-dock :is(.board-zoom, .math-grid-size) button:nth-child(2) { min-width: 58px; border-inline: 0; font-variant-numeric: tabular-nums; }
+.math-grid-size { display: inline-flex; }
+.math-grid[hidden] + .math-grid-size { display: none; }
+.board-space:not(.tools-folded):has(.math-panel:not([hidden]) .math-grid:not([hidden])) .board-zoom { display: none; }
+.board-dock .math-grid-size button { color: var(--accent); }
+.board-dock .math-grid-size button:nth-child(2) { min-width: 6.3rem; background: #edf6f0; }
+.board-dock .math-grid-size button:nth-child(2):hover { background: #deeee5; }
 .board-space .board-tools, .demo3 .board-space #demoTools { gap: 4px; margin: 0; }
 .board-space .board-tools:not(:empty) { padding-top: 5px; }
 .board-space .board-tools input[type=color] { height: 34px; width: 36px; }

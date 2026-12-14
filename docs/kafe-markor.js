@@ -1,4 +1,4 @@
-import { mathSpaceWidth, writingLines } from "./kafe-regning.js?v=kd39";
+import { mathSpaceWidth, writingLines } from "./kafe-regning.js?v=kd43";
 
 // Each typeset line has its own x coordinates. Map them back to the single
 // native input, excluding an automatically suggested "=" or "⇒" prefix.
@@ -25,7 +25,7 @@ export function caretLines(ctx, cells, text) {
   // editable position for every space, even before the next glyph exists.
   const indent = text.length - text.trimStart().length;
   if (!lines.length || (!indent && end === text.length)) return lines;
-  const step = mathSpaceWidth(ctx);
+  const step = mathSpaceWidth(ctx, cells[0].squared);
   const first = lines[0], last = lines.at(-1);
   if (indent && first.start === indent) {
     first.xs.unshift(...Array.from({ length: indent }, (_, i) => first.xs[0] - (indent - i) * step));
@@ -89,10 +89,11 @@ export function highlight(ctx, lines, start, end) {
   ctx.save();
   ctx.scale(ctx.canvas.width / 1000, ctx.canvas.height / 1000);
   ctx.fillStyle = "rgba(32, 144, 130, .24)";
-  for (const { xs, start: from, y } of lines) {
+  for (const { xs, start: from, y, squared } of lines) {
     const x = xs[clamp(start - from, xs.length - 1)];
     const right = xs[clamp(end - from, xs.length - 1)];
-    if (right > x) ctx.fillRect(x, y - 31, right - x, 62);
+    const half = squared ? 19 : 31;
+    if (right > x) ctx.fillRect(x, y - half, right - x, 2 * half);
   }
   ctx.restore();
 }

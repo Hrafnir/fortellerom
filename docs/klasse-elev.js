@@ -1,9 +1,9 @@
-import { startCopy, copyLibrary } from "./kafe-elevfil.js?v=kd39";
+import { startCopy, copyLibrary } from "./kafe-elevfil.js?v=kd43";
 import { normalizeGroupCode } from "./kafe-gruppepakke.js?v=kd38";
 import { readConversationCode } from "./kafe-samtalekode.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";
 import { recordingOptions } from "./kafe-settings.js";
-import { makeBoard } from "./kafe-board.js?v=kd39";
+import { makeBoard } from "./kafe-board.js?v=kd43";
 import {
   openDesk,
   pictureChoices,
