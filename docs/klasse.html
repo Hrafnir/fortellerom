@@ -10,10 +10,11 @@
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./klasse.css?v=bord1" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./klasse-v2.css?v=fag1" />
+    <link rel="stylesheet" href="./klasse-v2.css?v=kd44" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd39" />
     <link rel="stylesheet" href="./kafe-regne.css?v=kd43" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd39" />
+    <link rel="stylesheet" href="./kafe-nyvurdering.css?v=kd44" />
   </head>
   <body>
     <header class="topbar">
@@ -93,6 +94,9 @@
             <div id="taskFields"></div>
             <p class="hint" id="separateHint" hidden>Skriv oppgaven og legg til bilder for hvert bord i neste steg.</p>
             <label id="subjectField">Fag<select id="subject"></select></label>
+            <label id="teacherField">Lærer (valgfritt)
+              <input id="planTeacher" maxlength="80" autocomplete="off" placeholder="Navn eller initialer" />
+            </label>
             <details id="gradeSettings">
               <summary>Vurderingskriterier <span id="criteriaCount" aria-live="polite"></span></summary>
               <fieldset id="subjectMix" hidden>
@@ -114,6 +118,13 @@
               </div>
               <p class="hint">Valgene brukes automatisk for alle bord i økten. Maler lagres i denne nettleseren.</p>
             </details>
+            <div id="reviewSettings">
+              <div id="reviewRows" aria-live="polite"></div>
+              <div class="actions">
+                <button type="button" id="addReview" aria-haspopup="dialog">Legg til vurdering</button>
+                <span class="hint">Hvert fag eller hver lærer kan ha egne kriterier, notater og tilbakemeldinger.</span>
+              </div>
+            </div>
           </section>
           <section id="deskPage" hidden>
             <div class="setup" id="groupOptions"></div>
@@ -127,13 +138,9 @@
             <p id="shareExplanation" class="notice"></p>
             <div id="taskPreview"></div>
             <div class="template-actions"><button type="button" id="shareTemplate">Del oppgavemal med kollega</button>
-              <span>Last ned oppgaven, bildene, tavlene og kriteriene. Klasseliste, koder, opptak og vurderinger utelates.</span>
+              <span>Last ned oppgaven, bildene, tavlene og kriteriene for alle fag. Lærernavn, klasseliste, koder, opptak og vurderinger utelates.</span>
             </div><span id="templateSaved" role="status"></span>
-            <details id="rubricPreview">
-              <summary id="rubricTitle"></summary>
-              <ul id="rubricItems"></ul>
-              <small>Bare for læreren. Åpne elevfilene i denne nettleseren for å hente kriteriene automatisk.</small>
-            </details>
+            <div id="reviewPreviews"></div>
             <details id="recordOptions">
               <summary>Opptak og tilkobling</summary>
               <div id="optionFields" class="setup"></div>
@@ -616,6 +623,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js?v=kd43"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=kd44"></script>
   </body>
 </html>

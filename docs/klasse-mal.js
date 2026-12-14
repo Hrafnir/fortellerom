@@ -1,5 +1,6 @@
 import { restorePicture } from "./kafe-kort.js?v=kd34";
-import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=fag1";
+import { restoreTemplate, savedTemplate } from "./kafe-fag.js?v=kd44";
+import { maxReviews, rubricLabel, validRubric } from "./kafe-vurdering.js?v=kd44";
 import { taskImage, jpeg, teacherSheet } from "./kafe-regneark.js?v=kd43";
 import { fixedTerms } from "./kafe-regning.js?v=kd43";
 import { drawBoard } from "./kafe-board.js?v=kd43";
@@ -39,6 +40,13 @@ function settings(source) {
       id === rubric.id || id === "mine" || safe.included.includes(id)
         ? rows.filter((r) => r.selected)
         : [];
+  }
+  if (rubric.reviews !== undefined) {
+    if (!Array.isArray(rubric.reviews) || rubric.reviews.length >= maxReviews ||
+        !rubric.reviews.every(r => validRubric(r)))
+      invalid();
+    if (rubric.reviews.length)
+      safe.reviews = rubric.reviews.map(({ subject, criteria, levels }) => ({ subject, criteria, levels }));
   }
   return {
     title,
@@ -107,6 +115,14 @@ export async function readTemplate(file) {
     if (size > 32 * 1024 * 1024 || offset > file.size) invalid();
     const raw = JSON.parse(await file.slice(12, offset).text());
     const data = settings(raw);
+    // Teacher names never travel with a template. Distinguish repeated subjects locally.
+    const label = review => rubricLabel(review).toLocaleLowerCase("nb");
+    const used = new Set([label(data.rubric)]);
+    for (const review of data.rubric.reviews || []) {
+      let number = 2;
+      while (used.has(label(review))) review.teacher = "Lærer " + number++;
+      used.add(label(review));
+    }
     for (const item of raw.tasks) {
       const task = content(item);
       for (const bytes of item.pictures) {

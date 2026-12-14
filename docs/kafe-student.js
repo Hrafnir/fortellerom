@@ -1,4 +1,4 @@
-import { startCopy } from "./kafe-elevfil.js?v=kd43";
+import { startCopy } from "./kafe-elevfil.js?v=kd44";
 import { connectPeer, roomId, formatCode, send } from "./kafe-room.js";
 import { el } from "./view.js";
 import { cameraConstraints, recordingOptions } from "./kafe-settings.js";

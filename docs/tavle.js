@@ -1,4 +1,4 @@
-import { tavlestudio } from "./tavlestudio.js?v=kd43";
+import { tavlestudio } from "./tavlestudio.js?v=kd44";
 import { makeBoard } from "./kafe-board.js?v=kd43";
 import { mathEditor } from "./kafe-regneverktoy.js?v=kd43";
 import { prepareImage } from "./kafe-room.js";

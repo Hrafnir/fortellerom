@@ -14,7 +14,7 @@ import {
   saveMeta,
   saveChunk,
   storeImported,
-} from "./kafe-store.js?v=kd43";
+} from "./kafe-store.js?v=kd44";
 import { recordingOptions, videoRate } from "./kafe-settings.js";
 import { validMark, maxMarks } from "./kafe-ink.js?v=kd43";
 const $ = (id) => document.getElementById(id);

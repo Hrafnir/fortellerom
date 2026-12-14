@@ -1,4 +1,4 @@
-import { validAssessment } from "./kafe-vurdering.js?v=fag1";
+import { validAssessment } from "./kafe-vurdering.js?v=kd44";
 import { maxMarks, validMark } from "./kafe-ink.js?v=kd43";
 import { validShot } from "./kafe-cut.js?v=sky2";
 import { validLayout } from "./kafe-layout.js?v=tavle1";

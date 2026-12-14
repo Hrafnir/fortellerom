@@ -1,0 +1,20 @@
+.rubric-dialog {
+  width: min(94vw, 620px);
+  padding: clamp(16px, 3vw, 25px);
+  max-height: 92dvh;
+}
+.rubric-dialog h2 { font-size: 1.38rem; margin: 0; }
+.rubric-dialog .rubric-intro { margin: .4rem 0 .95rem; font-size: .94rem; line-height: 1.4; color: var(--muted); }
+.rubric-dialog .rubric-fields { display: grid; gap: 0 12px; grid-template-columns: 1fr 1fr; }
+.rubric-dialog .rubric-fields label { min-width: 0; }
+.rubric-dialog select { appearance: auto; cursor: pointer; }
+.rubric-dialog form label { margin-top: 12px; }
+.rubric-dialog textarea { line-height: 1.55; font-weight: 450; min-height: 6rem; }
+.rubric-dialog .rubric-hint { display: flex; align-items: center; justify-content: space-between; color: var(--muted); gap: 8px; }
+.rubric-dialog .rubric-hint button { padding: 4px; min-height: 32px; font-size: .83rem; flex: none; color: var(--accent); }
+.rubric-dialog .rubric-error { margin: .6rem 0; color: #963519; font-size: .9rem; }
+.rubric-dialog .rubric-error:empty { display: none; }
+.rubric-dialog .dialog-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+@media(max-width: 500px) {
+  .rubric-dialog .rubric-fields { grid-template-columns: minmax(0, 1fr); }
+}

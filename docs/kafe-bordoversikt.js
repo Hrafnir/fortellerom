@@ -1,4 +1,4 @@
-import { readSessionIndex } from "./kafe-store.js?v=kd43";
+import { readSessionIndex } from "./kafe-store.js?v=kd44";
 import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { readStartCode } from "./kafe-startkode.js?v=sky2";
 

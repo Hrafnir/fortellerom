@@ -1,7 +1,7 @@
 import { klargjorOpptak } from "./tavle-opptak.js?v=kd38";
 import { lessonTimeline } from "./tavle-tidslinje.js?v=kd43";
 import { lessonCache } from "./tavle-opptakslager.js?v=kd38";
-import { openFilm } from "./tavle-spiller.js?v=kd43";
+import { openFilm } from "./tavle-spiller.js?v=kd44";
 import { decodeTavlefilm } from "./tavlefilm-fil.js?v=kd43";
 import { clock } from "./project.js";
 import { icon } from "./view.js";

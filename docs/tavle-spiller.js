@@ -1,4 +1,4 @@
-import { makeStage } from "./kafe-stage.js?v=kd43";
+import { makeStage } from "./kafe-stage.js?v=kd44";
 import { shotAt } from "./kafe-cut.js?v=bord1";
 import { reviewNavigation } from "./kafe-utsyn.js?v=kd43";
 import { renderFilm, downloadBlob, filmMime } from "./kafe-film.js?v=kd38";

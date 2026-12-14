@@ -100,7 +100,7 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
 #teacherHome .session-row small { font-size: .88rem; }
 
 .workspace-teacher #plan #taskNameFields {
-  grid-template-columns: minmax(0, 1.5fr) minmax(190px, 1fr) minmax(145px, .7fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(190px, 1fr) minmax(155px, 1fr) minmax(155px, .75fr);
   align-items: end;
 }
 #taskNameFields label, #rubricFields label { min-width: 0; }
@@ -116,6 +116,7 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
   background: #dfeee3;
   padding: 3px 9px;
   border-radius: 20px;
+  overflow-wrap: anywhere;
 }
 #gradeSettings fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 #gradeSettings legend { font-size: .93rem; padding: 0 0 7px; color: var(--ink); font-weight: 700; }
@@ -155,7 +156,28 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
 }
 #rubricFields small { font-weight: 400; }
 #criteriaNotice:empty { display: none; }
-#rubricItems { margin-bottom: 10px; padding-left: 22px; line-height: 1.6; overflow-wrap: anywhere; }
+#reviewSettings, #reviewRows, #reviewPreviews { display: grid; gap: 10px; min-width: 0; }
+#reviewRows:empty { display: none; }
+#reviewSettings .hint { flex: 1 1 270px; }
+.review-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f6f9f6;
+  overflow-wrap: anywhere;
+}
+.review-row > :first-child { flex: 1 1 230px; }
+.review-row strong { font-size: .93rem; color: var(--accent); }
+.review-row small { display: block; margin-top: 3px; color: var(--muted); }
+#reviewPreviews details { margin-top: 0; overflow-wrap: anywhere; }
+#reviewPreviews ul { margin-bottom: 0; padding-left: 22px; line-height: 1.6; }
+@media (max-width: 930px) {
+  .workspace-teacher #plan #taskNameFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media(max-width:760px) {
   .workspace-teacher #plan #taskNameFields, #rubricFields, .criterion-grid { grid-template-columns: minmax(0, 1fr); }
   #gradeSettings #mixOptions label { font-size: .84rem; padding: 6px 8px; gap: 5px; }

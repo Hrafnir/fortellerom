@@ -14,9 +14,9 @@ import { recordingOptions } from "./kafe-settings.js";
 import { receiptTag } from "./kafe-status.js?v=kd30";
 import { readBackdrop } from "./kafe-bakgrunn.js?v=kd43";
 import { makeBoard, drawBoard } from "./kafe-board.js?v=kd43";
-import { imageAt } from "./kafe-store.js?v=kd43";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd43";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=kd43";
+import { imageAt } from "./kafe-store.js?v=kd44";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd44";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd44";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
 import { fetchTask } from "./kafe-oppgaver.js?v=kd43";
 import {

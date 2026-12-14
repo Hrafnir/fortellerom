@@ -1,9 +1,9 @@
 import { sheetCalculator } from "./kafe-regneark.js?v=kd43";
 import { el } from "./view.js";
 import { clock } from "./project.js";
-import { listSessions } from "./kafe-store.js?v=kd43";
-import { planFor, progressText } from "./kafe-vurdering.js?v=fag1";
-import { setupRubric } from "./klasse-fag.js?v=kd38";
+import { listSessions } from "./kafe-store.js?v=kd44";
+import { planFor, progressText, reviewsOf, rubricLabel } from "./kafe-vurdering.js?v=kd44";
+import { setupRubric } from "./klasse-fag.js?v=kd44";
 import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
 
 const $ = id => document.getElementById(id);
@@ -108,7 +108,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
   $("taskFields").querySelector(".setup").id = "taskNameFields";
   $("names").placeholder = "Lim inn navn fra Excel, én elev per rad";
   $("advancedLocal").querySelector(".record-settings").firstElementChild.hidden = true;
-  $("minutes").parentElement.before($("subjectField"));
+  $("minutes").parentElement.before($("subjectField"), $("teacherField"));
   const rubric = setupRubric();
 
   const common = () => !$("commonFields").hidden;
@@ -148,7 +148,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       )
         return;
       message.textContent = "Lager oppgavemal …";
-      const { saveTemplate } = await import("./klasse-mal.js?v=kd43");
+      const { saveTemplate } = await import("./klasse-mal.js?v=kd44");
       const groups = tables();
       const tasks = common()
         ? [{ text: $("commonTask").value, ...commonPictures.material() }]
@@ -182,7 +182,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     $("templateFile").value = "";
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
-      const { readTemplate } = await import("./klasse-mal.js?v=kd43");
+      const { readTemplate } = await import("./klasse-mal.js?v=kd44");
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
       if (
@@ -226,20 +226,36 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     urls.forEach(url => URL.revokeObjectURL(url));
     urls = [];
   }
+  function previewRubrics(main) {
+    const reviews = reviewsOf(main), previews = $("reviewPreviews");
+    previews.replaceChildren(...reviews.map((r, index) => {
+      const details = el("details");
+      const scale = r.levels ? r.levels + " nivåer" : "Kun notater";
+      const title = el("summary", "", rubricLabel(r) + " · " + scale);
+      const items = el("ul");
+      items.append(...r.criteria.map(name => el("li", "", name)));
+      if (!index) {
+        details.id = "rubricPreview";
+        title.id = "rubricTitle";
+        items.id = "rubricItems";
+      }
+      details.open = previews.children[index]?.open || false;
+      details.append(title, r.criteria.length ? items : el("p", "hint", "Ingen kriterier valgt."));
+      return details;
+    }), el("small", "", "Bare for lærere. Åpne elevfilene i denne nettleseren for å hente kriteriene automatisk."));
+    const n = reviews.reduce((sum, review) => sum + review.criteria.length, 0);
+    return (reviews.length > 1 ? reviews.length + " vurderinger · " : "") +
+      n + (n === 1 ? " vurderingskriterium" : " vurderingskriterier");
+  }
   function preview() {
     const groups = tables(), tasks = rooms.getTasks(groups), cloud = rooms.enabled();
     const count = groups.reduce((n, t) => n + (t.names?.length ?? t.count), 0);
     $("minutes").oninput(count);
     const prepared = tasks.filter(t => t.task || t.files.length);
     $("confirmTitle").textContent = $("classTitle").value.trim() || "Kafédialog";
-    const assessment = rubric();
-    $("rubricTitle").textContent = assessment.subject + " · " +
-      (assessment.levels ? assessment.levels + " nivåer" : "Kun notater");
-    $("rubricItems").replaceChildren(...assessment.criteria.map(name => el("li", "", name)));
-    $("rubricItems").hidden = !assessment.criteria.length;
     $("confirmSummary").textContent = groups.length + " bord · " + count + " plasser · " +
       $("minutes").value + " min · " + $("conversationResolution").value + "p · " +
-      assessment.criteria.length + (assessment.criteria.length === 1 ? " vurderingskriterium" : " vurderingskriterier");
+      previewRubrics(rubric());
     const explain = $("shareExplanation");
     explain.classList.toggle("attention", !cloud);
     explain.textContent = cloud
@@ -299,7 +315,8 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       $(id + "Page").hidden = update ? i === 2 : step !== i;
       $(id + "Step").setAttribute("aria-pressed", String(step === i));
     });
-    $("taskStep").parentElement.hidden = $("taskNameFields").hidden = $("gradeSettings").hidden = update;
+    $("taskStep").parentElement.hidden = $("taskNameFields").hidden = $("gradeSettings").hidden =
+      $("reviewSettings").hidden = update;
     $("groupOptions").hidden = $("assignSeats").hidden = $("sizeHint").hidden = update;
     $("stepActions").hidden = update || step === 2;
     $("advancedLocal").hidden = $("existingBoardSetup").hidden = update || step !== 2;

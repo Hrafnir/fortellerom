@@ -1,5 +1,5 @@
-import { newSession } from "./kafe-store.js?v=kd43";
-import { newAssessment } from "./kafe-vurdering.js?v=fag1";
+import { newSession } from "./kafe-store.js?v=kd44";
+import { newAssessment } from "./kafe-vurdering.js?v=kd44";
 
 export const criteria = [
   "Forklarer framgangsmåten",

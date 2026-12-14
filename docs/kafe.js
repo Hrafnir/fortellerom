@@ -1,20 +1,20 @@
 import { receiveProject, confirmProject } from "./kafe-fane.js?v=kd42";
 import { acceptProjects, installHelp } from "./kafe-prosjekt.js?v=kd40";
-import { progressText } from "./kafe-vurdering.js?v=fag1";
-import { roundLabel } from "./kafe-samle.js?v=kd43";
-import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd43";
-import { copyLibrary } from "./kafe-elevfil.js?v=kd43";
+import { progressText } from "./kafe-vurdering.js?v=kd44";
+import { roundLabel } from "./kafe-samle.js?v=kd44";
+import { setupRecordingBrowser } from "./kafe-gjennomgang.js?v=kd44";
+import { copyLibrary } from "./kafe-elevfil.js?v=kd44";
 import { el } from "./view.js";
 import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
-import { hostRoom } from "./kafe-host.js?v=kd43";
-import { joinStudent } from "./kafe-student.js?v=kd43";
-import { openReview } from "./kafe-review.js?v=kd43";
+import { hostRoom } from "./kafe-host.js?v=kd44";
+import { joinStudent } from "./kafe-student.js?v=kd44";
+import { openReview } from "./kafe-review.js?v=kd44";
 import {
   listSessions,
   restore,
   deleteSession,
-} from "./kafe-store.js?v=kd43";
+} from "./kafe-store.js?v=kd44";
 
 const $ = (id) => document.getElementById(id);
 let room = null;
@@ -116,7 +116,7 @@ function review(session, persist, hint) {
   openReview(session, { persist, status, demo, onExit(next) {
     if (demo) {location.href="./proveklasse.html?v=kd39";return;}
     home();
-    if (next) browser?.next();
+    if (next) browser?.next(session.assessment);
   } });
   $("reviewTitle").focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -184,7 +184,7 @@ if (demo) {
   $("home").hidden = true;
   $("pupilCopies").hidden = true;
   status("Henter tre korte prøveopptak …");
-  import("./prove-data.js?v=kd43").then(m => m.exampleSession()).then(s =>
+  import("./prove-data.js?v=kd44").then(m => m.exampleSession()).then(s =>
     review(s, true, "Prøveøkt med syntetisk tale. Last ned prosjektet hvis du vil beholde øvingsnotatene.")
   ).catch(e => {
     status(e.message);

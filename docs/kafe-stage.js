@@ -1,4 +1,4 @@
-import { imageAt } from "./kafe-store.js?v=kd43";
+import { imageAt } from "./kafe-store.js?v=kd44";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
 import { updateGain } from "./kafe-gain.js?v=2";
 import { drawBoardLayers, contain } from "./kafe-board.js?v=kd43";

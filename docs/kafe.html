@@ -9,10 +9,11 @@
     <link rel="icon" href="./assets/logo.svg" />
     <link rel="stylesheet" href="./style.css" />
     <link rel="stylesheet" href="./kafe.css" />
-    <link rel="stylesheet" href="./kafe-gjennomgang.css?v=kd42" />
+    <link rel="stylesheet" href="./kafe-gjennomgang.css?v=kd44" />
     <link rel="stylesheet" href="./kafe-player.css?v=kd34" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./kafe-vurdering.css?v=kd42" />
+    <link rel="stylesheet" href="./kafe-vurdering.css?v=kd44" />
+    <link rel="stylesheet" href="./kafe-nyvurdering.css?v=kd44" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd39" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd39" />
     <link rel="stylesheet" href="./filmklipp.css?v=kd38" />
@@ -439,6 +440,17 @@
               </div>
             </div>
             <div id="assessment">
+              <div class="review-tools-row">
+                <button id="addAssessment" type="button" aria-haspopup="dialog">Legg til vurdering</button>
+                <button id="compareAssessments" type="button" aria-expanded="false" aria-controls="referencePane" hidden>Sammenlign</button>
+              </div>
+              <div class="review-columns">
+              <div class="review-editor">
+              <div class="review-choice">
+                <label for="activeAssessment">Du vurderer</label>
+                <select id="activeAssessment"></select>
+                <button id="editAssessment" class="icon" title="Endre fag, lærer og kriterier" aria-label="Endre fag, lærer og kriterier" aria-haspopup="dialog"></button>
+              </div>
               <div class="switcher" role="group" aria-label="Vurderingsverktøy">
                 <button id="observeTab">Notater</button>
                 <button id="levelsTab">Kriterier</button>
@@ -458,17 +470,8 @@
                 <div id="notes"></div>
               </section>
               <section id="levelsView" hidden>
-                <strong id="assessmentSubject" hidden></strong>
                 <div id="ratings"></div>
-                <details id="criteriaEdit">
-                  <summary>Endre kriterier og skala</summary>
-                  <form id="criteriaForm">
-                    <label>Ett kriterium per linje<textarea id="criteriaText" rows="5"></textarea></label>
-                    <label>Antall nivåer<select id="scale"></select></label>
-                    <button>Bruk på dette bordet</button>
-                    <p id="criteriaError" role="alert"></p>
-                  </form>
-                </details>
+                <button id="criteriaEdit" aria-haspopup="dialog">Endre kriterier og skala</button>
               </section>
               <section id="feedbackView" hidden>
                 <label>Dette mestrer du<textarea id="strengths" rows="4" maxlength="4000"></textarea></label>
@@ -484,7 +487,27 @@
               <div class="assessment-foot">
                 <label class="all-notes"><input type="checkbox" id="studentDone" /> Ferdig vurdert</label>
                 <button type="button" class="primary" id="finishNext">Ferdig og videre</button>
-                <button id="exportGrades" title="Alle elevene ved bordet, med private notater">Last ned CSV</button>
+              </div>
+              </div>
+              <section id="referencePane" aria-label="Vurdering til sammenligning" hidden>
+                <div class="review-choice">
+                  <label for="referenceAssessment">Ved siden av · kun lesing</label>
+                  <select id="referenceAssessment"></select>
+                </div>
+                <div id="referenceContent"></div>
+              </section>
+              </div>
+              <div class="assessment-share">
+                <details id="shareAssessment">
+                  <summary>Del med kollega</summary>
+                  <p>Del hele bordet med <strong>Lagre prosjekt</strong>. Har dere allerede hver deres kopi, kan dere sende bare én vurdering.</p>
+                  <p id="reviewFileInfo"></p>
+                  <button id="saveReviewFile" type="button">Last ned vurdering</button>
+                  <button id="openReviewFile" type="button">Hent vurdering</button>
+                  <input id="reviewFile" type="file" accept=".kafevurdering" hidden>
+                  <p id="reviewFileStatus" role="status"></p>
+                </details>
+                <button id="exportGrades" title="Alle fag og elever ved bordet, med private notater">Last ned CSV</button>
               </div>
             </div>
             <small id="localSave" role="status"></small>
@@ -518,6 +541,7 @@
         <div class="project-contents">
           <strong id="projectNames"></strong>
           <span id="projectSummary"></span>
+          <span id="projectReviews"></span>
         </div>
         <p id="projectWarning" role="alert" class="notice attention" hidden></p>
         <p>Begge filtypene gir kollegaen en redigerbar kopi med originalopptak, tavler, lydinnstillinger og klipp.</p>
@@ -538,6 +562,7 @@
           <details id="projectShare">
             <summary>Hvordan åpner kollegaen filen?</summary>
             <p>Send filen via skolens delingsløsning. Med HTML-filen kan kollegaen dobbeltklikke og velge <strong>Åpne i Chrome</strong>. Begge filtypene kan også åpnes med <strong>Åpne lærerprosjekt</strong> på nettsiden.</p>
+            <p>Under <strong>Elevvurdering</strong> kan kollegaen velge sitt fag eller <strong>Legg til vurdering</strong>. Kopiene synkroniseres ikke. Bruk <strong>Del med kollega</strong> for å sende en enkelt vurdering tilbake.</p>
             <button id="copyAddress" type="button">Kopier lenke til åpningssiden</button>
             <input id="projectAddress" aria-label="Lenke til åpningssiden" readonly hidden />
             <p id="addressStatus" role="status"></p>
@@ -559,6 +584,6 @@
       <div id="pupilCopies"></div>
     </main>
     <script src="./vendor/peerjs-1.5.5.min.js"></script>
-    <script type="module" src="./kafe.js?v=kd43"></script>
+    <script type="module" src="./kafe.js?v=kd44"></script>
   </body>
 </html>

@@ -101,7 +101,7 @@
   padding: 0.9rem 0.65rem;
 }
 #deskList .desk-choice > span, .track-identity, #deskTitle, #reviewTask,
-#readyProjects, #savedList, #importIssues { overflow-wrap: anywhere; }
+#readyProjects, #savedList, #importIssues, #overviewGrades, #overviewGrades button { overflow-wrap: anywhere; }
 #deskList small, .attempt small { color: var(--muted); font-size: 0.82rem; font-weight: 500; }
 #deskList small { white-space: nowrap; }
 #deskList button:hover, .attempt:hover:not(:disabled) { background: var(--soft); }

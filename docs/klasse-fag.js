@@ -1,35 +1,91 @@
 import { el, icon } from "./view.js";
-import { fillScale } from "./kafe-vurderingspanel.js?v=kd38";
+import { editRubric, fillScale } from "./kafe-nyvurdering.js?v=kd44";
+import { checkRubric, maxReviews, rubricLabel } from "./kafe-vurdering.js?v=kd44";
 import {
   makeTemplate, restoreTemplate, savedTemplate, selectedRubric, subjects,
-  subjectIds, templateKey, templates, visibleSections,
-} from "./kafe-fag.js?v=fag1";
+  subjectIds, subjectName, templateKey, templates, visibleSections,
+} from "./kafe-fag.js?v=kd44";
 
 const $ = id => document.getElementById(id);
 
 export function setupRubric() {
   const subject = $("subject"), extra = $("planCriteria"), scale = $("planScale");
   const notice = $("criteriaNotice"), count = $("criteriaCount");
+  const teacher = $("planTeacher"), add = $("addReview"), rows = $("reviewRows");
   const drafts = new Map();
-  let current;
+  let current, reviews = [];
 
   for (const [id, preset] of Object.entries(templates))
     subject.add(new Option(preset.name, id));
 
+  function withReviews(main) {
+    const name = teacher.value.trim();
+    if (name) main.teacher = name;
+    if (reviews.length) main.reviews = reviews;
+    checkRubric(main, main, main);
+    return main;
+  }
+
   function rubric() {
-    return selectedRubric(current.template, extra.value, Number(scale.value));
+    return withReviews(selectedRubric(current.template, extra.value, Number(scale.value)));
   }
 
   function changed() {
     notice.textContent = "";
     $("stepIssue").textContent = "";
     try {
-      count.textContent = rubric().subject + " · " + rubric().criteria.length + " valgt";
+      const main = rubric();
+      count.textContent = rubricLabel(main) + " · " + main.criteria.length + " valgt";
     } catch (e) {
       count.textContent = "Sjekk valgene";
       notice.textContent = e.message;
+      $("gradeSettings").open = true;
     }
   }
+
+  function editReview(index) {
+    editRubric(reviews[index] ?? null, review => {
+      const main = { subject: subjectName(current.template), teacher: teacher.value.trim(), reviews };
+      checkRubric(main, review, reviews[index]);
+      const editing = !!reviews[index];
+      reviews = reviews.slice();
+      reviews[index] = review;
+      renderReviews();
+      changed();
+      if (editing || add.disabled) queueMicrotask(() => rows.children[index].querySelector("button").focus());
+    });
+  }
+
+  function renderReviews() {
+    add.disabled = reviews.length >= maxReviews - 1;
+    rows.replaceChildren(...reviews.map((review, index) => {
+      const row = el("div", "review-row");
+      const label = rubricLabel(review);
+      const info = el("div"), n = review.criteria.length;
+      const scale = review.levels ? review.levels + " nivåer" : "Kun notater";
+      info.append(el("strong", "", label),
+        el("small", "", n + (n === 1 ? " kriterium" : " kriterier") + " · " + scale));
+      const actions = el("div", "actions");
+      const edit = el("button", "", "Endre"), remove = el("button", "subtle", "Fjern");
+      edit.type = remove.type = "button";
+      edit.setAttribute("aria-label", "Endre vurdering · " + label);
+      edit.setAttribute("aria-haspopup", "dialog");
+      edit.onclick = () => editReview(index);
+      remove.setAttribute("aria-label", "Fjern vurdering · " + label);
+      remove.onclick = () => {
+        if (!confirm("Fjerne vurderingen «" + label + "» fra oppgaven?")) return;
+        reviews = reviews.filter(r => r !== review);
+        renderReviews();
+        changed();
+        add.focus();
+      };
+      actions.append(edit, remove);
+      row.append(info, actions);
+      return row;
+    }));
+  }
+  add.prepend(icon("plus"));
+  add.onclick = () => editReview(reviews.length);
 
   function suggestion(row) {
     const item = el("div", "criterion");
@@ -88,7 +144,7 @@ export function setupRubric() {
     const groups = visibleSections(template);
     $("criteriaHelp").hidden = !groups.length;
     $("criteriaHelp").textContent = mix
-      ? "Tre felles kriterier og to fra hvert valgt fag er forhåndsvalgt. Du kan endre utvalget og bruke blyanten til å tilpasse teksten."
+      ? "Fagene her får én samlet vurdering med tre felles kriterier og to forslag per fag. Bruk «Legg til vurdering» for å vurdere fag hver for seg."
       : "Velg hva du vil lytte etter. Bruk blyanten for å endre et forslag.";
     $("suggestions").hidden = !groups.length;
     $("suggestions").replaceChildren(...groups.map(id => {
@@ -131,10 +187,10 @@ export function setupRubric() {
   }
 
   subject.onchange = () => {
-    choose(subject.value);
     $("gradeSettings").open = ["tverrfaglig", "egne"].includes(subject.value);
+    choose(subject.value);
   };
-  extra.oninput = scale.onchange = changed;
+  extra.oninput = teacher.oninput = scale.onchange = changed;
   $("saveCriteria").onclick = () => {
     try {
       const data = savedTemplate(current.template, extra.value, Number(scale.value));
@@ -161,12 +217,27 @@ export function setupRubric() {
 
   subject.value = "generell";
   choose(subject.value);
-  rubric.exportPlan = () => ({id:subject.value,...savedTemplate(current.template,extra.value,Number(scale.value))});
+  rubric.exportPlan = () => withReviews({
+    id: subject.value, ...savedTemplate(current.template, extra.value, Number(scale.value)),
+  });
   rubric.applyPlan = data => {
-    const imported=restoreTemplate(data.id,data);
-    if(!imported)throw Error("Kriteriene i oppgavemalen kunne ikke leses.");
-    drafts.clear();current=null;extra.value="";subject.value=data.id;
-    drafts.set(data.id,imported);choose(data.id);$("gradeSettings").open=false;
+    const imported = restoreTemplate(data.id, data);
+    if (!imported) throw Error("Kriteriene i oppgavemalen kunne ikke leses.");
+    const main = { subject: subjectName(imported.template), teacher: data.teacher, reviews: [] };
+    for (const review of data.reviews ?? []) {
+      checkRubric(main, review);
+      main.reviews.push(review);
+    }
+    drafts.clear();
+    current = null;
+    extra.value = "";
+    teacher.value = data.teacher ?? "";
+    reviews = main.reviews;
+    renderReviews();
+    subject.value = data.id;
+    drafts.set(data.id, imported);
+    choose(data.id);
+    $("gradeSettings").open = false;
   };
   return rubric;
 }

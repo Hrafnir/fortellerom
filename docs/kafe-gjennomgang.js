@@ -1,16 +1,18 @@
 import { extractHtmlProject } from "./kafe-htmlfil.js?v=kd41";
-import { progressText, planFor } from "./kafe-vurdering.js?v=fag1";
-import { exportRows } from "./kafe-vurderingspanel.js?v=kd38";
+import {
+  activeReview, newAssessment, planFor, progressText, reviewsOf, rubricLabel,
+} from "./kafe-vurdering.js?v=kd44";
+import { exportRows } from "./kafe-vurderingspanel.js?v=kd44";
 import { el, icon } from "./view.js";
 import { clock } from "./project.js";
-import { indexRecordings } from "./kafe-bordoversikt.js?v=kd43";
+import { indexRecordings } from "./kafe-bordoversikt.js?v=kd44";
 import { openClassZip } from "./kafe-zip.js?v=bord1";
 import {
   collectTracks, collectionKey, sourceMetadata, addPreviousTracks,
-} from "./kafe-samle.js?v=kd43";
+} from "./kafe-samle.js?v=kd44";
 import {
   decodeSession, listSessions, restore, storeImported,
-} from "./kafe-store.js?v=kd43";
+} from "./kafe-store.js?v=kd44";
 
 const $ = (id) => document.getElementById(id);
 const person = (item) => item.session.people[0];
@@ -22,6 +24,34 @@ const day = (time) => new Date(time).toLocaleDateString("nb-NO", {
   day: "numeric", month: "short", year: "numeric",
 });
 const count = (desk) => desk.rounds.reduce((n, r) => n + r.tracks.length, 0);
+const sum = (rows, key) => rows.reduce((n, row) => n + row[key], 0);
+
+function roundStatus(table, round, saved) {
+  // Count planned reviews before the first visit. An opened project owns its
+  // own criteria and can have more (or fewer) reviews than the class plan.
+  const setup = saved?.assessment || planFor(round.tracks[0].session) || {};
+  const parts = reviewsOf(setup).map((rubric, index) => {
+    const students = saved ? rubric.students : [];
+    const remaining = round.tracks.filter(t => !students.some(r => r.id === uid(t) && r.done));
+    return {
+      rubric, index, remaining, pending: students.find(r => !r.done),
+      done: round.tracks.length - remaining.length,
+    };
+  });
+  return {
+    table, round, saved, parts,
+    total: round.tracks.length * parts.length,
+    done: sum(parts, "done"),
+  };
+}
+
+// Follow the teacher to the next table only when both projects identify
+// exactly one matching review. Never copy a rubric, a score or a note.
+function teacherMatch(previous) {
+  const { subject, teacher } = activeReview(previous);
+  const matches = r => r.subject === subject && r.teacher === teacher;
+  if (subject && reviewsOf(previous).filter(matches).length === 1) return matches;
+}
 
 async function dropped(entry) {
   if (entry.isFile) return [await new Promise((ok, fail) => entry.file(ok, fail))];
@@ -81,7 +111,7 @@ export function setupRecordingBrowser(review) {
     return route && { classCode: route[1], number: Number(route[2]) || null };
   }
   let target = requestedDesk();
-  let files = [], tables = [], desk, attempt, busy = false, previewUrl, returnTo;
+  let files = [], tables = [], desk, attempt, busy = false, previewUrl, returnTo, matchTeacher;
   const selected = new Map(), currentRound = new Map(), temporary = new Map();
   const previewUrls = new Set();
   const workspace = $("deskWorkspace"), detail = $("deskDetail"),
@@ -273,6 +303,7 @@ export function setupRecordingBrowser(review) {
   }
 
   function showDesk(next) {
+    if (desk?.key !== next?.key) matchTeacher = null;
     desk = next;
     const list = $("deskList");
     list.replaceChildren();
@@ -470,6 +501,7 @@ export function setupRecordingBrowser(review) {
         selected.get(round.key).add(id);
       }
       showDesk(desk);
+      await updateReviews();
     });
     box.append(add);
     box.hidden = false;
@@ -510,6 +542,16 @@ export function setupRecordingBrowser(review) {
         temporary.delete(key);
       } catch { temporary.set(key, project); }
     }
+    if (matchTeacher) {
+      const assessment = project.assessment || newAssessment(project);
+      const options = reviewsOf(assessment);
+      const targets = options.filter(matchTeacher);
+      if (options.length > 1 && targets.length === 1) {
+        project.assessment = assessment;
+        assessment.activeReview = options.indexOf(targets[0]);
+      }
+      matchTeacher = null;
+    }
     const hint = [
       table.sessions.length > 1 && (table.marked
         ? "Synkronisert med felles merke." : table.commonStart
@@ -531,42 +573,40 @@ export function setupRecordingBrowser(review) {
     const matches = [];
     const gradeRows = [];
     for (const table of tables) {
-      const found = [];
+      const found = [], rows = [];
       for (const round of table.rounds) {
         const ids = new Set(round.tracks.map(uid));
         const saved = sessions.filter(s => s.group === round.tracks[0].session.group &&
           s.people.every(p => ids.has(p.id)));
         saved.sort((a,b) => (b.lastReview || 0) - (a.lastReview || 0));
         if (saved.length) found.push(saved[0]);
-        const scored = new Set(
-          saved[0]?.assessment.students.filter((p) => p.done).map((p) => p.id) || [],
-        );
-        gradeRows.push({
-          table,
-          round,
-          saved: saved[0],
-          total: ids.size,
-          done: [...ids].filter((id) => scored.has(id)).length,
-        });
+        rows.push(roundStatus(table, round, saved[0]));
       }
-      table.progress = found.length === 1 ? progressText(found[0]) :
-        found.length ? found.length + " av " + table.rounds.length + " runder åpnet" : "";
+      if (rows.some(row => row.parts.length > 1)) {
+        const done = sum(rows, "done"), total = sum(rows, "total");
+        table.progress = done === total ? "Ferdig vurdert" : done + " av " + total + " vurdert";
+      } else {
+        table.progress = found.length === 1 ? progressText(found[0]) :
+          found.length ? found.length + " av " + table.rounds.length + " runder åpnet" : "";
+      }
+      gradeRows.push(...rows);
       matches.push(...found);
     }
     reviews = matches;
     const overview = $("overviewGrades");
     overview.replaceChildren();
     overview.hidden = !gradeRows.length;
-    const sum = (key) => gradeRows.reduce((n, r) => n + r[key], 0);
-    const total = sum("total"),
-      done = sum("done"),
+    const multiple = gradeRows.some(row => row.parts.length > 1);
+    const total = sum(gradeRows, "total"),
+      done = sum(gradeRows, "done"),
       unfinished = gradeRows.find((r) => r.done < r.total);
     if (total) {
-      const title = el("strong", "", done + " av " + total + " elevspor vurdert");
+      const title = el("strong", "", done + " av " + total +
+        (multiple ? " vurderinger ferdige" : " elevspor vurdert"));
       const meter = el("progress");
       meter.max = total;
       meter.value = done;
-      meter.setAttribute("aria-label", "Ferdig vurderte elevspor");
+      meter.setAttribute("aria-label", multiple ? "Ferdige vurderinger" : "Ferdig vurderte elevspor");
       overview.append(
         title,
         meter,
@@ -580,15 +620,15 @@ export function setupRecordingBrowser(review) {
         ),
       );
       if (unfinished) {
-        const { table, round, saved } = unfinished;
-        const pending = saved?.assessment.students.find((r) => !r.done);
-        const next = el(
-          "button",
-          "primary",
-          "Fortsett · " +
-            table.label +
-            (pending ? " · " + saved.people.find((p) => p.id === pending.id).name : ""),
-        );
+        const { table, round, saved, parts } = unfinished;
+        const active = saved && activeReview(saved.assessment);
+        const part = parts.find(p => p.rubric === active && p.pending) || parts.find(p => p.pending);
+        const pending = part?.pending;
+        const next = el("button", "primary", [
+          "Fortsett", table.label,
+          parts.length > 1 && part && rubricLabel(part.rubric),
+          pending && saved.people.find(p => p.id === pending.id).name,
+        ].filter(Boolean).join(" · "));
         next.type = "button";
         next.onclick = () =>
           run(async () => {
@@ -606,7 +646,11 @@ export function setupRecordingBrowser(review) {
               return;
             }
             const s = await restore(saved.id);
-            if (s.assessment.focus !== pending.id) {
+            if (parts.length > 1) {
+              s.assessment.activeReview = part.index;
+              if (s.project) s.project.editing = false;
+            }
+            if (s.assessment.focus !== pending.id || (part.rubric !== active && pending.draft)) {
               s.assessment.focus = pending.id;
               if (s.assessment.shot) s.assessment.shot.focus = pending.id;
               s.assessment.position = Math.max(0, (pending.draft?.t ?? 0) - 5);
@@ -618,21 +662,18 @@ export function setupRecordingBrowser(review) {
       }
       const breakdown = el("details");
       breakdown.append(el("summary", "", "Se status for hvert bord"));
-      for (const { table, round, done, total, saved } of gradeRows) {
-        const remaining = round.tracks
-          .filter((t) => !saved?.assessment.students.some((r) => r.id === uid(t) && r.done))
-          .map((t) => person(t).name);
-        const label = [
-          table.classCode,
-          table.label,
-          table.rounds.length > 1 && stamp(round.created),
-          done + " av " + total + " vurdert",
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        breakdown.append(
-          el("p", "", label + (remaining.length ? " — gjenstår " + remaining.join(", ") : " ✓")),
-        );
+      for (const { table, round, parts } of gradeRows) {
+        for (const { rubric, done, remaining } of parts) {
+          const label = [
+            table.classCode,
+            table.label,
+            table.rounds.length > 1 && stamp(round.created),
+            parts.length > 1 && rubricLabel(rubric),
+            done + " av " + round.tracks.length + " vurdert",
+          ].filter(Boolean).join(" · ");
+          const names = remaining.map(t => person(t).name);
+          breakdown.append(el("p", "", label + (names.length ? " — gjenstår " + names.join(", ") : " ✓")));
+        }
       }
       overview.append(breakdown);
     }
@@ -697,22 +738,25 @@ export function setupRecordingBrowser(review) {
       return run(() => load(inputFiles));
     },
     hasNext: session => !!nextTable() && !!returnTo && session.group === attempt?.tracks[0].session.group,
-    next() {
+    next(previous) {
       const next = nextTable();
       if (!next) return;
       showDesk(next);
+      // A missing track or several rounds can require a manual selection first.
+      matchTeacher = previous && teacherMatch(previous);
       if (next.rounds.length === 1 && picked().length === attempt.tracks.length &&
           (!attempt.expected || picked().length === attempt.expected)) choose.click();
       else $("deskTitle").focus();
     },
     loaded: () => tables.length > 0,
     pause() {
+      matchTeacher = null;
       for (const v of $("syncTools").querySelectorAll("video")) v.pause();
     },
     resume() {
+      if (tables.length) void updateReviews();
       if (!returnTo || !attempt) return;
       updateSelection();
-      void updateReviews();
       returnTo.focus({ preventScroll: true });
       returnTo = null;
       $("deskTitle").scrollIntoView({ block: "nearest" });

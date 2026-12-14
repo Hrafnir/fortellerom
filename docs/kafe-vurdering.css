@@ -70,7 +70,7 @@
 #reviewProgress { font-size: .79rem; color: #26614a; }
 #trackCaption { display: none; }
 #editHint { font-size: .9rem; margin-top: 1rem; }
-#assessment, #assessment section, #criteriaForm { display: grid; grid-template-columns: minmax(0,1fr); gap: 13px; }
+#assessment, #assessment section, .review-editor { display: grid; grid-template-columns: minmax(0,1fr); gap: 13px; align-content: start; }
 #assessment .switcher button { padding-inline: 6px; font-size: .82rem; }
 #assessment label { font-size: .87rem; margin: 0; }
 #assessment button { font-size: .83rem; }
@@ -89,9 +89,8 @@
 #notes .note-row button:first-child { color: #116652; margin-right: auto; overflow-wrap: anywhere; }
 #assessment .all-notes { font-weight: 500; }
 #assessment .assessment-foot { padding-top: 12px; border-top: 1px solid var(--line); }
-#localSave, #copyResult, #criteriaError { font-size: .82rem; }
-#copyResult:empty, #criteriaError:empty { display: none; }
-#criteriaForm { margin-top: 10px; }
+#localSave, #copyResult { font-size: .82rem; }
+#copyResult:empty { display: none; }
 #ratings fieldset { margin: 0 0 14px; border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 #ratings legend { font-size: .9rem; font-weight: 650; margin-bottom: 6px; padding: 0; overflow-wrap: anywhere; }
 #ratings button { padding: 5px 7px; min-height: 33px; min-width: 33px; }
@@ -171,3 +170,81 @@
 #projectDialog p:empty { display: none; }
 #assessmentPane .all-notes { flex-direction: row; accent-color: var(--accent); }
 #reviewPlayer.expanded .screen-speaker { color: white; }
+
+/* Keep the playing surface and the editable rubric visible while comparing. */
+.review-tools-row, .assessment-share {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: space-between;
+}
+#assessment .review-tools-row button { min-height: 34px; padding: 6px 9px; }
+#assessment #addAssessment { background: #e7f5ed; color: #124f41; border-color: #badccd; }
+#assessment #addAssessment:hover { background: #d5ebdf; }
+#assessment #compareAssessments[aria-expanded=true] { background: #eff4fc; color: #284e77; border-color: #c6d9ec; }
+.review-columns { display: grid; align-items: start; gap: 15px; grid-template-columns: minmax(0, 1fr); }
+.review-choice { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 5px; }
+#assessment .review-choice label { grid-column: 1 / -1; color: #26604d; font-size: .81rem; }
+#assessment .review-choice select {
+  font-size: .93rem;
+  font-weight: 680;
+  color: var(--ink);
+  padding-block: 6px;
+  height: 38px;
+  text-overflow: ellipsis;
+}
+#assessment .review-choice select:enabled { appearance: auto; cursor: pointer; }
+#assessment .review-choice select:disabled { background-image: none; appearance: none; opacity: 1; }
+#assessment #editAssessment { min-height: 38px; }
+#assessment #referencePane {
+  padding: 0 12px 14px;
+  background: #f2f6fb;
+  border-radius: 11px;
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+}
+#referencePane::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -7px 0 0;
+  background: inherit;
+  border-radius: inherit;
+}
+#assessment #referencePane :is(label, h3, strong, select) { color: #294c70; }
+#referencePane .review-choice { grid-template-columns: minmax(0,1fr); }
+#referenceContent { font-size: .86rem; overflow-wrap: anywhere; }
+#referenceContent h3 { font-size: .86rem; margin: 1rem 0 .25rem; }
+#referenceContent .pane-title { border-bottom: 1px solid #d3ddec; padding: 4px 0 9px; }
+#referenceContent .pane-title small { color: #375e80; font-size: .79rem; }
+#referenceContent p { white-space: pre-wrap; margin: 0; line-height: 1.39; color: #354f62; }
+#referenceContent p.quiet { margin-top: .8rem; }
+.reference-score, .reference-note { display: flex; gap: 8px; align-items: start; padding: .42rem 0; }
+.reference-score + .reference-score { border-top: 1px solid #dce5ef; }
+.reference-score strong { background: #e0eaf6; border-radius: 6px; margin-left: auto; padding: 3px 6px; flex: none; max-width: 6rem; font-size: .79rem; text-align: center; }
+#assessment .reference-note button { padding: 3px 6px; gap: 4px; min-height: 28px; color: #294c70; flex: none; white-space: nowrap; }
+#assessment .reference-note svg { width: 14px; }
+.assessment-share { border-top: 1px solid var(--line); padding-top: 8px; align-items: center; }
+.assessment-share details[open] { width: 100%; }
+#assessment .assessment-share details { padding: 0; margin: 0; border: 0; }
+.assessment-share p { margin: 7px 0; overflow-wrap: anywhere; }
+#assessment .assessment-share button { padding: 6px 9px; min-height: 32px; }
+#reviewFileStatus { color: var(--accent); font-weight: 600; }
+#reviewFileStatus:empty { display: none; }
+@media (min-width: 680px) {
+  .review-columns:has(#referencePane:not([hidden])) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+  #reviewPlayer.expanded.notes-open:has(#referencePane:not([hidden])) #assessmentPane {
+    width: min(675px, 95vw);
+  }
+}
+@media (min-width: 991px) {
+  #review .review-layout:has(> #assessmentPane #assessment:not([hidden]) #referencePane:not([hidden])) {
+    grid-template-columns: minmax(0,1fr) clamp(620px, 49vw, 720px);
+  }
+  #reviewPlayer.expanded.notes-open:has(#referencePane:not([hidden])) #assessmentPane { width: clamp(620px, 49vw, 675px); }
+  #reviewPlayer.expanded.notes-open:has(#referencePane:not([hidden])) { padding-right: calc(clamp(620px, 49vw, 675px) + 28px); }
+}

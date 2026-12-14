@@ -129,6 +129,16 @@ Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra e
 4. Velg vurderingsskala. **Lagre som min mal** er valgfritt og lagrer utvalget, egne kriterier og skalaen for det valgte faget i denne nettleseren. **Tilbakestill mal** henter tilbake de opprinnelige forslagene.
 5. Kontroller utvalget under **Del**. Alle bord i økten får samme vurderingsoppsett. Bare læreren ser kriteriene. Åpne elevfilene i samme nettleser for å få dem inn automatisk. Fag og valgte kriterier følger med når du lagrer et lærerprosjekt eller eksporterer en CSV-fil.
 
+### Flere lærere vurderer den samme samtalen
+
+**Før elevene starter** velger du for eksempel **Norsk** under [Ny økt → Oppgave](https://hrafnir.github.io/fortellerom/klasse.html?v=kd44). Skriv inn lærernavn eller initialer hvis du vil. Trykk **Legg til vurdering**, velg **Naturfag** og rediger kriteriene og skalaen. Sjekk begge vurderingene under **Del**. Oppsettet gjelder alle bord når du åpner opptakene i samme nettleser. En delt oppgavemal tar med kriterier og skalaer for alle fag, men utelater lærernavnene.
+
+**Etter innlevering** kan du [åpne et eldre opptak eller lærerprosjekt](https://hrafnir.github.io/fortellerom/kafe.html?v=kd44#samle) og velge **Elevvurdering → Legg til vurdering**. Dette gjelder bordet du har åpent. Dersom faget allerede er satt opp, velger du det under **Du vurderer**. Bruk blyanten for å endre fag, navn eller kriterier. Gi lærerne ulike navn hvis flere skal vurdere samme fag.
+
+**Sammenlign** viser to vurderinger av samme elev. Du skriver i den første og kan lese den andre og hoppe til tidspunktene i kollegaens notater. Hvert fag har egne nivåer, notater, kladder, tilbakemeldinger og ferdigmarkeringer. Du kan ha opptil 12 vurderinger per bord. **Tverrfaglig oppgave** passer når flere fag skal ha ett felles sett med kriterier.
+
+**Når flere jobber på hver sin kopi** deler dere først samme lærerprosjekt. Velg riktig fag under **Du vurderer** og deretter **Del med kollega → Last ned vurdering**. Send den lille `.kafevurdering`-filen via skolens delingsløsning. Den inneholder vurderingen i det valgte faget med private notater for alle ved bordet. Kladder, andre vurderinger og elevopptak utelates. Mottakeren åpner sin prosjektkopi og velger **Del med kollega → Hent vurdering**. Sjekk fagnavnet før du bekrefter. Er samme vurdering påbegynt, får den innleste kopien et eget nummer. **Lagre prosjekt** samler alt igjen. Det er ingen automatisk synkronisering eller tilgangssperre mellom lærere i filen.
+
 ### Vurder og del et redigerbart lærerprosjekt
 
 1. Velg **Åpne opptak eller prosjekt**. Velg klasse-ZIP, mappe eller elevfiler. Velg bord, runde og hvilke opptak du vil ha med.

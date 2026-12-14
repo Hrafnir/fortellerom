@@ -1,8 +1,8 @@
 import { browserProject } from "./kafe-apningsside.js?v=kd42";
 import { copyProjectAddress, projectContents } from "./kafe-prosjekt.js?v=kd40";
 import { filmklipp, filmRanges, usableClip } from "./filmklipp.js?v=kd38";
-import { newAssessment, speeds } from "./kafe-vurdering.js?v=fag1";
-import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd38";
+import { activeReview, newAssessment, reviewsOf, rubricLabel, speeds } from "./kafe-vurdering.js?v=kd44";
+import { assessmentPanel } from "./kafe-vurderingspanel.js?v=kd44";
 import { waveforms } from "./kafe-lydspor.js?v=2";
 import { clock } from "./project.js";
 import { el, icon } from "./view.js";
@@ -10,11 +10,11 @@ import {
   encodeProject,
   saveMeta,
   storeImported,
-} from "./kafe-store.js?v=kd43";
+} from "./kafe-store.js?v=kd44";
 import { boardRect, initialLayout } from "./kafe-layout.js?v=tavle1";
-import { setupPlayer } from "./kafe-player.js?v=kd43";
+import { setupPlayer } from "./kafe-player.js?v=kd44";
 import { reviewShot, shotAt } from "./kafe-cut.js?v=bord1";
-import { makeStage } from "./kafe-stage.js?v=kd43";
+import { makeStage } from "./kafe-stage.js?v=kd44";
 import { reviewNavigation } from "./kafe-utsyn.js?v=kd43";
 import { downloadBlob, renderFilm } from "./kafe-film.js?v=kd38";
 
@@ -540,6 +540,8 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
   };
   $("cancelFilm").onclick = () => exporting?.abort();
   panel = assessmentPanel(s, {
+    pause,
+    signal: events.signal,
     save() {
       save(true);
       // Write submitted observations, bookmarks and rating changes immediately.
@@ -549,7 +551,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     time: () => position,
     nextPupil(id) {
       pause();selectSpeaker(id);
-      const row=assessment.students.find(r=>r.id===id);
+      const row=activeReview(assessment).students.find(r=>r.id===id);
       seek(row.draft ? row.draft.t-5 : person(id).offset);
       $("speakerHeading").scrollIntoView({block:"nearest"});
     },
@@ -690,6 +692,7 @@ export function openReview(s, { persist, status, onExit, demo = false }) {
     };
     format.onchange();
     $("projectNames").textContent = names;
+    $("projectReviews").textContent = "Vurderinger · " + reviewsOf(assessment).map(rubricLabel).join(", ");
     $("projectWarning").hidden = !warning;
     $("projectWarning").textContent = warning;
     $("projectAddress").hidden = true;

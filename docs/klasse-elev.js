@@ -1,4 +1,4 @@
-import { startCopy, copyLibrary } from "./kafe-elevfil.js?v=kd43";
+import { startCopy, copyLibrary } from "./kafe-elevfil.js?v=kd44";
 import { normalizeGroupCode } from "./kafe-gruppepakke.js?v=kd38";
 import { readConversationCode } from "./kafe-samtalekode.js";
 import { request, PART_SIZE, sizeText } from "./klasse-api.js";

@@ -41,19 +41,51 @@ export function planFor(session) {
   }
 }
 
+// The original assessment stays in place. Its playback and audio settings are
+// shared across subjects; extra reviews only hold their own rubric and work.
+export const reviewsOf = a => [a, ...(a.reviews || [])];
+export const activeReview = a => a.activeReview ? a.reviews[a.activeReview - 1] : a;
+export const notesFor = (session, review) => review === session.assessment ? session.notes : review.notes;
+export const rubricLabel = r => [r.subject || "Generell vurdering", r.teacher].filter(Boolean).join(" · ");
+export const maxReviews = 12;
+
+function students(people) {
+  return people.map(({ id }) => ({ id, scores: [], strengths: "", next: "", done: false }));
+}
+
+export function checkRubric(a, rubric, except) {
+  if (!validRubric(rubric)) throw Error("Kontroller fag, lærer, kriterier og skala.");
+  const all = reviewsOf(a);
+  if (!except && all.length >= maxReviews) throw Error("Bordet har allerede 12 vurderinger.");
+  if (all.some(r => r !== except &&
+    rubricLabel(r).toLocaleLowerCase("nb") === rubricLabel(rubric).toLocaleLowerCase("nb")))
+    throw Error("Denne vurderingen finnes allerede. Bruk et annet lærernavn eller en annen fagtittel.");
+}
+
+export function addReview(a, rubric) {
+  checkRubric(a, rubric);
+  const { subject, teacher, criteria, levels } = rubric;
+  const review = { subject, ...(teacher && { teacher }), criteria: [...criteria], levels,
+    students: students(a.students), notes: [] };
+  a.activeReview = (a.reviews ||= []).push(review);
+  return review;
+}
+
 export function newAssessment(session) {
   const plan = planFor(session);
-  return {
+  const a = {
     ...(plan?.subject && { subject: plan.subject }),
+    ...(plan?.teacher && { teacher: plan.teacher }),
     criteria: plan?.criteria || [...defaultCriteria],
     levels: plan?.levels ?? 4,
     speed: 1,
     position: 0,
     focus: (session.people.find(p => p.blob) || session.people[0]).id,
-    students: session.people.map(p => ({
-      id: p.id, scores: [], strengths: "", next: "", done: false,
-    })),
+    students: students(session.people),
   };
+  for (const review of plan?.reviews || []) addReview(a, review);
+  if (a.reviews) a.activeReview = 0;
+  return a;
 }
 
 export function changeCriteria(state, criteria, levels) {
@@ -71,31 +103,61 @@ export function changeCriteria(state, criteria, levels) {
 }
 
 const shortText = value => typeof value === "string" && value.length <= 4000;
-export function validAssessment(a, people, images, duration) {
-  if (!a || !Array.isArray(a.criteria) || !Array.isArray(a.students)) return false;
-  const ids = new Set(people.map(p => p.id));
-  const time = t => Number.isFinite(t) && t >= 0 && t <= duration + 0.01;
-  return ids.has(a.focus) && speeds.includes(a.speed) && time(a.position) &&
-    (a.subject === undefined || (shortText(a.subject) && a.subject.trim() && a.subject.length <= 240)) &&
+export function validRubric(a, legacy = false) {
+  return !!a && Array.isArray(a.criteria) &&
+    ((legacy && a.subject === undefined) ||
+      (shortText(a.subject) && !!a.subject.trim() && a.subject.length <= 240)) &&
+    (a.teacher === undefined || (shortText(a.teacher) && !!a.teacher.trim() && a.teacher.length <= 80)) &&
     [0, 2, 3, 4, 5, 6].includes(a.levels) &&
     a.criteria.length <= 24 && new Set(a.criteria).size === a.criteria.length &&
-    a.criteria.every(c => shortText(c) && c.trim() && c.length <= 160) &&
-    validLayout(a.layout, people, images) &&
-    (a.shot === undefined || validShot(a.shot, people)) &&
-    a.students.length === ids.size && a.students.every(row => row && ids.delete(row.id) &&
+    a.criteria.every(c => shortText(c) && c.trim() && c.length <= 160);
+}
+
+const within = (t, duration) => Number.isFinite(t) && t >= 0 && t <= duration + 0.01;
+function validRows(a, people, duration) {
+  const ids = new Set(people.map(p => p.id));
+  return Array.isArray(a.students) && a.students.length === ids.size &&
+    a.students.every(row => row && ids.delete(row.id) &&
       shortText(row.strengths) && shortText(row.next) && typeof row.done === "boolean" &&
       Array.isArray(row.scores) && row.scores.length <= a.criteria.length &&
       row.scores.every(score => score === null || (Number.isInteger(score) && score >= 0 && score <= a.levels)) &&
       (row.category === undefined || a.criteria.includes(row.category)) &&
       (row.gainDb === undefined || validGain(row.gainDb)) &&
-      (row.draft === undefined || (shortText(row.draft?.text) && time(row.draft.t))));
+      (row.draft === undefined || (shortText(row.draft?.text) && within(row.draft.t, duration))));
+}
+
+export function validReview(review, people, duration) {
+  return validRubric(review) && review.reviews === undefined && review.activeReview === undefined &&
+    validRows(review, people, duration) && Array.isArray(review.notes) &&
+    review.notes.every(n => n && people.some(p => p.id === n.person) &&
+      within(n.t, duration) && shortText(n.text) && n.text.length > 0 &&
+      (n.category === undefined || (shortText(n.category) && n.category.length > 0 && n.category.length <= 160)) &&
+      (n.bookmark === undefined || typeof n.bookmark === "boolean"));
+}
+
+export function validAssessment(a, people, images, duration) {
+  if (!validRubric(a, true) || !validRows(a, people, duration)) return false;
+  if (a.reviews !== undefined && (!Array.isArray(a.reviews) || a.reviews.length >= maxReviews ||
+    !a.reviews.every(r => validReview(r, people, duration)))) return false;
+  const all = reviewsOf(a);
+  return (a.activeReview === undefined ||
+      (Number.isInteger(a.activeReview) && a.activeReview >= 0 && a.activeReview < all.length)) &&
+    new Set(all.map(r => rubricLabel(r).toLocaleLowerCase("nb"))).size === all.length &&
+    people.some(p => p.id === a.focus) && speeds.includes(a.speed) && within(a.position, duration) &&
+    validLayout(a.layout, people, images) &&
+    (a.shot === undefined || validShot(a.shot, people));
+}
+
+export function reviewProgress({ students: rows }) {
+  const done = rows.filter(row => row.done).length;
+  return done === rows.length ? "Ferdig vurdert" : done + " av " + rows.length + " vurdert";
 }
 
 export function progressText(s) {
   if (!s.assessment) return "";
-  const rows = s.assessment.students;
-  const done = rows.filter(row => row.done).length;
-  return done === rows.length ? "Ferdig vurdert" : done + " av " + rows.length + " vurdert";
+  const all = reviewsOf(s.assessment);
+  if (all.length === 1) return reviewProgress(s.assessment);
+  return reviewProgress({ students: all.flatMap(r => r.students) }) + " · " + all.length + " vurderinger";
 }
 
 export function feedback(row) {
@@ -112,18 +174,21 @@ function cell(value) {
 }
 
 export function assessmentCSV(sessions) {
-  const criteria = [...new Set(sessions.flatMap(s => s.assessment.criteria))];
-  const withSubject = sessions.some(s => s.assessment.subject);
-  const rows = [["Økt", ...(withSubject ? ["Fag"] : []), "Klassekode", "Dato og tid", "Elev", "Status", ...criteria,
+  const entries = sessions.flatMap(session => reviewsOf(session.assessment).map(a => ({ session, a })));
+  const criteria = [...new Set(entries.flatMap(({ a }) => a.criteria))];
+  const withSubject = entries.some(({ a }) => a.subject);
+  const withTeacher = entries.length > sessions.length || entries.some(({ a }) => a.teacher);
+  const rows = [["Økt", ...(withSubject ? ["Fag"] : []), ...(withTeacher ? ["Lærer"] : []),
+    "Klassekode", "Dato og tid", "Elev", "Status", ...criteria,
     "Mestring", "Videre arbeid", "Private observasjoner"]];
-  for (const session of sessions) {
-    const a = session.assessment;
+  for (const { session, a } of entries) {
     for (const p of session.people) {
       const row = a.students.find(r => r.id === p.id);
-      const notes = session.notes.filter(n => n.person === p.id)
+      const notes = notesFor(session, a).filter(n => n.person === p.id)
         .sort((x, y) => x.t - y.t)
         .map(n => [clock(n.t), n.category, n.text].filter(Boolean).join(" · "));
-      rows.push([session.title, ...(withSubject ? [a.subject] : []), deskCode(session.group)?.code.slice(0, 4),
+      rows.push([session.title, ...(withSubject ? [a.subject || "Generell vurdering"] : []),
+        ...(withTeacher ? [a.teacher] : []), deskCode(session.group)?.code.slice(0, 4),
         new Date(session.created).toLocaleString("nb-NO"), p.name,
         row.done ? "Ferdig" : "Pågår",
         ...criteria.map(c => {

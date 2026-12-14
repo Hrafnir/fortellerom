@@ -1,4 +1,4 @@
-import { criteriaList, defaultCriteria } from "./kafe-vurdering.js?v=fag1";
+import { criteriaList, defaultCriteria } from "./kafe-vurdering.js?v=kd44";
 
 // The first two suggestions for a subject are preselected in multidisciplinary tasks.
 export const subjects = {

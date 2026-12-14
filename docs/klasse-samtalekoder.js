@@ -1,4 +1,4 @@
-import { rememberPlan } from "./kafe-vurdering.js?v=2";
+import { rememberPlan } from "./kafe-vurdering.js?v=kd44";
 import {
   createClassCode,
   createConversationCode,
