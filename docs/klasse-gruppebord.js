@@ -1,8 +1,8 @@
-import { createGroupRoom } from "./kafe-grupperom.js?v=sky3";
+import { createGroupRoom } from "./kafe-grupperom.js?v=kd46";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
-import { createCloudTransport } from "./kafe-skyrom.js?v=kd30";
+import { createCloudTransport } from "./kafe-skyrom.js?v=kd46";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd43";
+import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd46";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";
 import {
   conversationLabel,
@@ -28,6 +28,7 @@ export function openGroupDesk({
   onSelect,
   onPeers,
   onStart,
+  onResume,
   onSeparate,
   canStart,
   getStatus,
@@ -54,6 +55,22 @@ export function openGroupDesk({
   retry.type = "button";
   retry.hidden = true;
   $("groupConnection").after(retry);
+  const admission = el("div", "notice actions");
+  admission.hidden = true;
+  admission.setAttribute("role", "status");
+  $("groupLobby").append(admission);
+  function showRequest(request) {
+    admission.hidden = !request;
+    if (!request) return;
+    const approve = el("button", "primary", "Ja, slipp inn"),
+      deny = el("button", "", "Avvis");
+    approve.type = deny.type = "button";
+    approve.onclick = () => room.answerReturn(request.key, true);
+    deny.onclick = () => room.answerReturn(request.key, false);
+    admission.replaceChildren(el("strong", "",
+      request.name + " vil tilbake fra en annen nettleser. Er det medeleven din ved bordet?"),
+      approve, deny);
+  }
 
   const confirmSize = el("button", "primary");
   confirmSize.id = "confirmGroupSize";
@@ -117,8 +134,8 @@ export function openGroupDesk({
   }
   function updateStart() {
     if (startEvent) {
-      $("practiceStart").textContent = "Start mitt opptak på nytt";
-      $("practiceStart").disabled = !canStart();
+      $("practiceStart").textContent = "Fortsett mitt opptak";
+      $("practiceStart").disabled = !state?.connected || !canStart();
       return;
     }
     if(canStart()&&state?.phase==="waiting"){
@@ -143,6 +160,7 @@ export function openGroupDesk({
   function updateHelp(next) {
     if (
       next.phase !== "waiting" ||
+      next.connectionIssue === "handover" ||
       (next.connected && next.members.length === next.count)
     ) {
       clearTimeout(waitTimer);
@@ -157,13 +175,17 @@ export function openGroupDesk({
     }
   }
   function render(next) {
+    if (next.returnRequest?.key !== state?.returnRequest?.key) showRequest(next.returnRequest);
     if (!next.connected || next.phase !== "waiting" || next.members.length !== state?.members.length ||
         next.count !== state?.count) confirmSize.hidden = true;
     state = next;
     const { members, count, phase, connected } = next;
+    $("directConnection").hidden = phase === "started" && connected && members.length === count;
     retry.hidden =
       connected || phase !== "waiting" || next.connectionIssue !== "room";
-    $("groupConnection").textContent = next.status;
+    $("groupConnection").textContent = phase === "started" && connected && members.length < count
+      ? "En elev mangler. Fortsett samtalen. Eleven kan komme tilbake med de samme kodene."
+      : next.status;
     $("groupPresence").textContent =
       members.length > 1
         ? members.length +
@@ -182,10 +204,10 @@ export function openGroupDesk({
       ...members.map((pupil) =>
         el(
           "li",
-          pupil.ready ? "ready" : "",
+          phase === "started" ? "" : pupil.ready ? "ready" : "",
           pupil.name +
             (pupil.id === id ? " (deg)" : "") +
-            (pupil.ready ? " · klar" : ""),
+            (pupil.finished ? " · ferdig" : phase !== "started" && pupil.ready ? " · klar" : ""),
         ),
       ),
     );
@@ -233,6 +255,8 @@ export function openGroupDesk({
         ? "Felles tavle · privat innlevering"
         : "Felles tavle · lokalt opptak";
     $("directConnection").replaceChildren();
+    $("directConnection").hidden = false;
+    showRequest(null);
     $("groupCountdown").hidden = true;
     $("networkHelp").open = false;
     $("connectionReport").hidden = true;
@@ -299,6 +323,12 @@ export function openGroupDesk({
           onStart(startEvent);
         }
       },
+      onResume(start) {
+        if (current !== generation || startEvent) return;
+        startEvent = start;
+        $("groupCountdown").hidden = true;
+        onResume(start);
+      },
     });
     updateStart();
   }
@@ -338,9 +368,14 @@ export function openGroupDesk({
   join();
   return {
     updateStart,
+    get started() { return !!startEvent; },
+    get finished() {
+      return state?.connected && state.members.length === state.count && state.members.every(p => p.finished);
+    },
+    setFinished(value) { room?.setFinished(value); },
     vote() {
       if (startEvent) {
-        if (canStart() && prepare()) onStart(startEvent);
+        if (state?.connected && canStart() && prepare()) onStart(startEvent);
       } else if (!room) return;
       else if (ready()) room.setReady(false);
       else if (canStart() && prepare()) room.setReady(true);

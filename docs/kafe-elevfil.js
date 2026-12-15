@@ -168,8 +168,8 @@ export function copyLibrary(parent, delivery) {
   panel.append(heading, notice, list);
   parent.append(panel);
   panel.hidden = true;
-  const memory = new Map();
-  async function refresh() {
+  const memory = new Map(), interrupted = new Set();
+  async function refresh(resumed) {
     let items = [];
     try {
       items = (await listSessions()).filter((s) => s.pupilCopy);
@@ -180,6 +180,11 @@ export function copyLibrary(parent, delivery) {
     list.replaceChildren();
     delivery?.clearRows();
     for (const s of items) {
+      // Only take a snapshot on re-entry, with the original table lock
+      // held and before a new recorder starts. Never offer the new take.
+      if (resumed && s.active && s.group === resumed.group &&
+          s.delivery?.classId === resumed.classId)
+        interrupted.add(s.id);
       const row = el("div", "library-row"),
         details = el("div"),
         save = el("button", "", "Last ned elevfil"),
@@ -226,6 +231,7 @@ export function copyLibrary(parent, delivery) {
           buttons,
           remove,
           load,
+          interrupted: interrupted.has(s.id),
           saved: !memory.has(s.id),
         });
       row.append(details, buttons);
@@ -240,6 +246,9 @@ export function copyLibrary(parent, delivery) {
   refresh();
   return {
     warn,
+    offerInterrupted(group, classId) {
+      if (group && classId) return refresh({ group, classId });
+    },
     async show(s, saved, downloadStarted, file) {
       if (!saved) memory.set(s.id, s);
       warn(

@@ -86,13 +86,14 @@ export function createCloudTransport(
     s.ws.onclose = s.ws.onmessage = s.ws.onerror = s.ws.onopen = null;
     s.ws.close();
   }
-  function retry(text = reconnectMessage) {
+  function retry(text = reconnectMessage, issue = "signaling") {
     if (closed) return;
     disconnect();
-    onOffline(text, "signaling");
+    onOffline(text, issue);
     retryTimer = setTimeout(
       connect,
-      Math.min(12000, 1200 * 2 ** attempts++) + Math.random() * 500,
+      // Allow the 12 s lease to expire and a surviving member to claim it.
+      issue === "handover" ? 30000 : Math.min(12000, 1200 * 2 ** attempts++) + Math.random() * 500,
     );
   }
   function electionError(s, error) {

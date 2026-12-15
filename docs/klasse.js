@@ -2,7 +2,7 @@ import { placementEditor } from "./klasse-kortoppgave.js?v=kd43";
 import { placementOf } from "./kafe-kort.js?v=kd34";
 import { sheetPicker } from "./klasse-regnetavle.js?v=kd43";
 import { taskImage } from "./kafe-regneark.js?v=kd43";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd44";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd45";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -15,7 +15,7 @@ import {
   groupCodePanel,
 } from "./klasse-gruppekoder.js?v=kd38";
 import { pupilView } from "./klasse-elevvisning.js";
-import { studentMode } from "./klasse-elev.js?v=kd44";
+import { studentMode } from "./klasse-elev.js?v=kd46";
 import { seatPlanner } from "./klasse-plassering.js?v=kd30";
 import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd44";
 import { pupilLink } from "./kafe-tilkobling.js";

@@ -15,8 +15,8 @@ import { receiptTag } from "./kafe-status.js?v=kd30";
 import { readBackdrop } from "./kafe-bakgrunn.js?v=kd43";
 import { makeBoard, drawBoard } from "./kafe-board.js?v=kd43";
 import { imageAt } from "./kafe-store.js?v=kd44";
-import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd44";
-import { pupilDelivery } from "./kafe-elevlevering.js?v=kd44";
+import { copyLibrary, startCopy, downloadCopy } from "./kafe-elevfil.js?v=kd46";
+import { pupilDelivery } from "./kafe-elevlevering.js?v=kd46";
 import { lookupTable, uploadSubmission } from "./kafe-sky.js?v=sky3";
 import { fetchTask } from "./kafe-oppgaver.js?v=kd43";
 import {
@@ -35,7 +35,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd43";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd46";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";
@@ -277,6 +277,12 @@ if (local) {
     $("joinHelp").textContent =
       "Lenken er ugyldig. Be læreren om klassekode og bordkode.";
   if (invited) requestAnimationFrame(() => $("name").focus());
+  const returnHelp = document.createElement("details");
+  returnHelp.innerHTML = '<summary>Falt du ut av samtalen?</summary>' +
+    '<p>Bruk samme koder og navn som før. Trykk «Bli med». Hvis du bytter maskin eller nettleser, ' +
+    'må en medelev bekrefte at du er tilbake. Klargjør kameraet og velg «Fortsett mitt opptak». ' +
+    'De andre trenger ikke å starte på nytt.</p>';
+  $("joinPupil").after(returnHelp);
   function updateEntryMode() {
     fetching?.abort();
     codesChanged();
@@ -389,6 +395,14 @@ function practiceBoard() {
 }
 let board = practiceBoard();
 const desk=$("desk");
+const reminder = document.createElement("p");
+reminder.className = "attention";
+reminder.id = "stayReminder";
+reminder.hidden = true;
+reminder.textContent = "Bli i samtalen til alle ved bordet er ferdige, også når du er ferdig med din del.";
+$("endMine").before(reminder);
+const leaveDialog = $("leaveDialog");
+desk.append(leaveDialog);
 function actionButton(text, anchor, callback) {
   const b = document.createElement("button");
   b.type = "button";
@@ -757,6 +771,7 @@ function enterDesk() {
       onSelect: choose,
       onPeers: (peers) => board.setPeers(peers),
       onStart: startRecording,
+      onResume: showReturn,
       getStatus: () => ({
         phase: recorder?.state === "recording" ? "recording"
           : stoppedAt !== undefined ? "stopped" : "waiting",
@@ -888,6 +903,13 @@ function cameraSetup(message) {
   $("camera").hidden = false;
   help(message);
 }
+function showReturn(start) {
+  if (start && cloudRoom && conversation)
+    copies.offerInterrupted(conversation.group + "/" + start.runId, cloudRoom.classId);
+  $("pupilState").textContent = "Tilbake ved bordet";
+  help("Gruppen har startet. Klargjør kamera og mikrofon og velg «Fortsett mitt opptak». " +
+    "Du starter en ny del på samme tidslinje. Sjekk tidligere deler under «Elevfiler på denne maskinen».");
+}
 $("camera").onclick = async () => {
   const button = $("camera");
   button.disabled = true;
@@ -911,7 +933,9 @@ $("camera").onclick = async () => {
     groupDesk?.updateStart();
     $("pupilState").textContent = groupDesk ? "Kamera på" : "Klar";
     help(
-      groupDesk
+      groupDesk?.started
+        ? "Sjekk mikrofonen og velg «Fortsett mitt opptak». Bare ditt opptak starter."
+        : groupDesk
         ? "Si noe og se at måleren beveger seg. Trykk «Jeg er klar». Når alle er klare, teller vi ned fra fem."
         : local
           ? "Velg utsnitt. Gi de andre ved bordet et klarsignal. Når alle er klare, trykker hver av dere «Start mitt opptak»."
@@ -927,6 +951,8 @@ $("camera").onclick = async () => {
 };
 function stop() {
   if (recorder?.state !== "recording") return;
+  leaveDialog.close();
+  reminder.hidden = true;
   board.stop();
   if (groupDesk) {
     $("ownPicturePanel").inert = true;
@@ -934,6 +960,7 @@ function stop() {
     $("hiddenPictures").inert = true;
   }
   stoppedAt = elapsed();
+  groupDesk?.setFinished(true);
   timeDisplay.stop(stoppedAt);
   $("syncMark").hidden = true;
   $("endMine").hidden = true;
@@ -952,7 +979,20 @@ $("syncMark").onclick = () => {
   $("syncMark").hidden = true;
   $("markState").textContent = "Synkmerket er satt. Dere kan begynne samtalen.";
 };
-$("endMine").onclick = stop;
+function askToLeave() {
+  if (!local) return stop();
+  if (recorder?.state === "recording" && !leaveDialog.open) leaveDialog.showModal();
+}
+$("endMine").onclick = askToLeave;
+$("stayAtDesk").onclick = () => leaveDialog.close();
+$("confirmLeave").onclick = stop;
+document.querySelector(".topbar").addEventListener("click", (event) => {
+  if (!local || recorder?.state !== "recording" || !event.target.closest("a") ||
+      event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  // Stop through the normal save and delivery flow even on in-app navigation.
+  event.preventDefault();
+  askToLeave();
+});
 function prepareRecorder() {
   try {
     if (!pendingRecorder) {
@@ -998,7 +1038,10 @@ function startRecording(shared) {
     });
     person = copy.person;
     liveTag=null;
-    if(cloudRoom)receiptTag(copy.session.id).then(tag=>{liveTag=tag});
+    if (cloudRoom) {
+      const id = copy.session.id;
+      receiptTag(id).then(tag => { if (copy?.session.id === id) liveTag = tag; });
+    }
     stoppedAt = undefined;
     recorder.ondataavailable = (e) => {
       copy.append(e.data, stoppedAt ?? elapsed(), recorder.mimeType);
@@ -1010,6 +1053,7 @@ function startRecording(shared) {
     };
     recorder.start(1000);
     started = performance.now();
+    groupDesk?.setFinished(false);
     meter?.record(person, started);
     if (boardEpoch !== undefined || beforeStart.length) {
       if (boardEpoch !== undefined) boardStart = (started - boardEpoch) / 1000;
@@ -1031,6 +1075,7 @@ function startRecording(shared) {
     $("syncMark").hidden = !local || !!shared;
     $("practiceStart").hidden = true;
     $("endMine").hidden = false;
+    reminder.hidden = !local;
     $("boardTools").hidden = false;
     board.start();
     $("pupilState").textContent = "● Tar opp";
@@ -1041,7 +1086,7 @@ function startRecording(shared) {
           ? "Se at det står «Tar opp» på alle skjermene. Én teller høyt til tre. Alle trykker «Sett synkmerke» på tre."
           : "Snakk som du ville gjort ved bordet. Velg et bilde eller tegn på tavlen hvis du vil.",
     );
-    (local && !shared ? $("syncMark") : $("endMine")).focus();
+    if (local && !shared) $("syncMark").focus({ preventScroll: true });
   } catch (e) {
     recorder = null;
     cameraSetup("Opptaket kunne ikke starte. " + cameraHelp(e));
@@ -1078,10 +1123,13 @@ async function finish() {
   if (!session) {
     $("syncMark").hidden = true;
     recorder = null;
-    board = practiceBoard();
+    if (groupDesk) {
+      groupDesk.setFinished(false);
+      board.start();
+    } else board = practiceBoard();
     choose(selected);
     if (cloudRoom) followTeacher();
-    $("boardTools").hidden = true;
+    $("boardTools").hidden = !groupDesk;
     $("endMine").hidden = true;
     cameraSetup(
       "Opptaket ble tomt. Prøv igjen og snakk i noen sekunder før du avslutter.",
@@ -1112,6 +1160,7 @@ async function finish() {
   desk.classList.remove("focus-board","mini-camera");
   $("student").hidden = true;
   $("replay").hidden = false;
+  $("returnPanel").hidden = !groupDesk?.started;
   $("replayTitle").focus();
   if (session.delivery) {
     $("downloadPractice").textContent = "Last ned sikkerhetskopi";
@@ -1124,7 +1173,37 @@ async function finish() {
     $("replayMessage").textContent =
       "Opptaket ble avbrutt. Du kan spille av og laste ned delen som ble tatt opp.";
 }
-$("again").onclick = () => location.reload();
+$("returnDesk").onclick = () => {
+  if (!groupDesk?.started || !session || $("replay").hidden) return;
+  replay.pause();
+  replay.onloadedmetadata = replay.onplay = replay.ontimeupdate = replay.onseeked = replay.onpause = null;
+  replay.removeAttribute("src");
+  replay.load();
+  cancelAnimationFrame(replayFrame);
+  URL.revokeObjectURL(movieUrl);
+  movieUrl = undefined;
+  for (const picture of pictures.values()) {
+    picture.onload = null;
+    URL.revokeObjectURL(picture.src);
+  }
+  pictures.clear();
+  delivery?.leaveReplay();
+  session = recorder = person = copy = stoppedAt = liveTag = undefined;
+  $("replay").hidden = true;
+  $("student").hidden = false;
+  $("boardTools").hidden = false;
+  board.start();
+  groupDesk.setFinished(false);
+  cameraSetup("");
+  showReturn();
+  if (cloudRoom) followTeacher();
+  $("camera").focus();
+};
+$("again").onclick = () => {
+  if (groupDesk?.started && !groupDesk.finished &&
+      !confirm("Vent til alle er ferdige. Er du sikker på at du vil forlate samtalen?")) return;
+  location.reload();
+};
 $("downloadPractice").onclick = async () => {
   const b = $("downloadPractice");
   b.disabled = true;

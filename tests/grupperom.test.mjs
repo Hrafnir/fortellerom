@@ -17,11 +17,11 @@ function group(t) {
   t.mock.method(performance, "now", () => Date.now() - base);
   let host;
   const guests = new Map();
-  function pupil(name, wire, count) {
-    const p = { starts: [], ticks: [], messages: [], peers: [] };
+  function pupil(name, wire, count, id = name) {
+    const p = { starts: [], resumes: [], ticks: [], messages: [], peers: [] };
     p.room = createGroupRoom({
       group: "samtale/test",
-      id: name,
+      id,
       name,
       count,
       onState(s) {
@@ -29,6 +29,9 @@ function group(t) {
       },
       onStart(s) {
         p.starts.push(s);
+      },
+      onResume(s) {
+        p.resumes.push(s);
       },
       onCountdown(s) {
         p.ticks.push(s);
@@ -59,6 +62,9 @@ function group(t) {
             queueMicrotask(() => target.onPacket(owner ? "0" : wire, packet));
             return true;
           },
+          retry(text, issue) {
+            handlers.onOffline(text, issue);
+          },
           close() {},
         };
       },
@@ -74,6 +80,11 @@ function group(t) {
       guests.delete(wire);
       host.onDrop(wire);
       p.onDrop("0");
+    },
+    reconnect(wire, pupil) {
+      guests.set(wire, pupil.ops);
+      pupil.ops.onOpen(false);
+      pupil.ops.onLink("0");
     },
     async tick(ms) {
       t.mock.timers.tick(ms);
@@ -372,6 +383,134 @@ test("a started table refuses new pupils and never starts a second recorder on a
   assert.equal(newcomer.starts.length, 0);
 });
 
+async function runningTable(t) {
+  const g = group(t), a = g.pupil("Ada", "0"), b = g.pupil("Birgit", "1"), c = g.pupil("Cato", "2");
+  await flush();
+  for (const p of [a, b, c]) p.room.setReady(true);
+  await flush();
+  await g.tick(5000);
+  await g.tick(17000);
+  return { g, a, b, c };
+}
+
+test("a fresh tab can continue the original take without starting a recorder or restarting classmates", async t => {
+  const { g, a, b, c } = await runningTable(t);
+  g.drop("1");
+  b.room.close();
+  const back = g.pupil("Birgit", "3");
+  await flush();
+  assert.equal(back.state.phase, "started");
+  assert.equal(back.state.members.length, 3);
+  assert.deepEqual(back.resumes, [{ ...a.starts[0], lateMs: 17000 }]);
+  assert.equal(back.room.setReady(true), false);
+  back.room.setFinished(true);
+  await flush();
+  assert.ok(c.state.members.find(m => m.id === "Birgit").finished);
+  back.room.setFinished(false);
+  await flush();
+  assert.equal(back.resumes.length, 1);
+  assert.equal(back.starts.length, 0);
+  assert.equal(a.starts.length, 1);
+  assert.equal(c.starts.length, 1);
+  back.room.broadcast("fortsetter");
+  await flush();
+  assert.deepEqual(c.messages, [["Birgit", "fortsetter"]]);
+});
+
+test("temporary network loss keeps one recorder and no fresh resume prompt", async t => {
+  const { g, b } = await runningTable(t);
+  g.drop("1");
+  g.reconnect("1", b);
+  await flush();
+  assert.equal(b.state.connected, true);
+  assert.equal(b.state.members.length, 3);
+  assert.equal(b.starts.length, 1);
+  assert.equal(b.resumes.length, 0);
+});
+
+test("a refreshed coordinator recovers the ongoing run from the other two laptops", async t => {
+  const { g, a, b, c } = await runningTable(t);
+  a.room.close();
+  const next = g.pupil("Ada", "0");
+  await flush();
+  g.reconnect("1", b);
+  g.reconnect("2", c);
+  await flush();
+  assert.equal(next.resumes.length, 1);
+  assert.equal(next.resumes[0].runId, b.starts[0].runId);
+  assert.equal(next.resumes[0].lateMs, 17000);
+  assert.equal(next.starts.length, 0);
+  for (const p of [next, b, c]) {
+    assert.equal(p.state.phase, "started");
+    assert.equal(p.state.members.length, 3);
+  }
+});
+
+test("a replacement laptop elected first yields the table to a surviving participant", async t => {
+  const { g, a, b } = await runningTable(t);
+  a.room.close();
+  const replacement = g.pupil("Ada", "0", 3, "other-browser");
+  await flush();
+  g.reconnect("1", b);
+  await flush();
+  assert.equal(replacement.state.connectionIssue, "handover");
+  assert.equal(replacement.state.connected, false);
+  assert.equal(replacement.resumes.length, 0);
+  assert.equal(b.state.phase, "started");
+  assert.equal(b.starts.length, 1);
+});
+
+test("a new browser must match a missing seat and obtain approval from an existing member", async t => {
+  const { g, a, b, c } = await runningTable(t);
+  const full = g.pupil("Birgit", "3", 3, "other");
+  await flush();
+  assert.equal(full.state.connected, false);
+  assert.ok(!a.state.returnRequest);
+  g.drop("1");
+  b.room.close();
+  const back = g.pupil("Birgit", "4", 3, "new-id");
+  await flush();
+  const ask = c.state.returnRequest;
+  assert.equal(ask.name, "Birgit");
+  assert.equal(back.state.connected, false);
+  assert.equal(a.state.members.length, 2);
+  a.room.broadcast("før");
+  back.room.answerReturn(ask.key, true);
+  await flush();
+  assert.deepEqual(back.messages, []);
+  assert.equal(back.resumes.length, 0);
+  c.room.answerReturn(ask.key, true);
+  await flush();
+  assert.equal(back.resumes[0].runId, a.starts[0].runId);
+  assert.deepEqual(back.state.members.map(m => m.id), ["Ada", "Cato", "new-id"]);
+  assert.equal(back.state.count, 3);
+  assert.ok(!c.state.returnRequest);
+  assert.equal(back.starts.length, 0);
+});
+
+test("denial, timeout and a returning original seat cancel pending replacement requests", async t => {
+  const { g, a } = await runningTable(t);
+  g.drop("1");
+  const refused = g.pupil("Birgit", "3", 3, "browser");
+  await flush();
+  a.room.answerReturn(a.state.returnRequest.key, false);
+  await flush();
+  assert.equal(refused.state.connectionIssue, "room");
+  const expired = g.pupil("Birgit", "4", 3, "browser");
+  await flush();
+  const key = a.state.returnRequest.key;
+  await g.tick(46000);
+  assert.equal(expired.state.connectionIssue, "room");
+  const pending = g.pupil("Birgit", "5", 3, "browser");
+  await flush();
+  a.room.answerReturn(key, true);
+  const original = g.pupil("Birgit", "6");
+  await flush();
+  assert.equal(pending.state.connected, false);
+  assert.equal(original.state.phase, "started");
+  assert.equal(a.state.members.length, 3);
+});
+
 function automaticRoom(t) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const previousPeer = globalThis.Peer,
@@ -450,6 +589,37 @@ test("an unresponsive WebRTC guest is removed while other pupils keep their seat
     ["A", "B", "C"],
   );
   assert.equal(net.state().count, 3);
+});
+
+test("a silent WebRTC seat is freed after power loss without ending the active round", async (t) => {
+  const net = automaticRoom(t);
+  const node = await net.firstNode;
+  node.emit("open");
+  const run = {
+    id: "ongoing",
+    scheduledAt: Date.now() - 30000,
+    elapsed: 30000,
+    seats: ["A", "B", "C"].map(id => ({ id, name: id })),
+  };
+  function join(id) {
+    const channel = node.connect(id);
+    channel.open = true;
+    node.emit("connection", channel);
+    channel.emit("open");
+    channel.emit("data", { kind: "hello", id, name: id, run });
+    return channel;
+  }
+  const b = join("B"), c = join("C");
+  t.mock.timers.tick(60000);
+  assert.equal(b.open, true);
+  c.emit("data", { kind: "ping", t: 60000 });
+  t.mock.timers.tick(16000);
+  assert.equal(b.open, false);
+  assert.equal(c.open, true);
+  assert.equal(net.state().phase, "started");
+  assert.deepEqual(net.state().members.map(p => p.id), ["A", "C"]);
+  join("B");
+  assert.equal(net.state().members.length, 3);
 });
 
 test("a temporary signaling outage keeps the live WebRTC group and its votes intact", async (t) => {

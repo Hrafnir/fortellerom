@@ -27,6 +27,18 @@
 #desk.in-session #groupLobby { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 8px 16px; }
 #desk.in-session #pupilState { color: #af342a; }
 #desk.in-session #endMine { color: #86261f; border-color: #e4b6a9; background: #ffefea; }
+#leaveDialog {
+  width: min(92vw, 30rem);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--ink);
+}
+#leaveDialog::backdrop { background: #112e2ab3; }
+#leaveDialog p { margin: 14px 0 20px; }
+#returnPanel p { margin: .4rem 0 .75rem; }
+#desk #stayReminder { font-size: .94rem; margin: 0; }
+#groupLobby .notice { grid-column: 1 / -1; }
 .mic-check { color: var(--ink); font-size: .86rem; font-weight: 650; }
 .mic-check meter { display: block; width: 100%; height: 20px; }
 #boardMode, #boardMode label { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .9rem; }

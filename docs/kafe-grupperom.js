@@ -5,6 +5,18 @@ const validCount = (n) => Number.isInteger(n) && n >= 1 && n <= maxMembers;
 const validId = (id) =>
   typeof id === "string" && id.length > 0 && id.length <= 80;
 
+// A restored clock may be used for a new segment, never as a start vote.
+// performance.now() has a different origin on each machine and after reload.
+function validRun(run, members) {
+  return run && validId(run.id) && Number.isSafeInteger(run.scheduledAt) &&
+    run.scheduledAt > 0 && Number.isFinite(run.elapsed) && run.elapsed >= 0 &&
+    Array.isArray(run.seats) && validCount(run.seats.length) &&
+    run.seats.every(p => p && validId(p.id) && typeof p.name === "string" &&
+      p.name.trim() && p.name.length <= 60) &&
+    new Set(run.seats.map(p => p.id)).size === run.seats.length &&
+    members.every(m => run.seats.some(p => p.id === m.id));
+}
+
 export function createGroupRoom({
   group,
   name,
@@ -17,6 +29,7 @@ export function createGroupRoom({
   onMessage = () => {},
   onCountdown = () => {},
   onStart = () => {},
+  onResume = () => {},
 }) {
   const self = { id, name: name.trim().slice(0, 60), ready: false };
   let members = [self],
@@ -36,7 +49,10 @@ export function createGroupRoom({
     wanted = false;
   let offset = null,
     bestRtt = Infinity,
-    admitted = new Set();
+    admitted = new Map(),
+    request,
+    requestTimer,
+    awaiting = false;
   const wires = new Map(),
     peers = new Set(),
     confirmed = new Set();
@@ -55,6 +71,7 @@ export function createGroupRoom({
       phase,
       status,
       connectionIssue,
+      returnRequest: request && { key: request.key, name: request.name },
       members: members.map((p) => ({ ...p })),
     });
     const next = new Set(members.map((p) => p.id).filter((key) => key !== id));
@@ -80,6 +97,27 @@ export function createGroupRoom({
   function fan(packet) {
     for (const wire of wires.keys()) pack(wire, packet);
   }
+  function currentRun() {
+    if (phase !== "started") return;
+    return {
+      id: ballot.id,
+      scheduledAt: ballot.scheduledAt,
+      elapsed: Math.max(0, now() - ballot.at),
+      seats: Array.from(admitted, ([id, name]) => ({ id, name })),
+    };
+  }
+  function resume(run) {
+    const returning = phase !== "started";
+    admitted = new Map(run.seats.map(p => [p.id, p.name]));
+    if (!returning) return;
+    stopClock();
+    count = expectedCount = admitted.size;
+    phase = "started";
+    wanted = false;
+    ballot = { id: run.id, scheduledAt: run.scheduledAt, at: now() - run.elapsed };
+    tell("Du er tilbake ved bordet.");
+    onResume({ count, runId: run.id, scheduledAt: run.scheduledAt, due: ballot.at, lateMs: run.elapsed });
+  }
   function announce() {
     fan({
       kind: "roster",
@@ -89,6 +127,8 @@ export function createGroupRoom({
       revision,
       phase,
       ballot,
+      run: currentRun(),
+      request: request && { key: request.key, name: request.name },
       clock: now(),
     });
     display();
@@ -115,7 +155,8 @@ export function createGroupRoom({
     if (phase !== "countdown" || !ballot || !wanted) return;
     const due = role === "host" ? ballot.at : ballot.at - offset;
     phase = "started";
-    admitted = new Set(members.map((m) => m.id));
+    admitted = new Map(members.map(m => [m.id, m.name]));
+    ballot = { ...ballot, at: due };
     stopClock();
     display();
     onStart({
@@ -196,11 +237,64 @@ export function createGroupRoom({
       if (key === to) return pack(wire, { kind: "data", from: id, data });
     return false;
   }
+  function clearRequest() {
+    clearTimeout(requestTimer);
+    request = null;
+  }
+  function admit(wire, pupil) {
+    wires.set(wire, pupil.id);
+    members.push({ id: pupil.id, name: pupil.name, ready: false, ...(pupil.finished && { finished: true }) });
+    tell("Tilkoblet gruppen.");
+    if (count < members.length) resize(members.length, false);
+    else announce();
+  }
+  function answer(key, allow) {
+    if (!request || request.key !== key || typeof allow !== "boolean") return;
+    const pupil = request;
+    clearRequest();
+    if (allow && members.length < count && !members.some(p => p.id === pupil.previous || p.id === pupil.id)) {
+      admitted.delete(pupil.previous);
+      admitted.set(pupil.id, pupil.name);
+      admit(pupil.wire, pupil);
+    } else {
+      pack(pupil.wire, { kind: "refused", text: "Plassen ble ikke bekreftet. Snakk med gruppen og prøv igjen." });
+      announce();
+    }
+  }
   function hostPacket(wire, msg) {
     if (msg.kind === "hello") {
-      if (wires.has(wire)) return;
+      if (wires.has(wire) || request?.wire === wire) return;
       if (!validId(msg.id) || typeof msg.name !== "string" || !msg.name.trim())
         return;
+      const pupil = { id: msg.id, name: msg.name.trim().slice(0, 60) };
+      if (msg.finished === true && msg.run) pupil.finished = true;
+      // A refreshed coordinator can reclaim its lease before the other tabs
+      // disconnect. A surviving participant still knows the original run.
+      if (phase === "waiting" && validRun(msg.run, [pupil]) &&
+          !members.some(p => p.id === pupil.id)) {
+        if (validRun(msg.run, members)) resume(msg.run);
+        else if (link?.retry) {
+          // A replacement laptop can win the election just before an original
+          // member reconnects. Let a surviving seat take over and approve us.
+          link.retry("Venter på at de andre ved bordet får kontakt igjen. Vi prøver automatisk på nytt.", "handover");
+          return;
+        }
+      }
+      if (phase === "started" && !admitted.has(pupil.id) && members.length < count && !request) {
+        // A different browser has no seat identity. A matching name only
+        // identifies the vacant seat to ask about, never grants access.
+        const missing = [...admitted].filter(([key, name]) =>
+          !members.some(p => p.id === key) &&
+          name.toLocaleLowerCase("nb") === pupil.name.toLocaleLowerCase("nb"));
+        if (missing.length === 1) {
+          const key = crypto.randomUUID();
+          request = { ...pupil, key, wire, previous: missing[0][0] };
+          pack(wire, { kind: "pending" });
+          requestTimer = setTimeout(() => answer(key, false), 45000);
+          announce();
+          return;
+        }
+      }
       if (
         members.length >= maxMembers ||
         members.some((p) => p.id === msg.id) ||
@@ -213,24 +307,32 @@ export function createGroupRoom({
             ? "Du er allerede ved bordet. Lukk den gamle fanen og prøv igjen om noen sekunder."
             : phase === "waiting"
               ? "Dette bordet er fullt. Sjekk bordkoden. Hvis noen nettopp gikk ut, vent litt og prøv igjen."
-              : "Bordet har allerede startet. Be læreren om en ny samtalekode for en ny økt.",
+              : phase === "countdown"
+                ? "Gruppen teller ned. Vent litt og prøv igjen."
+                : "Bordet har allerede startet. Bruk samme nettleser eller skriv samme navn som før. Vent til den gamle plassen er ledig.",
         });
         return;
       }
-      wires.set(wire, msg.id);
-      members.push({
-        id: msg.id,
-        name: msg.name.trim().slice(0, 60),
-        ready: false,
-      });
-      tell("Tilkoblet gruppen.");
-      if (count < members.length) resize(members.length, false);
-      else announce();
+      if (request?.previous === pupil.id) answer(request.key, false);
+      admit(wire, pupil);
+      return;
+    }
+    if (wire === request?.wire && msg.kind === "ping") {
+      pack(wire, { kind: "pending" });
       return;
     }
     const key = wires.get(wire);
     if (!key) return;
     switch (msg.kind) {
+      case "return":
+        answer(msg.key, msg.allow);
+        break;
+      case "finished":
+        if (phase === "started" && typeof msg.value === "boolean") {
+          members.find(p => p.id === key).finished = msg.value;
+          announce();
+        }
+        break;
       case "ping":
         if (Number.isFinite(msg.t))
           pack(wire, { kind: "pong", t: msg.t, h: now() });
@@ -259,7 +361,12 @@ export function createGroupRoom({
     }
   }
   function guestPacket(msg) {
-    if (msg.kind === "roster") {
+    if (msg.kind === "pending" && !connected && phase === "waiting") {
+      clearTimeout(rosterTimer);
+      awaiting = true;
+      tell("Be en medelev ved bordet bekrefte at du er tilbake. Venter på svar …");
+      display();
+    } else if (msg.kind === "roster") {
       if (
         !Array.isArray(msg.members) ||
         !validCount(msg.count) ||
@@ -277,6 +384,11 @@ export function createGroupRoom({
       )
         return;
       const isCountdown = msg.phase === "countdown";
+      if (msg.phase === "started") {
+        if (!validRun(msg.run, msg.members) || msg.run.seats.length !== msg.count ||
+            (phase === "started" && (msg.run.id !== ballot.id ||
+              msg.run.scheduledAt !== ballot.scheduledAt))) return;
+      } else if (phase === "started") return;
       if (
         isCountdown &&
         (!msg.ballot ||
@@ -294,6 +406,10 @@ export function createGroupRoom({
       clearTimeout(rosterTimer);
       if (!connected) tell("Tilkoblet gruppen.");
       connected = true;
+      awaiting = false;
+      request = validId(msg.request?.key) && typeof msg.request.name === "string"
+        ? { key: msg.request.key, name: msg.request.name.slice(0, 60) } : null;
+      if (msg.phase === "started") resume(msg.run);
       if (phase !== "started") {
         if (isCountdown) {
           offset ??= msg.clock - now();
@@ -350,6 +466,8 @@ export function createGroupRoom({
   }
   function isolate() {
     clearTimeout(rosterTimer);
+    clearRequest();
+    awaiting = false;
     connected = false;
     members = [self];
     if (phase !== "started") count = expectedCount;
@@ -370,7 +488,7 @@ export function createGroupRoom({
     return pack("0", { kind: "ready", revision, value });
   }
   function ping() {
-    if (role === "guest" && connected) pack("0", { kind: "ping", t: now() });
+    if (role === "guest" && (connected || awaiting)) pack("0", { kind: "ping", t: now() });
   }
   const pingTimer = setInterval(ping, 4500);
   const handlers = {
@@ -398,7 +516,7 @@ export function createGroupRoom({
             display();
           }
         }, 12000);
-        pack(wire, { kind: "hello", id, name: self.name });
+        pack(wire, { kind: "hello", id, name: self.name, run: currentRun(), finished: self.finished });
         pack(wire, { kind: "ping", t: now() });
       }
     },
@@ -413,6 +531,11 @@ export function createGroupRoom({
     onDrop(wire) {
       if (closed) return;
       if (role === "host") {
+        if (request?.wire === wire) {
+          clearRequest();
+          announce();
+          return;
+        }
         const key = wires.get(wire);
         if (!key) return;
         wires.delete(wire);
@@ -492,6 +615,17 @@ export function createGroupRoom({
   return {
     id,
     send,
+    answerReturn(key, allow) {
+      if (!connected || phase !== "started" || !request || key !== request.key) return;
+      if (role === "host") answer(key, allow);
+      else pack("0", { kind: "return", key, allow });
+    },
+    setFinished(value) {
+      if (phase !== "started" || typeof value !== "boolean") return;
+      self.finished = value;
+      if (role === "host") announce();
+      else if (connected) pack("0", { kind: "finished", value });
+    },
     broadcast(data) {
       // A cloud channel reaches all classmates in one encrypted broadcast.
       if (link?.sendBoard && connected && peers.size)
@@ -515,6 +649,7 @@ export function createGroupRoom({
     close() {
       if (closed) return;
       closed = true;
+      clearRequest();
       stopClock();
       clearInterval(pingTimer);
       clearTimeout(rosterTimer);
@@ -567,7 +702,7 @@ function peerTransport({
     if (closed || !target) return;
     tearDown();
     onOffline(text, issue);
-    timer = setTimeout(() => open(tryHost), nextDelay());
+    timer = setTimeout(() => open(tryHost), issue === "handover" ? 10000 : nextDelay());
   }
   function open(host) {
     if (closed) return;
@@ -659,26 +794,27 @@ function peerTransport({
       );
       conn.on("close", lost);
       conn.on("error", lost);
-      // An abrupt shutdown can leave WebRTC apparently open. While waiting
-      // for the vote, allow several missed 4.5 s pings before freeing a seat.
-      function watchGuest() {
+      // Power loss can leave WebRTC apparently open. During a recording
+      // allow for a background tab throttling its pings to once a minute.
+      function watchChannel() {
         clearTimeout(channelTimers.get(conn));
         channelTimers.delete(conn);
-        if (!host || hasStarted()) return;
+        const recording = hasStarted();
+        if (!host && !recording) return;
         channelTimers.set(
           conn,
           setTimeout(() => {
-            if (!current() || channels.get(wire) !== conn || hasStarted())
-              return;
+            if (!current() || channels.get(wire) !== conn) return;
+            if (recording !== hasStarted()) return watchChannel();
             lost();
             conn.close();
-          }, 20000),
+          }, recording ? 75000 : 20000),
         );
       }
       conn.on("open", () => {
         if (!current() || channels.get(wire) !== conn) return;
         opened = true;
-        watchGuest();
+        watchChannel();
         if (!host) {
           clearTimeout(watchdog);
           failures = 0;
@@ -687,8 +823,8 @@ function peerTransport({
       });
       conn.on("data", (msg) => {
         if (current() && channels.get(wire) === conn) {
-          watchGuest();
           onPacket(wire, msg);
+          if (current() && channels.get(wire) === conn) watchChannel();
         }
       });
     }

@@ -345,6 +345,31 @@ test("a later seat gets teacher pictures from the first laptop and the shared ma
   assert.equal(c.selected, null);
 });
 
+test("a fresh editor recovers previous work and its own shared page without resetting the group's ink", async () => {
+  const room = table(), a = room.seat("a"), b = room.seat("b");
+  room.join("a", "b");
+  b.board.setOwnImages([image("side")]);
+  const ink = { kind: "text", image: "side", t: 0, x: 55, y: 56, color: "#124578", text: "før" };
+  b.board.mark(ink);
+  await room.flush();
+  room.leave("a", "b");
+  b.board.close();
+  const back = room.seat("b");
+  room.join("a", "b");
+  await room.flush();
+  assert.equal(back.selected, "side");
+  assert.equal(back.images[0].id, "side");
+  back.board.mark({ ...ink, text: "etter" });
+  await room.flush();
+  assert.deepEqual(a.peers.flatMap(p => p.drawings.map(m => m.text)).sort(), ["etter", "før"]);
+  assert.deepEqual(back.peers.flatMap(p => p.drawings.map(m => m.text)), ["før"]);
+  room.leave("a", "b");
+  room.join("a", "b");
+  await room.flush();
+  assert.equal(a.peers.flatMap(p => p.drawings).length, 2);
+  assert.equal(back.peers.flatMap(p => p.drawings).length, 1);
+});
+
 test("distinct contributors can share identical originals; a surviving pupil can supply the image to a late pupil", async () => {
   const t = table(),
     a = t.seat("a"),

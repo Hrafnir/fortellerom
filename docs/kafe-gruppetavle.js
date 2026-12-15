@@ -28,6 +28,8 @@ export function createGroupBoard({
 }) {
   const assets = new Map(),
     members = new Map(),
+    previousLayers = new Map(),
+    layer = crypto.randomUUID(),
     hidden = new Set(),
     marks = [];
   const writer = liveWriter(broadcast, () => marks.length);
@@ -298,8 +300,27 @@ export function createGroupBoard({
     onPeers(
       [...members]
         .filter(([, p]) => p.name)
-        .map(([key, p]) => ({ id: key, name: p.name, drawings: p.drawings, writing: p.writing })),
+        .map(([key, p]) => ({ id: key, name: p.name, drawings: p.drawings, writing: p.writing }))
+        .concat([...previousLayers.values()]),
     );
+  }
+  // A page reload keeps the seat, but its editor starts a new undo history.
+  // Keep earlier work read-only, out of the returning pupil's new recording.
+  function remember(key, author, drawings) {
+    if (!validId(key) || key === layer || !label(author, 60) ||
+        previousLayers.has(key) || previousLayers.size >= 16) return;
+    previousLayers.set(key, { id: "previous/" + key, author, name: author + " (tidligere)", drawings });
+  }
+  function shareEarlierWork(peerId) {
+    function share(key, author, drawings) {
+      if (!key) return;
+      for (const [index, m] of drawings.entries())
+        send(peerId, { type: "earlier", key, author, index, m: { ...m, t: 0 } });
+    }
+    for (const [key, p] of previousLayers)
+      share(key, p.author, p.drawings);
+    for (const p of members.values())
+      if (!p.live) share(p.layer, p.name, p.drawings);
   }
   function receiveFile(peerId, msg) {
     const { key, author, title, source, rev, active, size } = msg;
@@ -321,7 +342,7 @@ export function createGroupBoard({
     // classmates can supply a cached copy after that author has left.
     const known = a.shares.get(author);
     if (
-      author !== id &&
+      (author !== id || !known) &&
       (author === peerId || !members.get(author)?.live) &&
       (!known || rev > known.rev)
     ) {
@@ -350,17 +371,18 @@ export function createGroupBoard({
     members.set(peerId, {
       live: true,
       name: previous?.name,
+      layer: previous?.layer,
       drawings: previous?.drawings || [],
     });
     if (choice.seq === 0 && choice.author && established) {
       setChoice({ ...choice, seq: 1 });
       broadcast({ type: "choice", choice });
     }
-    send(peerId, { type: "hello", name });
+    send(peerId, { type: "hello", name, layer });
     for (const a of assets.values()) {
       if (teacherImage(a.key)) continue;
       for (const [author, share] of a.shares) {
-        if (author !== peerId && (a.item || !share.active))
+        if (a.item || !share.active)
           send(peerId, offer(a, author, share));
       }
     }
@@ -429,13 +451,30 @@ export function createGroupBoard({
       switch (msg.type) {
         case "hello":
           if (label(msg.name, 60)) {
+            const next = validId(msg.layer) ? msg.layer : undefined;
+            if (p.layer && p.layer !== next && p.drawings.length)
+              remember(p.layer, p.name, p.drawings);
+            previousLayers.delete(next);
+            p.layer = next;
             p.name = msg.name;
             clearWriting(p);
             p.revision = 0;
             p.drawings = [];
             peerLayers();
+            if (next) shareEarlierWork(peerId);
           }
           break;
+        case "earlier": {
+          if (msg.key === layer || !validId(msg.key) || !label(msg.author, 60) ||
+              [...members.values()].some(member => member.layer === msg.key) ||
+              !position(msg.index) || msg.index >= maxMarks || !validDrawing(msg.m)) return;
+          if (!msg.index) remember(msg.key, msg.author, []);
+          const old = previousLayers.get(msg.key);
+          if (!old || old.drawings.length !== msg.index) return;
+          old.drawings.push({ ...msg.m, t: 0 });
+          peerLayers();
+          break;
+        }
         case "file":
           receiveFile(peerId, msg);
           break;
@@ -482,6 +521,7 @@ export function createGroupBoard({
       writer.reset();
       for (const peer of members.values()) clearWriting(peer);
       members.clear();
+      previousLayers.clear();
       assets.clear();
       hidden.clear();
       onPeers([]);

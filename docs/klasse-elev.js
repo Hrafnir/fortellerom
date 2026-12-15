@@ -582,7 +582,7 @@ export function studentMode(message) {
     }
   };
   $("endMine").onclick = () => {
-    if (confirm("Avslutte og levere ditt elevspor nå?")) stop();
+    if (confirm("Bli i samtalen til alle ved bordet er ferdige. Er du sikker på at du vil forlate samtalen og levere opptaket ditt nå?")) stop();
   };
   $("retry").onclick = pump;
   window.addEventListener("online", () => {

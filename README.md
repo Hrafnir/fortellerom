@@ -86,6 +86,10 @@ Ved et tilkoblet bord ser medelevene på samme tavle det du skriver mens du skri
 
 ### Regnetavle
 
+**Brøk – 8. trinn** · [Last ned oppgavemalen](https://hrafnir.github.io/fortellerom/eksempler/brok-8-trinn.kafemal) · [Lærerveiledning og fasit](https://hrafnir.github.io/fortellerom/eksempler/brok-laerer.html)
+
+Velg **Bruk «Brøk – 8. trinn»** på lærersiden, eller hent filen med **Åpne oppgavemal**. Elevene får én regnetavle per oppgave om forkorting, utvidelse, fellesnevner, multiplikasjon, divisjon og en grublis om saft. På hver tavle står det hvordan de kan dra fram flere ruter med **Hånd** og fortsette med **Regn**. Malen foreslår 20 minutter i grupper på tre uten kalkulator.
+
 Slå på **Fest til ruter** og klikk i ruten du vil starte i. Hvert siffer, hver bokstav og hvert regnetegn får sin egen rute. `143` bruker tre ruter. I `1/4+2/3` står teller og nevner i hver sin rad, med plusstegnet på linjen mellom radene. Mellomrom hopper én rute fram. Trykk **Enter** for å fortsette under hele regnestykket.
 
 Med **−** og **+** ved **Ruter** kan du forminske eller forstørre tavla på din skjerm. Trykk på prosenttallet for å gå tilbake til 100 %. Det du allerede har skrevet, beholder plasseringen også når du slår av festing eller åpner filen på nytt.
@@ -212,6 +216,15 @@ Automatisk tilkobling ved privat innlevering bruker HTTPS og WebSocket mot Supab
 3. Eleven kan bruke **Del bilder** ved bordet. De andre får bildet og kan tegne, skrive og peke på samme tavle. **Skjul for meg** skjuler et bilde lokalt. Slå av **Følg gruppen** for å bla på egen hånd. Tavlebidragene deles fortsatt. **Vis til gruppen** deler sidevalget igjen.
 4. Hver elev klargjør kamera og mikrofon og trykker **Jeg er klar** på sin maskin. Når alle har trykket, teller alle skjermene ned fra fem. Elevene kan trekke tilbake startsignalet under nedtellingen.
 5. Hver elev avslutter sitt eget opptak. Ved lokal innlevering deler eleven den nedlastede `.kafe`-filen med læreren. Velg **Åpne opptak eller prosjekt** og marker filene samlet. De inneholder felles runde-ID og starttid, det hver elev så på tavlen, og elevens egne tegninger. Lærerens prosjekt samler sporene på én tidslinje.
+
+**Hvis en elev faller ut av samtalen**
+
+Bli ved bordet til alle er ferdige. Ved **Avslutt mitt opptak** får eleven en påminnelse og kan velge **Bli i samtalen**. Har eleven allerede avsluttet, kan eleven velge **Tilbake til samtalen** på siden med eget opptak.
+
+1. Hvis fanen er lukket eller maskinen gikk tom for strøm, åpner eleven elevsiden igjen, skriver inn samme navn, klassekode og bordkode og velger **Bli med**. Minst én medelev må fortsatt ha det felles bordet åpent.
+2. Bruk helst samme nettleserprofil. På en annen maskin må den gamle plassen først bli ledig. Bruk samme navn som før. En medelev ved bordet sjekker hvem som spør og velger **Ja, slipp inn**. Ved privat innlevering kan det ta rundt 15 sekunder før bordet oppdager et strømbrudd.
+3. Eleven klargjør kamera og mikrofon og velger **Fortsett mitt opptak**. De andre fortsetter uten ny nedtelling. Hver del får sin egen fil på bordets opprinnelige tidslinje. Tiden eleven var borte blir et opphold i elevens opptak.
+4. Sjekk **Elevfiler på denne maskinen** i den opprinnelige nettleseren. Ved privat innlevering kan eleven velge **Lever avbrutt del** etter å ha kommet tilbake ved bordet. Alternativt kan eleven velge **Last ned elevfil** og gi filen til læreren. Bare det som rakk å bli lagret, kan hentes tilbake. Ved lokal innlevering må læreren få alle delene.
 
 På [elevsiden for Supabase](https://hrafnir.github.io/fortellerom/test-elev.html?sky=1) kan elevene kun bruke koder for privat innlevering. En lokal kode kan ikke flyttes til Supabase. Opprett nye koder etter innlogging. Hvis automatisk innlogging feiler, kan læreren prøve på nytt eller velge en lokal økt.
 

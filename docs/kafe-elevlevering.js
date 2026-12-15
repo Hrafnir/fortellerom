@@ -86,7 +86,7 @@ export function pupilDelivery(upload) {
       if (row) row.session.delivery.sent = true;
       // A failed receipt write must never turn a confirmed upload into failure.
       if (saved) await saveMeta(copy).catch(() => {});
-      message = "Levert til læreren. Du kan lukke siden. Behold den lokale kopien.";
+      message = "Levert til læreren. Behold den lokale kopien.";
     } catch (error) {
       message =
         "Ingen bekreftet levering. " +
@@ -109,10 +109,18 @@ export function pupilDelivery(upload) {
     clearRows() {
       rows.clear();
     },
+    leaveReplay() {
+      const previous = current;
+      current = undefined;
+      if (previous && rows.has(previous.id))
+        render(previous.id, rows.get(previous.id).note.textContent);
+      $("submissionResult").hidden = true;
+    },
     addRow(s, controls) {
-      if (!deliveryTarget(s) || s.active) return;
+      if (!deliveryTarget(s) || (s.active && !controls.interrupted)) return;
+      const interrupted = s.active || s.people[0]?.interrupted;
       const note = el("p"),
-        retry = el("button", "", "Prøv å levere på nytt");
+        retry = el("button", "", interrupted ? "Lever avbrutt del" : "Prøv å levere på nytt");
       note.setAttribute("role", "status");
       retry.type = "button";
       retry.onclick = () => send(s, controls);
@@ -126,7 +134,9 @@ export function pupilDelivery(upload) {
           : busy.has(s.id)
             ? "Leverer til læreren …"
             : canRetry(s)
-              ? "Mangler bekreftelse fra læreren. Prøv å levere på nytt."
+              ? interrupted
+                ? "Du kan levere det som ble lagret før avbruddet."
+                : "Mangler bekreftelse fra læreren. Prøv å levere på nytt."
               : "Fristen er ute. Gi elevfilen til læreren.",
       );
     },

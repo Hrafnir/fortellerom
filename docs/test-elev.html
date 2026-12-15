@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="./klasse.css?v=sky3" />
     <link rel="stylesheet" href="./kafe-elevtavler.css?v=tavle1" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./kafe-elev-v2.css?v=kd35" />
+    <link rel="stylesheet" href="./kafe-elev-v2.css?v=kd46" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd39" />
     <link rel="stylesheet" href="./kafe-regne.css?v=kd43" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd39" />
@@ -262,6 +262,12 @@
             <button id="retrySubmission" type="button" class="primary" hidden>Prøv å levere på nytt</button>
           </div>
         </div>
+        <div id="returnPanel" class="notice" hidden>
+          <strong>Er de andre fortsatt i gang?</strong>
+          <p>Hold fanen åpen til alle er ferdige. Du kan gå tilbake til tavla og fortsette med et nytt opptak.
+            Den første delen beholdes.</p>
+          <button class="primary" id="returnDesk" type="button">Tilbake til samtalen</button>
+        </div>
         <p>Spill av for å sjekke bildet, lyden og det du viste på tavlen.</p>
         <div class="student-layout pupil-workspace">
           <video
@@ -287,7 +293,16 @@
         <p id="replayMessage" role="status"></p>
       </section>
       <div id="pupilCopies"></div>
+      <dialog id="leaveDialog" aria-labelledby="leaveTitle" aria-describedby="leaveReason">
+        <h2 id="leaveTitle">Er du sikker på at du vil forlate samtalen?</h2>
+        <p id="leaveReason">Vent til alle ved bordet er ferdige, selv om du er ferdig med din del.
+          Hvis du avslutter nå, stopper opptaket ditt. De andre kan fortsette.</p>
+        <div class="actions">
+          <button id="stayAtDesk" type="button" class="primary" autofocus>Bli i samtalen</button>
+          <button id="confirmLeave" type="button">Avslutt mitt opptak</button>
+        </div>
+      </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=kd44"></script>
+    <script src="./klasse-inngang.js" data-module="./test-elev.js?v=kd46"></script>
   </body>
 </html>

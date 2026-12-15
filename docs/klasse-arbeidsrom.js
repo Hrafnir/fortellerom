@@ -174,15 +174,22 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     }
   };
   $("openTemplate").onclick = () => $("templateFile").click();
-  $("templateFile").onchange = async () => {
+  $("templateFile").onchange = () => {
     const file = $("templateFile").files[0];
-    if (!file) return;
-    const b = $("openTemplate");
-    b.disabled = true;
     $("templateFile").value = "";
+    if (file) openTemplate(file);
+  };
+  $("fractionTemplate").onclick = () => openTemplate();
+  async function openTemplate(file) {
+    $("openTemplate").disabled = $("fractionTemplate").disabled = true;
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
       const { readTemplate } = await import("./klasse-mal.js?v=kd44");
+      if (!file) {
+        const response = await fetch("./eksempler/brok-8-trinn.kafemal");
+        if (!response.ok) throw Error("Kunne ikke hente brøkmalen. Prøv igjen eller åpne en nedlastet mal.");
+        file = await response.blob();
+      }
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
       if (
@@ -218,9 +225,9 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     } catch (e) {
       $("templateProblem").textContent = e.message;
     } finally {
-      b.disabled = false;
+      $("openTemplate").disabled = $("fractionTemplate").disabled = false;
     }
-  };
+  }
   function clearPreview() {
     $("taskPreview").replaceChildren();
     urls.forEach(url => URL.revokeObjectURL(url));
