@@ -1,8 +1,8 @@
 import { placementEditor } from "./klasse-kortoppgave.js?v=kd43";
 import { placementOf } from "./kafe-kort.js?v=kd34";
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd43";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd47";
 import { taskImage } from "./kafe-regneark.js?v=kd43";
-import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd45";
+import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd47";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";
 import {
   localBoards,
@@ -17,7 +17,7 @@ import {
 import { pupilView } from "./klasse-elevvisning.js";
 import { studentMode } from "./klasse-elev.js?v=kd46";
 import { seatPlanner } from "./klasse-plassering.js?v=kd30";
-import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd44";
+import { setupConversationCodes } from "./klasse-samtalekoder.js?v=kd47";
 import { pupilLink } from "./kafe-tilkobling.js";
 import { exportClass, zipName } from "./klasse-eksport.js";
 import { el } from "./view.js";
@@ -152,6 +152,11 @@ function picturePicker(input, title, task) {
   actions.append(create, count);
   const files=()=>[...sheets(), ...selected.values()];
   files.material=()=>({pictures:[...selected.values()],boards:sheets.material()});
+  files.append = ({ pictures, boards }) => {
+    sheets.append(boards);
+    appendFiles(pictures);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
   files.replace=({pictures=[],boards=[]}={})=>{
     selected.clear();list.replaceChildren();sheets.replace(boards);appendFiles(pictures);
   };

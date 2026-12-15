@@ -1,6 +1,23 @@
 import { deskSummary, receiptTag } from "./kafe-status.js?v=kd30";
 import { lookupTable, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { roomKeys, seal, unseal } from "./kafe-skyrom.js?v=kd30";
+import { roomKeys, seal, unseal } from "./kafe-skyrom.js?v=kd46";
+
+// The seating plan is available before anyone joins. Without a plan use only
+// current reports, not the history of every recording attempt at this table.
+export function deskNames(table, live = []) {
+  const clean = names => names.filter(name => typeof name === "string" && name.trim())
+    .map(name => name.trim()).join("\n");
+  const assigned = Array.isArray(table.names) && clean(table.names);
+  return assigned || clean(live.map(p => p.name).filter(name => name?.length <= 60));
+}
+
+export function drawDeskNames(table, live) {
+  const text = document.getElementById("showDeskNames").checked ? deskNames(table, live) : "";
+  const desk = document.getElementById("deskTile" + table.number)?.querySelector(".desk-names");
+  const screen = document.getElementById("screenNames" + table.number);
+  for (const field of [desk, screen])
+    if (field && field.textContent !== text) field.textContent = text;
+}
 
 // This status is advisory and short-lived. Only the server manifest can
 // confirm an upload or enable a teacher's receipt and deletion controls.
@@ -63,6 +80,8 @@ export function monitorClass(set, label) {
     draw();
   }
   const tableRoot = document.getElementById("conversationCodes");
+  const names = document.getElementById("showDeskNames");
+  names.addEventListener("change", draw);
   tableRoot.addEventListener("classreceipts", delivered);
   if (tableRoot.lastManifest) delivered({ detail: tableRoot.lastManifest });
   // The teacher can suggest the number present. Only the students can
@@ -132,6 +151,7 @@ export function monitorClass(set, label) {
       if (!row) continue;
       const room = [...topics.values()].find((r) => r.table === t);
       const live = [...(room?.reports.values() || [])];
+      drawDeskNames(t, live);
       if (!known.has(t.number)) known.set(t.number, new Map());
       const roster = known.get(t.number);
       for (const r of live)
@@ -163,9 +183,9 @@ export function monitorClass(set, label) {
         issues++;
         marked.push(row);
       }
-      const missingText = missing.length ? "Uten bekreftet levering · " + missing.join(", ") : "";
+      const missingText = missing.length && names.checked ? "Uten bekreftet levering · " + missing.join(", ") : "";
       row.querySelector(".desk-advice").textContent = [advice, missingText].filter(Boolean).join(" ");
-      row.querySelector(".desk-people").textContent = [...roster.values()]
+      row.querySelector(".desk-people").textContent = !names.checked ? "" : [...roster.values()]
         .map((p) => {
           const ok = p.tag && receipts.get(t.number)?.tags.includes(p.tag);
           return (
@@ -278,6 +298,7 @@ export function monitorClass(set, label) {
       socket.close();
     }
     tableRoot.removeEventListener("classreceipts",delivered);
+    names.removeEventListener("change", draw);
     for (const slots of tableRoot.querySelectorAll(".table-delivery [data-initial]")) {
       const n = Number(slots.dataset.initial);
       slots.textContent = n ? " · " + n + (n === 1 ? " plass" : " plasser") : "";

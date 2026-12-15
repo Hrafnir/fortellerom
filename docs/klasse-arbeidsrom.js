@@ -4,7 +4,8 @@ import { clock } from "./project.js";
 import { listSessions } from "./kafe-store.js?v=kd44";
 import { planFor, progressText, reviewsOf, rubricLabel } from "./kafe-vurdering.js?v=kd44";
 import { setupRubric } from "./klasse-fag.js?v=kd44";
-import { monitorClass } from "./klasse-bordstatus.js?v=kd30";
+import { drawDeskNames, monitorClass } from "./klasse-bordstatus.js?v=kd47";
+import { openBank, combinedText } from "./oppgavebank.js?v=kd47";
 
 const $ = id => document.getElementById(id);
 const date = t => new Date(t).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
@@ -179,54 +180,86 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     $("templateFile").value = "";
     if (file) openTemplate(file);
   };
-  $("fractionTemplate").onclick = () => openTemplate();
+  $("openBank").onclick = () => openBank({ use: applyTemplate });
+  function addBankButton({ task, pictures, picField }, target) {
+    const add = el("button", "from-bank", "Fra oppgavebanken");
+    add.type = "button";
+    add.setAttribute("aria-haspopup", "dialog");
+    const status = el("small", "bank-result");
+    status.setAttribute("role", "status");
+    picField.querySelector(".actions").prepend(add);
+    picField.append(status);
+    add.onclick = () => {
+      const originalPage = page, originalRoom = taskTarget;
+      status.textContent = "";
+      openBank({
+        target,
+        use(data, attachmentsOnly) {
+          if (originalPage !== page || originalRoom !== taskTarget || !add.getClientRects().length)
+            throw Error("Oppsettet har endret seg. Åpne oppgavebanken på nytt.");
+          const item = data.tasks[0];
+          const text = attachmentsOnly ? task.value : combinedText(task.value, item, task.maxLength);
+          pictures.append(item);
+          task.value = text;
+          task.dispatchEvent(new Event("input", { bubbles: true }));
+          status.textContent = (attachmentsOnly ? "Vedlegg fra «" : "«") + data.title +
+            "» er lagt til. " + (page === "update" ? "Se over oppgaven før du sender den." : "");
+          return true;
+        },
+      });
+    };
+  }
+  addBankButton({
+    task: $("commonTask"), pictures: commonPictures, picField: $("commonPics").parentElement,
+  }, "i fellesoppgaven");
+  fields.forEach((field, i) => addBankButton(field, "på bord " + (i + 1)));
   async function openTemplate(file) {
-    $("openTemplate").disabled = $("fractionTemplate").disabled = true;
+    $("openTemplate").disabled = $("openBank").disabled = true;
     try {
       $("templateProblem").textContent = "Leser oppgavemalen …";
       const { readTemplate } = await import("./klasse-mal.js?v=kd44");
-      if (!file) {
-        const response = await fetch("./eksempler/brok-8-trinn.kafemal");
-        if (!response.ok) throw Error("Kunne ikke hente brøkmalen. Prøv igjen eller åpne en nedlastet mal.");
-        file = await response.blob();
-      }
       const data = await readTemplate(file);
       $("templateProblem").textContent = "";
-      if (
-        !confirm(
-          "Åpne «" +
-            (data.title || "Oppgavemal") +
-            "» som ny økt? Dette erstatter skjemaet og klasselisten i denne fanen. Lagrede økter beholdes.",
-        )
-      )
-        return;
-      planner.clear();
-      $("assignSeats").open = false;
-      $("conversationSize").value = String(data.size);
-      $("conversationSize").dispatchEvent(new Event("change"));
-      $("conversationCount").value = String(data.count);
-      $("classTitle").value = data.title;
-      $("minutes").value = String(data.minutes);
-      $("conversationResolution").value = String(data.resolution);
-      $("resolution").value = String(data.resolution);
-      rubric.applyPlan(data.rubric);
-      $(data.common ? "common" : "different").click();
-      const shared = data.common ? data.tasks[0] : undefined;
-      $("commonTask").value = shared?.text || "";
-      commonPictures.replace(shared);
-      fields.forEach((g, i) => {
-        const item = data.common ? undefined : data.tasks[i];
-        g.task.value = item?.text || "";
-        g.pictures.replace(item);
-      });
-      reused = false;
-      $("templateSaved").textContent = "";
-      view("setup");
+      applyTemplate(data);
     } catch (e) {
       $("templateProblem").textContent = e.message;
     } finally {
-      $("openTemplate").disabled = $("fractionTemplate").disabled = false;
+      $("openTemplate").disabled = $("openBank").disabled = false;
     }
+  }
+  function applyTemplate(data) {
+    if (
+      !confirm(
+        "Åpne «" +
+          (data.title || "Oppgavemal") +
+          "» som ny økt? Dette erstatter skjemaet og klasselisten i denne fanen. Lagrede økter beholdes.",
+      )
+    )
+      return;
+    planner.clear();
+    $("assignSeats").open = false;
+    $("conversationSize").value = String(data.size);
+    $("conversationSize").dispatchEvent(new Event("change"));
+    $("conversationCount").value = String(data.count);
+    $("classTitle").value = data.title;
+    $("minutes").value = String(data.minutes);
+    $("conversationResolution").value = String(data.resolution);
+    $("resolution").value = String(data.resolution);
+    rubric.applyPlan(data.rubric);
+    $(data.common ? "common" : "different").click();
+    const shared = data.common ? data.tasks[0] : undefined;
+    $("commonTask").value = shared?.text || "";
+    commonPictures.replace(shared);
+    fields.forEach((g, i) => {
+      const item = data.common ? undefined : data.tasks[i];
+      g.task.value = item?.text || "";
+      g.pictures.replace(item);
+    });
+    reused = false;
+    for (const note of plan.querySelectorAll(".bank-result")) note.textContent = "";
+    $("templateSaved").textContent = "";
+    view("setup");
+    return true;
   }
   function clearPreview() {
     $("taskPreview").replaceChildren();
@@ -366,9 +399,25 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
         set.tables.length + " bord", set.cloud ? "Privat innlevering" : "Lokale koder"].join(" · "), open);
     }));
   }
+  const deskNames = $("showDeskNames"), screenNames = $("showScreenNames");
+  function assignedNames() {
+    for (const table of rooms.active()?.tables || []) drawDeskNames(table);
+  }
+  deskNames.onchange = () => {
+    screenNames.checked = deskNames.checked;
+    // While monitoring, the same event also refreshes individual statuses.
+    if (!stopMonitor) assignedNames();
+  };
+  screenNames.onchange = () => {
+    deskNames.checked = screenNames.checked;
+    deskNames.dispatchEvent(new Event("change"));
+  };
   function stop() {
     stopMonitor?.();
     stopMonitor = null;
+    if ($("codeScreen").open) $("codeScreen").close();
+    $("screenTables").replaceChildren();
+    assignedNames();
     $("deskIssues").hidden=true;
     $("watchClass").textContent = "Følg bordene";
     for(const row of result.querySelectorAll(".desk3")){
@@ -446,12 +495,15 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
   };
   $("projectCodes").onclick = () => {
     const set = rooms.active();
+    screenNames.checked = deskNames.checked;
     $("screenCode").textContent = "Klassekode " + set.classCode;
     const url = new URL(result.querySelector("a[data-pupil-link]").href);
     $("pupilAddress").textContent = url.host + url.pathname;
     $("screenTables").replaceChildren(...set.tables.map(t => {
       const table = el("div");
-      table.append(el("span", "", "Bord " + t.number), el("strong", "", t.code.slice(-4)));
+      const names = el("small", "desk-names", $("deskTile" + t.number).querySelector(".desk-names").textContent);
+      names.id = "screenNames" + t.number;
+      table.append(el("span", "", "Bord " + t.number), el("strong", "", t.code.slice(-4)), names);
       return table;
     }));
     $("codeScreen").showModal();
@@ -467,6 +519,8 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
   window.addEventListener("pageshow", () => { if (page === "home") recent(); else if(page==="monitor")monitor(); });
   window.addEventListener("focus", () => { if (page === "home") recent(); });
   view("home");
+  if (location.hash === "#oppgavebank" || location.hash.startsWith("#oppgavebank/"))
+    openBank({ use: applyTemplate, entry: location.hash.split("/")[1] });
   if (location.hash === "#forbered" || location.hash === "#elevfordeling") {
     view("setup");
     if (location.hash === "#elevfordeling") {

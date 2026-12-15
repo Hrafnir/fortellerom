@@ -100,13 +100,17 @@ export function sheetPicker(box, actions, list, changed) {
   const files = () => Array.from(sheets.values(), (sheet) => sheet.file);
   files.material = () =>
     Array.from(sheets.values(), ({ marks }) => ({ marks, calculator: allow.checked }));
+  files.append = (items) => {
+    for (const data of items)
+      put(number + 1, null, data, sheets.size ? allow.checked : data.calculator);
+  };
   files.replace = (items) => {
     sheets.clear();
     number = 0;
     for (const row of list.querySelectorAll(".sheet-file")) row.remove();
     option.hidden = true;
     allow.checked = false;
-    for (const data of items) put(number + 1, null, data, data.calculator);
+    files.append(items);
   };
   return files;
 }

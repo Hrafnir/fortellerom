@@ -1,0 +1,102 @@
+@media (min-width: 930px) {
+  #teacherHome .teacher-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+#teacherHome #openBank { background: #fff0d4; color: #683b1b; border-color: #f1dab3; }
+#teacherHome #openBank:hover { background: #ffe7bc; }
+.picture-picker .from-bank { background: #fff4de; color: #693d18; border-color: #eccfa1; }
+.bank-result { color: var(--kd-fir); }
+.bank-result:empty, .bank-error:empty { display: none; }
+.task-bank {
+  --gutter: clamp(15px, 3vw, 28px);
+  width: min(1090px, 96vw);
+  padding: 0;
+  max-height: 94dvh;
+  overscroll-behavior: contain;
+  background: #fafbf7;
+  border: none;
+  border-radius: 20px;
+}
+.task-bank header, .task-bank footer, .bank-filters, .bank-actions, .bank-pages {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.task-bank header, .task-bank footer {
+  position: sticky;
+  background: #fafbf7;
+  padding: 14px var(--gutter);
+  z-index: 1;
+}
+.task-bank header { top: 0; gap: 15px; border-bottom: 1px solid var(--line); }
+.task-bank h2 { flex: 1; margin: 0; font-size: clamp(1.25rem, 2.4vw, 1.75rem); letter-spacing: -.03em; }
+.task-bank h2:focus { outline: none; }
+.task-bank h3 { font-size: 1.18rem; margin: 14px 0 8px; }
+.task-bank a { color: var(--accent); font-weight: 650; font-size: .92rem; }
+.task-bank p { margin: 0 0 14px; }
+.task-bank details, .task-bank li { margin-top: 8px; }
+.task-bank summary { color: var(--accent); font-weight: 650; cursor: pointer; }
+.bank-list { padding: 16px var(--gutter) var(--gutter); }
+.bank-filters { margin-bottom: 18px; }
+.bank-filters button, .bank-pages button { min-height: 36px; font-size: .87rem; border-radius: 24px; }
+.task-bank button[aria-pressed=true] { background: var(--kd-fir); border-color: var(--kd-fir); color: white; }
+.bank-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.bank-card {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  text-align: left;
+  gap: 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.bank-card:hover:not(:disabled) { border-color: #37806b; background: #fff; box-shadow: 0 4px 10px #133d331a; }
+.bank-card img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover; background: #e6f0eb; }
+.bank-copy { display: grid; gap: 5px; padding: 14px 16px 17px; }
+.bank-meta { font-size: .84rem; font-weight: 650; color: #326856; }
+.bank-copy strong { font-size: 1.1rem; line-height: 1.2; letter-spacing: -.02em; }
+.bank-summary { line-height: 1.4; font-weight: 450; color: var(--kd-muted); }
+.bank-detail { padding: var(--gutter) var(--gutter) 0; line-height: 1.45; }
+.bank-content { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: var(--gutter); }
+.bank-text { white-space: pre-line; }
+.bank-visual img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--line); }
+.bank-pages { margin-top: 10px; justify-content: center; }
+.bank-pages button { width: 36px; padding: 0; }
+.bank-tips { background: #eaf3e9; border-radius: 12px; padding: 16px 20px; font-size: .94rem; }
+.bank-visual > * + .bank-tips { margin-top: 16px; }
+.bank-tips h3 { margin-top: 0; }
+.bank-tips p:last-child { margin-bottom: 0; }
+.task-bank footer {
+  bottom: 0;
+  margin: 20px calc(-1 * var(--gutter)) 0;
+  background: #fff;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.task-bank footer small { color: var(--kd-muted); flex: 1 1 215px; }
+.bank-actions a { margin-right: 10px; }
+.task-bank .bank-error { flex-basis: 100%; margin: 0; color: #912c1c; }
+.bank-error + button { margin: 14px 0; }
+@media (max-width: 929px) {
+  #teacherHome .teacher-choices { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  .bank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 740px) {
+  .bank-content { display: flex; flex-direction: column; }
+  .bank-visual { display: contents; }
+  .bank-tips { order: 1; }
+  .task-bank header { gap: 8px; padding-block: 8px; }
+  .task-bank header button { font-size: .84rem; padding-inline: 9px; }
+  .bank-actions { width: 100%; justify-content: space-between; }
+  .task-bank footer { position: static; }
+}
+@media (max-width: 540px) {
+  .bank-grid { grid-template-columns: minmax(0, 1fr); }
+  .bank-filters { gap: 6px; }
+  .bank-filters button { padding: 6px 10px; }
+  .task-bank header:has(button:first-child:not([hidden])) h2 { order: 1; flex-basis: 100%; }
+  .task-bank header { justify-content: space-between; }
+  .bank-actions button.primary { flex: 1 1 200px; }
+}

@@ -212,8 +212,6 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         row.append(summary);
         const heading = el("div");
         heading.append(el("strong", "", "Bord " + t.number));
-        if (t.names?.length)
-          heading.append(el("small", "", t.names.join(", ")));
         const code = el("div", "conversation-digits");
         code.append(
           el("small", "", "Bordkode"),
@@ -233,8 +231,8 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         review.append(icon("play"), "Åpne filer");
         const actions = el("div", "table-links");
         actions.append(review, open);
-        if (heading.querySelector("small")) row.append(heading.querySelector("small"));
-        summary.append(heading, code, el("span","desk-status",set.cloud?"Venter på elever":"Lokale opptak"));
+        summary.append(heading, code, el("small", "desk-names"),
+          el("span","desk-status",set.cloud?"Venter på elever":"Lokale opptak"));
         row.append(el("div","desk-advice"),el("div","desk-people"),actions);
         if (set.cloud) {
           const state = el("small", "table-delivery", "Henter status …");

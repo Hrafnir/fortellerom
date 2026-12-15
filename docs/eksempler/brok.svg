@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#9ac5c4" stroke-width="1.6"/>
+    </pattern>
+    <g id="whole">
+      <circle r="98" cy="6" fill="#a3c7c6"/>
+      <circle r="98" fill="#fdfef8"/>
+      <path d="M0 0H98A98 98 0 1 1 0-98Z" fill="currentColor"/>
+      <path d="M0-98V98M-98 0H98" stroke="#fffaf0" stroke-width="6"/>
+      <circle r="98" fill="none" stroke="#fff" stroke-width="5"/>
+    </g>
+  </defs>
+  <path fill="#dff2f1" d="M0 0H640V360H0z"/>
+  <path fill="url(#grid)" d="M0 0H640V360H0z"/>
+  <g transform="translate(172 180)" color="#197f77"><use href="#whole"/></g>
+  <g transform="translate(468 180)" color="#ec8539">
+    <use href="#whole"/>
+    <path d="M-69-69L69 69M-69 69L69-69" stroke="#fffaf0" stroke-width="6"/>
+  </g>
+  <path d="M297 168H343M297 192H343" stroke="#164f40" stroke-width="12" stroke-linecap="round"/>
+</svg>

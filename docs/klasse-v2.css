@@ -71,17 +71,39 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
 .preview-task p { white-space: pre-wrap; }
 .preview-task img { height: 110px; max-width: 100%; object-fit: contain; margin: 8px 10px 0 0; }
 #monitorTools { gap: 10px; margin: 10px 0; }
+.cafe .name-switch {
+  display: inline-flex; flex-direction: row; flex: none; gap: 8px; align-items: center;
+  cursor: pointer; min-height: 40px; font-size: .91rem;
+}
+.cafe .name-switch input[type=checkbox] {
+  appearance: none; width: 38px; height: 22px; padding: 3px; cursor: pointer;
+  border: none; border-radius: 20px; background: #6a7c76;
+}
+.name-switch input::before {
+  content: ""; display: block; width: 16px; height: 16px;
+  background: white; border-radius: 50%;
+}
+.cafe .name-switch input[type=checkbox]:checked { background: var(--accent); }
+.name-switch input:checked::before { transform: translateX(16px); }
+@media (forced-colors: active) {
+  .cafe .name-switch input[type=checkbox] { appearance: auto; }
+  .name-switch input::before { display: none; }
+}
+.desk-names { display: block; white-space: pre-line; overflow-wrap: anywhere; color: var(--ink); }
+.desk-names:empty { display: none; }
+#conversationCodes .desk-names { margin: 4px 0; font-size: .9rem; font-weight: 550; line-height: 1.35; }
 #watchClass[aria-pressed=true] { background: var(--accent); color: white; }
 .live-board { grid-column: 1/-1; padding: 8px; border-radius: 8px; background: #f4f5f1; color: var(--muted); font-size: .88rem; }
 .live-board.reporting { background: #e1f4e8; color: var(--ink); }
-#codeScreen { width: min(96vw,1300px); max-height: 95dvh; padding: 3vw; border: 0; border-radius: 18px; color: var(--ink); }
+#codeScreen { width: min(96vw,1300px); max-height: 95dvh; padding: clamp(14px,2vw,28px); border: 0; border-radius: 18px; color: var(--ink); }
 #codeScreen::backdrop { background: #0d302a; }
-#codeScreen h2 { font-size: clamp(1.5rem, 4vw, 4rem); }
+#codeScreen h2 { font-size: clamp(1.5rem, 4vw, 4rem); margin-right: auto; }
 #codeScreen p { font-size: clamp(1rem, 2vw, 1.6rem); overflow-wrap: anywhere; }
-#screenTables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 12px; }
+#screenTables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, 20% - 10px)), 1fr)); gap: 12px; }
 #screenTables div { background: #e5f2e6; padding: 14px; border-radius: 12px; }
 #screenTables span { font-size: 1.3rem; }
 #screenTables strong { display: block; letter-spacing: .1em; font: 750 clamp(2.5rem, 4vw, 4rem)/1.15 ui-monospace, monospace; }
+#screenTables .desk-names { font-size: clamp(1rem, 1.45vw, 1.28rem); font-weight: 550; line-height: 1.32; margin-top: 7px; }
 @media(max-width:700px) {
   .teacher-choices { grid-template-columns: minmax(0,1fr); gap: 10px; }
   #workSteps .switcher button { font-size: .8rem; padding: 4px; }

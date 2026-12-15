@@ -44,6 +44,17 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 3. Del elevlenken, klassekoden og bordkodene. Elevene trykker **Jeg er klar** på hver sin maskin. Ved fravær kan læreren foreslå antallet på et privat bord. Én elev bekrefter det og alle som er til stede trykker **Jeg er klar** på nytt.
 4. Etterpå åpner du ZIP-filen eller elevfilene under **Åpne opptak eller prosjekt**. Se hvor mange elevspor som er vurdert, og fortsett med neste bord. **Ferdig →** markerer eleven som vurdert og går videre til neste elev. Under **Tilbakemelding** kan du sette inn en formulering og skrive den om.
 
+### Oppgavebank
+
+[Åpne oppgavebanken](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank), velg fag og trykk på en oppgave. Du kan lese elevteksten, se bildene og bla i regnetavlene. Lærertipsene, forslagene til støtte og ekstra utfordringer vises bare her. Velg **Bruk i ny økt** for å få med tid, fag og vurderingskriterier. Du kan redigere alt før du deler.
+
+Har du begynt på en oppgave, velger du **Fra oppgavebanken** ved fellesoppgaven eller ved ønsket bord under **Ulike oppgaver**. Legg til oppgaven etter din egen tekst, eller hent bare bildet eller tavlene. Klasselisten, oppsettet og kriteriene beholdes. Ved endring av en åpen økt velger du selv når oppgaven sendes til elevene.
+
+- [Gjett hva jeg ser!](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank/havnemarkedet) Elevene bruker ledetråder og stedsord for å finne ting på markedet. Etterpå bruker de ordene i en samtale.
+- [Mysteriet i drivhuset](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank/drivhuset) Elevene leter etter spor, begrunner ulike forklaringer og forteller hva som kan ha skjedd.
+
+Velg hvilket språk elevene skal bruke. Bildene er laget med KI og har ingen ferdige merkelapper. Elevene velger **Tekstboks**, klikker ved en ting i bildet og skriver ordet selv. Velg **Ferdig** og deretter **Velg** for å flytte eller endre størrelsen på boksen. Ved lokal lagring deler du bildene med bordfiler eller oppgavekoder. Korte lokale koder alene overfører ikke bildene.
+
 ### Flytt tavla og finn igjen arbeidet
 
 [Prøv på regnetavla](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#regnetavle) · [Se et opptak](https://hrafnir.github.io/fortellerom/kafe.html?v=kd42#demo)
@@ -88,7 +99,7 @@ Ved et tilkoblet bord ser medelevene på samme tavle det du skriver mens du skri
 
 **Brøk – 8. trinn** · [Last ned oppgavemalen](https://hrafnir.github.io/fortellerom/eksempler/brok-8-trinn.kafemal) · [Lærerveiledning og fasit](https://hrafnir.github.io/fortellerom/eksempler/brok-laerer.html)
 
-Velg **Bruk «Brøk – 8. trinn»** på lærersiden, eller hent filen med **Åpne oppgavemal**. Elevene får én regnetavle per oppgave om forkorting, utvidelse, fellesnevner, multiplikasjon, divisjon og en grublis om saft. På hver tavle står det hvordan de kan dra fram flere ruter med **Hånd** og fortsette med **Regn**. Malen foreslår 20 minutter i grupper på tre uten kalkulator.
+Velg [Brøk – 8. trinn i oppgavebanken](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank/brok-8-trinn), eller hent filen med **Åpne oppgavemal**. Elevene får én regnetavle per oppgave om forkorting, utvidelse, fellesnevner, multiplikasjon, divisjon og en grublis om saft. På hver tavle står det hvordan de kan dra fram flere ruter med **Hånd** og fortsette med **Regn**. Malen foreslår 20 minutter i grupper på tre uten kalkulator.
 
 Slå på **Fest til ruter** og klikk i ruten du vil starte i. Hvert siffer, hver bokstav og hvert regnetegn får sin egen rute. `143` bruker tre ruter. I `1/4+2/3` står teller og nevner i hver sin rad, med plusstegnet på linjen mellom radene. Mellomrom hopper én rute fram. Trykk **Enter** for å fortsette under hele regnestykket.
 
@@ -192,7 +203,7 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 ### Automatisk innlevering med Supabase
 
 1. Åpne **Aktiver privat innlevering med lærernøkkel** på lærersiden. Velg din private nøkkelfil og trykk **Koble til**. Som standard husker nettleseren nøkkelen og kobler til Supabase automatisk neste gang. Fjern krysset på en delt maskin og bruk **Logg ut og glem nøkkelen** etterpå. Ta vare på filen på en trygg plass. Alle som har den kan se, laste ned og slette dine innleveringer. Gi hver lærer sin egen nøkkel. Bruk bare skolens godkjente tjenester for elevopptak.
-2. Velg **Ny økt**. Velg fag og tilpass vurderingskriteriene. Legg til en oppgave og eventuelle bilder. Velg **Bord** og angi antall bord og tre eller fire elever per bord. Du kan også fordele en klasseliste. Under **Del** ser du hva som blir delt. Kontroller at privat innlevering er aktiv, og velg **Opprett økt og del**. Bruk **Vis koder på storskjerm** for å vise kodene uten elevnavn.
+2. Velg **Ny økt**. Velg fag og tilpass vurderingskriteriene. Legg til en oppgave og eventuelle bilder. Velg **Bord** og angi antall bord og tre eller fire elever per bord. Du kan også fordele en klasseliste. Under **Del** ser du hva som blir delt. Kontroller at privat innlevering er aktiv, og velg **Opprett økt og del**. Elevnavn vises som standard under hvert bord i **Bord og koder** og på storskjermen. Slå av **Vis elevnavn** i en av visningene for å skjule navnene i begge. Uten en fordelt klasseliste hentes navn fra ferske statusmeldinger mens du følger bordene.
 3. Elevene følger stegene for felles start nedenfor. Når en elev stopper, lagrer nettleseren elevfilen lokalt og starter en nedlasting. La fanen stå åpen til innleveringen er bekreftet. Etter et nettbrudd kan eleven velge **Prøv å levere på nytt** ved den lokale kopien i samme nettleser. Hvis bordet aldri fikk kontakt, kan eleven ta opp lokalt og gi læreren filen manuelt.
 4. Læreren ser mottatte opptak ved hvert bord. Velg **Last ned hele klassen (.zip)**. Mens noen fortsatt laster opp, kan du laste ned de ferdige opptakene. Velg **Åpne opptak eller prosjekt** og åpne ZIP-filen direkte. Last ned på nytt når flere leverer. Kontroller at alle som deltok er med før du velger **Bekreft og slett fra serveren**. Kvitteringen stenger kodene og sletter serverens aktive kopier for hele økten. Lokale kopier beholdes.
 5. Sju dager etter at kodene ble opprettet stenger innleveringen automatisk. En jobb kontrollerer utløpte økter hvert femte minutt og prøver igjen ved feil. Fristen står på lærersiden. Lag kodene tett på undervisningen.
