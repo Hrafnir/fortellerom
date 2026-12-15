@@ -50,6 +50,17 @@ Kladden lagres i IndexedDB i nettleserprofilen på enheten. Nedlastede prosjektf
 
 Har du begynt på en oppgave, velger du **Fra oppgavebanken** ved fellesoppgaven eller ved ønsket bord under **Ulike oppgaver**. Legg til oppgaven etter din egen tekst, eller hent bare bildet eller tavlene. Klasselisten, oppsettet og kriteriene beholdes. Ved endring av en åpen økt velger du selv når oppgaven sendes til elevene.
 
+**[Mine oppgaver](https://hrafnir.github.io/fortellerom/klasse.html?v=kd48#oppgavebank/mine)** samler egne opplegg. Velg **Lagre i Mine oppgaver** mens du lager en økt. Gi oppgaven en tittel. Når du åpner en lagret oppgave som ny økt, kan du oppdatere den eller lagre en ny variant. Har du en mal med ulike oppgaver til bordene, kan du også hente bare ett av bordene inn i et utkast.
+
+Oppgavene ligger i den aktuelle nettleserprofilen på maskinen. Andre som bruker samme profil kan åpne dem. Klasseliste, lærernavn, koder, opptak og elevvurderinger følger ikke med. Unngå personopplysninger i selve oppgaven. Bruk **Last ned mal** før du bytter maskin eller sletter nettleserdata. Filen kan legges inn igjen med **Importer oppgavemal** under **Mine oppgaver**.
+
+#### Naturfag
+
+- [Fra atom til molekyl](https://hrafnir.github.io/fortellerom/klasse.html?v=kd48#oppgavebank/atomet) har tre sider. Elevene finner grunnstoffer i periodesystemet, tegner en skallmodell og bygger tre molekyler med elleve flyttbare atomkort. [Lærerveiledning og fasit](https://hrafnir.github.io/fortellerom/eksempler/atomet-laerer.html)
+- [Evolusjon på to øyer](https://hrafnir.github.io/fortellerom/klasse.html?v=kd48#oppgavebank/evolusjon) lar gruppa sammenligne to bestander av nattsvermere og bruke observasjonene til å forklare naturlig utvalg.
+
+#### Bildesamtaler i språkfag
+
 - [Gjett hva jeg ser!](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank/havnemarkedet) Elevene bruker ledetråder og stedsord for å finne ting på markedet. Etterpå bruker de ordene i en samtale.
 - [Mysteriet i drivhuset](https://hrafnir.github.io/fortellerom/klasse.html#oppgavebank/drivhuset) Elevene leter etter spor, begrunner ulike forklaringer og forteller hva som kan ha skjedd.
 

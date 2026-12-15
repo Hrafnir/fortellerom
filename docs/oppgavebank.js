@@ -1,8 +1,25 @@
 import { el } from "./view.js";
+import { moreEntries } from "./fagbank.js?v=kd48";
+import { listMyTasks, readMyTask, importMyTask, deleteMyTask } from "./mine-oppgaver.js?v=kd48";
 
 // The downloadable file also supplies the pupil text, attachments and rubric
 // shown in the preview. Teacher guidance stays outside the pupil assignment.
 export const entries = [
+  {
+    id: "atomet", subject: "Naturfag", title: "Fra atom til molekyl",
+    format: "3 tavler · Atomkort", minutes: 25,
+    summary: "Utforsk periodesystemet, tegn elektronskall og bygg vann, metan og karbondioksid sammen.",
+    alt: "Periodesystemet med atomnummer og symbol for alle 118 grunnstoffene.",
+    pages: ["Periodesystemet", "Skallmodellen", "Molekylbygging"],
+    descriptions: [
+      "Karbon-12 har to elektroner i første skall og fire i andre. Fyll ut en tom modell av oksygen-16.",
+      "Bygg H₂O, CH₄ og CO₂ med elleve flyttbare atomkort. Tegn bindinger med penn.",
+    ],
+    tip: "La alle lede én side hver. Be dem vise hvor de fant svarene og hvordan de kan sjekke hverandres modeller. Avslutt med forskjellen på CO₂ og 2 CO.",
+    support: "Finn atomnummeret først. Legg to elektroner i innerste skall før dere går videre. På siste side teller dere én strek ved H, to ved O og fire ved C.",
+    challenge: "Bytt oksygen-16 med oksygen-18. Hva må endres i tegningen? Kan dere fremdeles bygge de samme molekylene?",
+    guide: "atomet-laerer.html",
+  },
   {
     id: "havnemarkedet", subject: "Språkfag", title: "Gjett hva jeg ser!",
     format: "Bildesamtale", minutes: 12,
@@ -57,6 +74,7 @@ export const entries = [
     support: "Øv på spørsmålet «¿Dónde está …?» og svar med én hel setning.",
     challenge: "Spill en ny bestilling der kafeen er utsolgt for én ting. Foreslå et alternativ og forklar hvorfor.",
   },
+  ...moreEntries,
 ];
 
 export function combinedText(previous, task, limit = 3000) {
@@ -103,11 +121,44 @@ export function openBank({ use, target, entry }) {
   const filters = el("div", "bank-filters"), grid = el("div", "bank-grid");
   filters.setAttribute("role", "group");
   filters.setAttribute("aria-label", "Filtrer etter fag");
-  list.append(filters, grid);
+  const bar = el("div", "bank-tools");
+  const ready = button("Ferdige oppgaver", () => library(false));
+  const mine = button("Mine oppgaver", () => library(true));
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = "Søk i oppgavene";
+  search.setAttribute("aria-label", search.placeholder);
+  search.oninput = () => filter(subject);
+  bar.append(ready, mine, search);
+  const info = el("div", "bank-private");
+  const file = el("input"), upload = button("Importer oppgavemal", () => file.click());
+  file.type = "file";
+  file.accept = ".kafemal";
+  file.hidden = true;
+  file.onchange = async () => {
+    const [chosen] = file.files;
+    if (!chosen) return;
+    file.value = "";
+    upload.disabled = true;
+    try {
+      const row = await importMyTask(chosen);
+      if (row && dialog.open && personal) library(true);
+    } catch (error) {
+      notice.textContent = error.message;
+    } finally {
+      upload.disabled = false;
+    }
+  };
+  info.append(el("p", "", "Lagret i denne nettleserprofilen. Alle som bruker profilen kan åpne oppgavene. Last ned en mal for å ha en kopi eller bruke den på en annen maskin."), upload, file);
+  const notice = el("p", "bank-notice"), empty = el("p", "bank-empty");
+  notice.setAttribute("role", "status");
+  empty.setAttribute("role", "status");
+  list.append(bar, info, notice, filters, grid, empty);
   dialog.append(header, list, detail);
   const urls = new Map();
-  let selected, scroll = 0;
+  let selected, scroll = 0, personal, subject, revision = 0;
   function material(item) {
+    if (item.file) return readMyTask(item);
     if (!loaded.has(item))
       loaded.set(item, loadEntry(item).catch(error => {
         loaded.delete(item);
@@ -119,38 +170,85 @@ export function openBank({ use, target, entry }) {
     if (!urls.has(file)) urls.set(file, URL.createObjectURL(file));
     return urls.get(file);
   }
-  function filter(subject) {
+  function filter(value) {
+    subject = value;
+    const terms = search.value.trim().toLocaleLowerCase("nb").split(/\s+/);
     for (const b of filters.children)
       b.setAttribute("aria-pressed", String(b.textContent === subject));
-    for (const card of grid.children)
-      card.hidden = subject !== "Alle fag" && card.dataset.subject !== subject;
+    for (const card of grid.children) {
+      card.hidden = (subject !== "Alle fag" && card.dataset.subject !== subject)
+        || !terms.every(term => card.dataset.search.includes(term));
+    }
+    empty.textContent = grid.childElementCount
+      ? "Ingen oppgaver passer til søket og fagvalget."
+      : "Her kan du samle dine egne oppgaver. Velg «Lagre i Mine oppgaver» når du lager en økt, eller importer en .kafemal-fil.";
+    empty.hidden = !!grid.querySelector(".bank-card:not([hidden])");
   }
-  for (const subject of new Set(["Alle fag", ...entries.map(item => item.subject)]))
-    filters.append(button(subject, () => filter(subject)));
+
+  async function library(own) {
+    const current = ++revision;
+    personal = own;
+    mine.setAttribute("aria-pressed", String(own));
+    ready.setAttribute("aria-pressed", String(!own));
+    info.hidden = !own;
+    search.value = "";
+    search.disabled = true;
+    notice.textContent = own ? "Henter lagrede oppgaver …" : "";
+    empty.hidden = true;
+    filters.replaceChildren();
+    grid.replaceChildren();
+    try {
+      const items = own ? await listMyTasks() : entries;
+      if (current !== revision || !dialog.open) return;
+      notice.textContent = "";
+      const subjects = Array.from(new Set(items.map(item => item.subject))).sort((a,b) => a.localeCompare(b, "nb"));
+      filters.hidden = subjects.length < 2;
+      for (const name of ["Alle fag", ...subjects])
+        filters.append(button(name, () => filter(name)));
+      grid.append(...items.map(cardFor));
+      search.disabled = !items.length;
+      filter("Alle fag");
+    } catch (e) {
+      if (current === revision) notice.textContent = e.message;
+    }
+  }
 
   function cardFor(item) {
     const card = button("", () => showDetail(item), "bank-card");
     card.dataset.subject = item.subject;
     card.dataset.entry = item.id;
+    card.dataset.search = [item.title, item.subject, item.summary, item.format, item.pages?.join(" ")].join(" ").toLocaleLowerCase("nb");
     const img = el("img"), copy = el("span", "bank-copy");
     img.alt = "";
-    if (item.cover) img.src = "./eksempler/" + item.cover + ".svg";
+    if (item.file) {
+      card.append(el("span", "bank-stamp", item.format + " · " + new Date(item.updated).toLocaleDateString("nb-NO")));
+    } else if (item.cover) img.src = "./eksempler/" + item.cover + ".svg";
     else material(item).then(data => {
-      if (dialog.open) img.src = url(data.tasks[0].pictures[0]);
+      if (img.isConnected) img.src = url(data.tasks[0].pictures[0]);
     }).catch(() => { img.hidden = true; });
     copy.append(el("span", "bank-meta", item.subject + " · " + item.minutes + " min"),
       el("strong", "", item.title), el("span", "bank-summary", item.summary));
-    card.append(img, copy);
+    if (!item.file) card.append(img);
+    card.append(copy);
     return card;
   }
   function showList() {
-    const previous = selected && grid.querySelector('[data-entry="' + selected.id + '"]');
+    if (personal === undefined) library(false);
+    const previous = selected && Array.from(grid.children).find(card => card.dataset.entry === selected.id);
     selected = null;
     detail.hidden = back.hidden = true;
     list.hidden = false;
     title.textContent = "Oppgavebank";
     dialog.scrollTop = scroll;
     (previous || title).focus({preventScroll:true});
+  }
+  function enlarge(image) {
+    const overlay = el("dialog", "bank-zoom");
+    overlay.setAttribute("aria-label", "Forstørret bilde");
+    overlay.append(button("Lukk bilde", () => overlay.close()), image.cloneNode());
+    dialog.append(overlay);
+    overlay.onclose = () => overlay.remove();
+    overlay.showModal();
   }
   function preview(item, task) {
     const figures = task.boards.map(b => b.photo).concat(task.pictures);
@@ -159,19 +257,29 @@ export function openBank({ use, target, entry }) {
       const img = el("img"), pages = el("div", "bank-pages");
       const choose = i => {
         img.src = url(figures[i]);
-        img.alt = item.alt || "Regnetavle " + (i + 1);
+        img.alt = (i ? item.descriptions?.[i-1] : item.alt)
+          || (i < task.boards.length ? "Regnetavle " + (i + 1) : "Bilde " + (i + 1 - task.boards.length));
         Array.from(pages.children).forEach((b, n) => b.setAttribute("aria-pressed", String(i === n)));
       };
-      visual.append(img);
+      const expand = button("", () => enlarge(img), "bank-expand");
+      expand.setAttribute("aria-label", "Forstørr bildet");
+      expand.append(img);
+      visual.append(expand);
       if (figures.length > 1) {
         figures.forEach((_, i) => {
-          const b = button(String(i + 1), () => choose(i));
-          b.setAttribute("aria-label", "Vis regnetavle " + (i + 1));
+          const label = item.pages?.[i];
+          const b = button(label || String(i + 1), () => choose(i));
+          if (!label) b.setAttribute("aria-label", i < task.boards.length
+            ? "Vis regnetavle " + (i + 1) : "Vis bilde " + (i + 1 - task.boards.length));
           pages.append(b);
         });
         visual.append(pages);
       }
       choose(0);
+    }
+    if (item.file) {
+      visual.hidden = !figures.length;
+      return visual;
     }
     const guide = el("div", "bank-tips");
     guide.append(el("h3", "", "Til læreren"), el("p", "", item.tip),
@@ -199,30 +307,63 @@ export function openBank({ use, target, entry }) {
     try {
       const data = await material(item);
       if (!dialog.open || selected !== item) return;
-      const task = data.tasks[0], contents = el("div", "bank-content");
+      const contents = el("div", "bank-content");
+      let task = data.tasks[0];
       const words = el("div"), criteria = el("details"), rows = el("ul");
       rows.append(...data.rubric.criteria.map(c => el("li", "", c)));
       criteria.append(el("summary", "", "Forslag til vurderingskriterier"), rows);
-      words.append(el("span", "bank-meta", item.subject + " · " + item.format + " · " + data.minutes + " min"),
-        el("h3", "", "Til elevene"), el("p", "bank-text", task.text), criteria);
-      contents.append(preview(item, task), words);
+      words.append(el("span", "bank-meta", item.subject + " · " + item.format + " · " + data.minutes + " min"));
+      if (!data.common) {
+        const label = el("label", "bank-pick", target ? "Hent oppgave fra" : "Forhåndsvis oppgaven for");
+        const pick = el("select");
+        data.tasks.forEach((_, i) => pick.append(new Option("Bord " + (i + 1), String(i))));
+        pick.onchange = () => renderTask(data.tasks[Number(pick.value)]);
+        label.append(pick);
+        words.append(label);
+      }
+      const text = el("p", "bank-text");
+      words.append(el("h3", "", "Til elevene"), text, criteria);
       const foot = el("footer"), actions = el("div", "bank-actions"), error = el("p", "bank-error");
       error.setAttribute("role", "alert");
       const download = el("a", "", "Last ned mal");
-      download.href = source(item);
-      download.download = item.id + ".kafemal";
+      download.href = item.file ? url(item.file) : source(item);
+      download.download = (item.file ? item.title.replace(/[^a-zA-Z0-9æøåÆØÅ _-]/g, "-") : item.id) + ".kafemal";
       function apply(only) {
         try {
-          if (use(data, only)) dialog.close();
+          const plan = target ? { ...data, tasks: [task] } : data;
+          if (use(plan, only, !target && item.file ? item : undefined)) dialog.close();
         } catch (e) { error.textContent = e.message; }
       }
-      actions.append(download);
-      if (target && (task.pictures.length || task.boards.length))
-        actions.append(button(task.boards.length ? "Bare tavlene" : "Bare bildet", () => apply(true)));
+      if (item.file) {
+        const remove = button("Slett", async () => {
+          try {
+            if (await deleteMyTask(item) && dialog.open && selected === item) {
+              scroll = 0;
+              showList();
+              library(true);
+            }
+          } catch (e) { error.textContent = e.message; }
+        }, "bank-delete");
+        actions.append(remove);
+      }
+      const attachments = button("", () => apply(true));
+      function renderTask(current) {
+        task = current;
+        text.textContent = task.text;
+        error.textContent = "";
+        const visual = preview(item, task);
+        contents.classList.toggle("bank-plain", visual.hidden);
+        contents.replaceChildren(visual, words);
+        attachments.hidden = !target || !(task.pictures.length || task.boards.length);
+        attachments.textContent = task.boards.length ? (task.pictures.length ? "Bare vedleggene" : "Bare tavlene")
+          : (task.pictures.length > 1 ? "Bare bildene" : "Bare bildet");
+      }
+      renderTask(task);
+      actions.append(download, attachments);
       actions.append(button(target ? "Legg til " + target : "Bruk i ny økt", () => apply(false), "primary"));
       foot.append(error, el("small", "", target
         ? "Du beholder teksten, vedleggene og innstillingene du allerede har."
-        : "Du kan redigere oppgaven før du deler den."), actions);
+        : data.common ? "Du kan redigere oppgaven før du deler den." : "Alle bordene følger med i den nye økten."), actions);
       detail.replaceChildren(contents, foot);
     } catch (e) {
       if (dialog.open && selected === item)
@@ -236,10 +377,11 @@ export function openBank({ use, target, entry }) {
       history.replaceState(null, "", location.pathname + location.search);
   };
   document.body.append(dialog);
-  grid.append(...entries.map(cardFor));
-  filter("Alle fag");
-  showList();
   dialog.showModal();
   const item = entries.find(item => item.id === entry);
   if (item) showDetail(item);
+  else {
+    library(entry === "mine");
+    showList();
+  }
 }

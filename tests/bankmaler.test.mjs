@@ -77,3 +77,25 @@ test("the schoolyard discussion imports as a shared social studies task without 
   assert.match(task.text, /skolegård/i);
   assert.match(task.text, /argument|begrunn|synspunkt/i);
 });
+
+test("the atom lesson has two drawing pages and a complete set of movable atoms", async () => {
+  const file = await example("atomet");
+  let offset = 12 + file.readUInt32BE(8);
+  const task = sharedTask(JSON.parse(file.subarray(12, offset)), "naturfag");
+  assert.equal(task.pictures.length, 3);
+  const pages = task.pictures.map(bytes => {
+    const page = file.subarray(offset, offset + bytes);
+    offset += bytes;
+    assert.equal(page.readUInt16BE(0), 0xffd8);
+    assert.equal(page.readUInt16BE(page.length - 2), 0xffd9);
+    return readPlacement(new Blob([page]));
+  });
+  assert.equal(offset, file.length);
+  const [table, shell, atoms] = await Promise.all(pages);
+  assert.equal(table, undefined);
+  assert.equal(shell, undefined);
+  assert.equal(atoms.count, 11);
+  assert.equal(atoms.images, 11);
+  assert.match(task.text, /H₂O, CH₄ og CO₂/);
+  assert.match(task.text, /Flytt kort/);
+});

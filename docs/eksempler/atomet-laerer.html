@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="nb">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Fra atom til molekyl · Lærerveiledning og fasit · Kafédialog</title>
+    <link rel="icon" href="../assets/logo.svg" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../kafe.css" />
+    <link rel="stylesheet" href="../klasse.css" />
+    <link rel="stylesheet" href="../kafe-v2.css" />
+    <style>
+      .topbar { flex-wrap: wrap; }
+      main.cafe { display: grid; gap: 18px; max-width: 940px; line-height: 1.46; }
+      .cafe :is(header, .panel) { display: grid; gap: 10px; }
+      .cafe :is(h1,h2,p) { margin: 0; }
+      .cafe strong, .cafe a:not(.action) { color: var(--accent); }
+      .cafe .actions { gap: 18px; }
+      .cafe table { border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; }
+      .cafe th, .cafe td { padding: 5px 10px; text-align: center; border-bottom: 1px solid var(--line); }
+      .cafe :is(th,td):first-child { text-align: left; }
+      .molecules { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+      figure { margin: 0; padding: 10px; border-radius: 12px; background: #eaf3e9; text-align: center; }
+      figure svg { width: 100%; max-height: 112px; font-size: 23px; font-weight: 700; fill: #143f37; }
+      svg path { stroke: #14675e; stroke-width: 3; fill: none; }
+      figcaption { font-size: .93rem; }
+      .cafe aside { padding: 12px 16px; background: #fff0d4; border-radius: 12px; }
+      @media screen and (max-width: 570px) {
+        .cafe table { font-size: .84rem; }
+        .cafe th, .cafe td { padding: 5px 2px; }
+        .molecules { grid-template-columns: 1fr; }
+      }
+      @page { size: A4 portrait; margin: 12mm; }
+      @media print {
+        :root, body { font-size: 10pt; background: white; min-height: 0; }
+        .topbar, .cafe .actions, .sources { display: none; }
+        main.cafe { padding: 0; gap: 3mm; line-height: 1.3; }
+        .cafe :is(header, .panel) { border: 0; box-shadow: none; gap: 1.4mm; padding: 0; break-inside: avoid; }
+        .cafe h1 { font-size: 19pt; }
+        .cafe h2 { font-size: 13pt; }
+        .cafe figure { padding: 0; }
+        .cafe figure svg { max-height: 22mm; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand"><img src="../assets/logo.svg" width="34" height="34" alt="" />Kafédialog</div>
+      <button type="button" id="print">Skriv ut fasit</button>
+    </header>
+    <main class="cafe">
+      <header>
+        <strong>Lærerveiledning · Naturfag · 25 min · 3 elever per bord</strong>
+        <h1>Fra atom til molekyl</h1>
+        <p>La elevene bruke periodesystemet til å forklare en tegning og deretter bygge molekyler.
+          Én foreslår, én tegner eller flytter, og én spør «Hvordan vet vi det?». Bytt roller for hver side.</p>
+        <div class="actions">
+          <a class="action" href="../klasse.html?v=kd48#oppgavebank/atomet">Åpne i oppgavebanken</a>
+          <a href="./atomet.kafemal" download>Last ned oppgavemalen</a>
+        </div>
+      </header>
+      <section class="panel card">
+        <h2>1 · Finn tre grunnstoffer · 5 min</h2>
+        <p>Gi hver elev ett symbol. Be dem vise med pekeren hvordan de finner gruppen og perioden.</p>
+        <table>
+          <thead><tr><th>Grunnstoff</th><th>Atomnummer</th><th>Gruppe</th><th>Periode</th></tr></thead>
+          <tbody>
+            <tr><td>Hydrogen (H)</td><td>1</td><td>1</td><td>1</td></tr>
+            <tr><td>Karbon (C)</td><td>6</td><td>14</td><td>2</td></tr>
+            <tr><td>Oksygen (O)</td><td>8</td><td>16</td><td>2</td></tr>
+          </tbody>
+        </table>
+        <p>Karbon og oksygen står i samme vannrette rad. Svovel (S) står i samme loddrette kolonne som oksygen.
+          <strong>Spør hva elevene nå kan forutsi om antall elektronskall i karbon og oksygen.</strong></p>
+      </section>
+      <section class="panel card">
+        <h2>2 · Forklar skallmodellen · 7 min</h2>
+        <p><strong>Karbon-12</strong> har 6 protoner, 6 nøytroner og 6 elektroner fordelt på to skall, 2 innerst og 4 ytterst.</p>
+        <p><strong>Oksygen-16</strong> har atomnummer 8. Det gir 8 protoner og, i et nøytralt atom, 8 elektroner.
+          Massetallet 16 gir 16 − 8 = 8 nøytroner. Elevene tegner 2 elektroner innerst og 6 ytterst.
+          Begge atomene er i periode 2 og har to skall med elektroner i grunntilstanden.</p>
+        <p><strong>Ekstra</strong> · Hvis noen sier at det alltid er like mange protoner og nøytroner, prøv oksygen-18.
+          Det har 10 nøytroner. Elektronfordelingen er den samme, og det kan inngå i de samme molekylene.</p>
+      </section>
+      <section class="panel card">
+        <h2>3 · Bygg og sjekk bindingene · 10 min</h2>
+        <p>La hver elev lede byggingen av ett molekyl. Velg <strong>Flytt kort</strong> for å dra atomene til prikkene og
+          <strong>Penn</strong> for å tegne bindinger. Hver strek viser ett delt elektronpar.</p>
+        <div class="molecules">
+          <figure>
+            <svg viewBox="0 0 180 112" role="img" aria-label="Oksygen med en enkeltbinding til hvert av to hydrogenatomer">
+              <path d="M76 45 48 68 M104 45 132 68"/>
+              <text x="81" y="42">O</text><text x="26" y="88">H</text><text x="137" y="88">H</text>
+            </svg>
+            <figcaption><strong>Vann · H₂O</strong><br />To enkeltbindinger</figcaption>
+          </figure>
+          <figure>
+            <svg viewBox="0 0 180 112" role="img" aria-label="Karbon med en enkeltbinding til hvert av fire hydrogenatomer">
+              <path d="M90 27V42 M90 70V85 M47 56H75 M104 56H133"/>
+              <text x="82" y="64">C</text><text x="81" y="22">H</text><text x="81" y="108">H</text>
+              <text x="26" y="64">H</text><text x="137" y="64">H</text>
+            </svg>
+            <figcaption><strong>Metan · CH₄</strong><br />Fire enkeltbindinger</figcaption>
+          </figure>
+          <figure>
+            <svg viewBox="0 0 180 112" role="img" aria-label="Karbon med en dobbeltbinding til hvert av to oksygenatomer">
+              <path d="M47 52H75 M47 60H75 M104 52H132 M104 60H132"/>
+              <text x="82" y="64">C</text><text x="24" y="64">O</text><text x="137" y="64">O</text>
+            </svg>
+            <figcaption><strong>Karbondioksid · CO₂</strong><br />To dobbeltbindinger</figcaption>
+          </figure>
+        </div>
+        <p>Be elevene telle strekene ved hvert atom. I disse molekylene får H én, O to og C fire.
+          Tegningene viser hvem som er bundet til hvem. I rommet er vannmolekylet vinklet, metan tetraedrisk og karbondioksid rett.</p>
+      </section>
+      <aside>
+        <strong>Avslutt sammen · 3 min</strong>
+        <p>«Er CO₂ og 2 CO det samme?» La elevene telle hvert atom. CO₂ er ett molekyl med ett C og to O.
+          2 CO er to molekyler med til sammen to C og to O. Hva endrer seg når tallet står foran hele formelen?</p>
+      </aside>
+      <small class="sources">Faglig grunnlag ·
+        <a href="https://www.periodesystemet.no/">Universitetet i Oslo</a> ·
+        <a href="https://periodic-table.rsc.org/element/6/carbon">Karbon</a> og
+        <a href="https://periodic-table.rsc.org/element/8/oxygen">oksygen hos Royal Society of Chemistry</a> ·
+        <a href="https://www.chem.uwec.edu/chem101_s01/pages/overheads/C101_over04_L.pdf#page=80">Molekylmodeller ved University of Wisconsin–Eau Claire</a>
+      </small>
+    </main>
+    <script>document.getElementById("print").onclick = () => window.print();</script>
+  </body>
+</html>

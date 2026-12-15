@@ -5,7 +5,8 @@ import { listSessions } from "./kafe-store.js?v=kd44";
 import { planFor, progressText, reviewsOf, rubricLabel } from "./kafe-vurdering.js?v=kd44";
 import { setupRubric } from "./klasse-fag.js?v=kd44";
 import { drawDeskNames, monitorClass } from "./klasse-bordstatus.js?v=kd47";
-import { openBank, combinedText } from "./oppgavebank.js?v=kd47";
+import { openBank, combinedText } from "./oppgavebank.js?v=kd48";
+import { saveMyTaskDialog } from "./mine-oppgaver.js?v=kd48";
 
 const $ = id => document.getElementById(id);
 const date = t => new Date(t).toLocaleString("nb-NO", { dateStyle: "short", timeStyle: "short" });
@@ -137,6 +138,47 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     return named.length ? named : Array.from({ length: Number($("conversationCount").value) },
       (_, i) => ({ number: i + 1, count: planner.size }));
   }
+  function currentTemplate() {
+    if (!$("minutes").checkValidity()) throw Error("Velg mellom 1 og 480 minutter.");
+    const groups = tables();
+    const tasks = common()
+      ? [{ text: $("commonTask").value, ...commonPictures.material() }]
+      : groups.map(t => fields[t.number - 1]).map(g => ({ text: g.task.value, ...g.pictures.material() }));
+    return {
+      title: $("classTitle").value,
+      minutes: Number($("minutes").value),
+      size: planner.size,
+      count: groups.length,
+      resolution: Number($("conversationResolution").value),
+      common: common(),
+      rubric: rubric.exportPlan(),
+      tasks,
+    };
+  }
+  let myTask;
+  const save = el("button", "", "Lagre i Mine oppgaver"), saved = el("small");
+  save.id = "saveMyTask";
+  save.type = "button";
+  save.setAttribute("aria-haspopup", "dialog");
+  saved.id = "myTaskStatus";
+  saved.setAttribute("role", "status");
+  save.onclick = async () => {
+    saved.textContent = "";
+    try {
+      const data = currentTemplate();
+      if (!data.tasks.some(t => t.text.trim() || t.pictures.length || t.boards.length))
+        throw Error(data.common ? "Skriv en oppgave eller legg til et bilde eller en tavle først."
+          : "Legg inn en oppgave på minst ett bord i steg 2.");
+      const row = await saveMyTaskDialog(data, myTask);
+      if (row) {
+        myTask = row;
+        saved.textContent = "«" + row.title + "» lagret i Mine oppgaver i denne nettleseren.";
+      }
+    } catch (e) {
+      saved.textContent = e.message;
+    }
+  };
+  plan.addEventListener("input", () => { saved.textContent = ""; });
   $("shareTemplate").onclick = async () => {
     const b = $("shareTemplate"),
       message = $("templateSaved");
@@ -150,22 +192,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
         return;
       message.textContent = "Lager oppgavemal …";
       const { saveTemplate } = await import("./klasse-mal.js?v=kd44");
-      const groups = tables();
-      const tasks = common()
-        ? [{ text: $("commonTask").value, ...commonPictures.material() }]
-        : groups
-            .map((t) => fields[t.number - 1])
-            .map((g) => ({ text: g.task.value, ...g.pictures.material() }));
-      await saveTemplate({
-        title: $("classTitle").value,
-        minutes: Number($("minutes").value),
-        size: planner.size,
-        count: groups.length,
-        resolution: Number($("conversationResolution").value),
-        common: common(),
-        rubric: rubric.exportPlan(),
-        tasks,
-      });
+      await saveTemplate(currentTemplate());
       message.textContent =
         "Malen er sendt til Nedlastinger. Kollegaen velger «Åpne oppgavemal» på lærersiden.";
     } catch (e) {
@@ -227,7 +254,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       $("openTemplate").disabled = $("openBank").disabled = false;
     }
   }
-  function applyTemplate(data) {
+  function applyTemplate(data, _attachmentsOnly, personal) {
     if (
       !confirm(
         "Åpne «" +
@@ -256,6 +283,8 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       g.pictures.replace(item);
     });
     reused = false;
+    myTask = personal;
+    saved.textContent = "";
     for (const note of plan.querySelectorAll(".bank-result")) note.textContent = "";
     $("templateSaved").textContent = "";
     view("setup");
@@ -359,6 +388,8 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
       $("reviewSettings").hidden = update;
     $("groupOptions").hidden = $("assignSeats").hidden = $("sizeHint").hidden = update;
     $("stepActions").hidden = update || step === 2;
+    if (step === 2) $("shareTemplate").before(save, saved);
+    else $("nextStep").before(saved, save);
     $("advancedLocal").hidden = $("existingBoardSetup").hidden = update || step !== 2;
     $("nextStep").textContent = step ? "Se over og del →" : "Velg bord →";
     $("taskSharing").hidden = !update;

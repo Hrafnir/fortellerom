@@ -1,0 +1,20 @@
+#myTaskStatus { flex: 1 1 190px; color: var(--kd-fir); overflow-wrap: anywhere; }
+#myTaskStatus:empty, .my-task-dialog [role=alert]:empty { display: none; }
+#saveMyTask { background: #fff4de; color: #693d18; border-color: #eccfa1; }
+#saveMyTask:hover { background: #ffe7bc; }
+.my-task-dialog {
+  width: min(94vw, 540px);
+  padding: clamp(16px, 3vw, 25px);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.my-task-dialog h2 { margin: 0; font-size: 1.38rem; }
+.my-task-dialog p { margin: .65rem 0; font-size: .94rem; color: var(--muted); }
+.my-task-dialog .my-task-info { color: var(--kd-fir); font-weight: 650; }
+.my-task-dialog summary { color: var(--accent); cursor: pointer; font-weight: 650; }
+.my-task-dialog details p { white-space: pre-line; }
+.my-task-dialog details strong { display: block; margin-top: 10px; }
+.my-task-dialog img { display: block; width: 100%; border-radius: 8px; margin-bottom: 8px; }
+.my-task-dialog form:not([aria-busy]) [role=alert] { color: #912c1c; }
+.my-task-dialog .dialog-actions { border-top: 1px solid var(--line); padding-top: 12px; flex-wrap: wrap; }
+.my-task-dialog .subtle { margin-right: auto; }
