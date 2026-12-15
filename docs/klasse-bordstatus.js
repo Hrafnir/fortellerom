@@ -1,6 +1,6 @@
 import { deskSummary, receiptTag } from "./kafe-status.js?v=kd30";
 import { lookupTable, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
-import { roomKeys, seal, unseal } from "./kafe-skyrom.js?v=kd46";
+import { roomKeys, seal, unseal } from "./kafe-skyrom.js?v=kd50";
 
 // The seating plan is available before anyone joins. Without a plan use only
 // current reports, not the history of every recording attempt at this table.
@@ -176,8 +176,11 @@ export function monitorClass(set, label) {
       const status = row.querySelector(".desk-status");
       status.textContent = issue || base;
       const slots = row.querySelector(".table-delivery [data-initial]");
-      if (slots && effective.count)
-        slots.textContent = " · " + effective.count + (effective.count === 1 ? " plass" : " plasser");
+      if (slots && effective.count) {
+        const planned = t.count || effective.count;
+        slots.textContent = " · " + planned + (planned === 1 ? " plass" : " plasser") +
+          (live.length && planned !== effective.count ? " · " + effective.count + " valgt ved bordet" : "");
+      }
       row.classList.toggle("attention3", !!issue);
       if (issue) {
         issues++;

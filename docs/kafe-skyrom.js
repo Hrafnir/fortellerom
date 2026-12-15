@@ -250,7 +250,7 @@ export function createCloudTransport(
   // on reconnect if the coordinator stops responding to the room's pings.
   async function elect(s) {
     const requested = now();
-    const { host, leaseMs } = await claimHost(cloudRoom, id);
+    const { host, leaseMs, count } = await claimHost(cloudRoom, id);
     if (s !== active) return;
     if (!host || !Number.isFinite(leaseMs) || (s.host && host !== id))
       return retry();
@@ -281,6 +281,9 @@ export function createCloudTransport(
       }
     }
     if (host === id) {
+      // The lease response comes from the server. A broadcast suggestion
+      // from a participant still requires a pupil to confirm it.
+      handlers.onRegisteredCount?.(count, cloudRoom.count);
       s.renewBy = requested + leaseMs;
       s.renewTimer = setTimeout(
         () => {

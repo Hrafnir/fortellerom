@@ -35,7 +35,7 @@ import { readConversationCode } from "./kafe-samtalekode.js?v=sky2";
 import { checkRoom, wrongCodes } from "./kafe-tilkobling.js";
 import { setupCodePair, readCodePair } from "./klasse-kodefelt.js?v=sky2";
 import { enablePupilPictures } from "./kafe-elevbilder.js";
-import { openGroupDesk } from "./klasse-gruppebord.js?v=kd49";
+import { openGroupDesk } from "./klasse-gruppebord.js?v=kd50";
 
 import { openFraming } from "./kafe-utsnitt.js?v=kd30";
 import { recordingClock } from "./kafe-opptakstid.js";

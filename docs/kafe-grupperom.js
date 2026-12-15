@@ -61,6 +61,9 @@ export function createGroupRoom({
   // A temporary extra connection may expand the table, but it must not
   // permanently change the number the pupils explicitly agreed to wait for.
   let expectedCount = count;
+  // Remember the last teacher setting separately from the pupils' choice.
+  // Include it in the roster in case a guest takes over as coordinator.
+  let registeredCount;
 
   function display() {
     if (closed) return;
@@ -124,6 +127,7 @@ export function createGroupRoom({
       members,
       count,
       expectedCount,
+      registeredCount,
       revision,
       phase,
       ballot,
@@ -402,6 +406,7 @@ export function createGroupRoom({
       count = msg.count;
       if (validCount(msg.expectedCount) && msg.expectedCount <= count)
         expectedCount = msg.expectedCount;
+      if (validCount(msg.registeredCount)) registeredCount = msg.registeredCount;
       revision = msg.revision;
       clearTimeout(rosterTimer);
       if (!connected) tell("Tilkoblet gruppen.");
@@ -495,6 +500,18 @@ export function createGroupRoom({
     id,
     group,
     hasStarted: () => phase === "started",
+    onRegisteredCount(n, initial) {
+      if (closed || role !== "host" || phase === "started" || !validCount(n)) return;
+      const previous = registeredCount ?? initial;
+      registeredCount = n;
+      if (!validCount(previous) || previous === n) return;
+      // When moving someone to another table, keep their current seat
+      // until they leave. onDrop will then use the new expected count.
+      expectedCount = n;
+      const size = Math.max(n, members.length);
+      if (size === count) announce();
+      else resize(size, false);
+    },
     onOpen(host) {
       if (closed) return;
       isolate();

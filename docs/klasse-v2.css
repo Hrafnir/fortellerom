@@ -104,6 +104,47 @@ main.cafe:has(.workspace-teacher) { width: min(1180px, 100%); margin: 0 auto; pa
 #screenTables span { font-size: 1.3rem; }
 #screenTables strong { display: block; letter-spacing: .1em; font: 750 clamp(2.5rem, 4vw, 4rem)/1.15 ui-monospace, monospace; }
 #screenTables .desk-names { font-size: clamp(1rem, 1.45vw, 1.28rem); font-weight: 550; line-height: 1.32; margin-top: 7px; }
+#groupEditor { width: min(96vw, 1180px); padding: 0; background: #fff; }
+#groupEditor form { display: flex; flex-direction: column; max-height: 92dvh; }
+#groupEditor header, #groupEditor footer { padding: 16px 22px; }
+#groupEditor h2, #groupEditor h3, #groupEditor p { margin: 0; }
+#groupEditor p { line-height: 1.35; font-size: .94rem; color: var(--muted); }
+#groupEditor #groupHelp { margin-top: 5px; }
+#editDesks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 342px), 1fr));
+  gap: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px 22px;
+  background: #f4f7f3;
+  border-block: 1px solid var(--line);
+}
+.edit-desk { min-width: 0; padding: 13px; background: white; border: 1px solid var(--line); border-radius: 13px; }
+.edit-desk:focus-within { border-color: var(--accent); }
+.edit-desk h3, .edit-desk-actions { display: flex; align-items: center; justify-content: space-between; }
+.edit-desk h3 { font-size: 1.02rem; }
+.edit-desk code { letter-spacing: .08em; color: var(--accent); }
+.edit-place { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+#groupEditor .edit-place input { flex: 1; padding: 8px; }
+#groupEditor .edit-place select { width: 72px; appearance: auto; background: white; padding: 8px 3px; font-weight: 650; color: var(--accent); cursor: pointer; }
+#groupEditor .remove-place { min-width: 34px; padding: 4px; border-color: transparent; color: var(--muted); }
+#groupEditor .remove-place:hover:enabled { background: #fff1eb; color: #962d1e; }
+.edit-desk-actions { margin-top: 9px; }
+#groupEditor .add-place { color: var(--accent); min-height: 34px; padding: 5px 10px; background: #edf6ef; }
+#groupEditor .add-place:hover:enabled { border-color: var(--accent); }
+#groupEditor .actions { margin: 12px 0 0; justify-content: flex-end; }
+#groupTotal { margin-right: auto; font-weight: 650; }
+#groupEditor #groupError:not(:empty) { color: #962d1e; margin-top: 8px; }
+@media(max-width: 620px), (max-height: 580px) {
+  #editDesks, #groupEditor header, #groupEditor footer { padding: 10px; }
+  #groupEditor p { font-size: .85rem; }
+  #groupEditor .edit-place input { font-size: 1rem; }
+  #groupEditor .actions { margin-top: 6px; }
+  #groupTotal { display: none; }
+  #groupEditor form { overflow-y: auto; }
+  #editDesks { min-height: min(170px, 50dvh); }
+}
 @media(max-width:700px) {
   .teacher-choices { grid-template-columns: minmax(0,1fr); gap: 10px; }
   #workSteps .switcher button { font-size: .8rem; padding: 4px; }

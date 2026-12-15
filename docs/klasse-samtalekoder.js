@@ -6,11 +6,17 @@ import {
   readConversationCode,
 } from "./kafe-samtalekode.js?v=sky2";
 import { el, icon } from "./view.js";
-import { setupDelivery } from "./klasse-levering.js?v=kd43";
+import { setupDelivery } from "./klasse-levering.js?v=kd50";
 import { matchingSets } from "./kafe-tilkobling.js";
 
 const prefix = "fortellerom-samtalekoder/";
 const $ = (id) => document.getElementById(id);
+function storeSet(set) {
+  if (set.cloud) {
+    const names = Object.fromEntries(set.tables.map((t) => [t.code, t.names]));
+    sessionStorage.setItem(prefix + set.id, JSON.stringify(names));
+  } else localStorage.setItem(prefix + set.id, JSON.stringify(set));
+}
 function setLabel(set) {
   return (
     set.classCode +
@@ -344,12 +350,7 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
     $("conversationTitle").focus();
     try {
       if (set.plan) rememberPlan(set.tables, set.plan);
-      if (set.cloud) {
-        const names = Object.fromEntries(
-          set.tables.map((t) => [t.code, t.names]),
-        );
-        sessionStorage.setItem(prefix + set.id, JSON.stringify(names));
-      } else localStorage.setItem(prefix + set.id, JSON.stringify(set));
+      storeSet(set);
       status(
         set.cloud
           ? "Privat innlevering er åpen. Del elevlenken og kodene."
@@ -360,6 +361,23 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
         "Kopier kodene før du lukker fanen. Nettleseren kunne ikke lagre dem.",
       );
     }
+  }
+  async function saveGroups(set, { groups, changes }) {
+    if (active !== set || set.cloud !== delivery.enabled()) throw Error("Åpne økten på nytt.");
+    if (set.cloud && changes.length) await delivery.setSeats(set, changes);
+    // Keep the same objects, monitor subscriptions, links and open cards.
+    set.tables.forEach((table, i) => Object.assign(table, groups[i]));
+    try {
+      storeSet(set);
+      status("Gruppene er lagret. Bruk de samme kodene." +
+        (!set.cloud && changes.length ? " Be elevene velge riktig antall ved bordet før start." : ""));
+    } catch {
+      status(set.cloud
+        ? "Plassene er oppdatert. Nettleseren kunne ikke huske navnene ved ny innlasting."
+        : "Gruppene er oppdatert på siden. Nettleseren kunne ikke lagre dem til neste gang.");
+    }
+    if (changes.length && set.cloud) delivery.refreshSeats();
+    $("showDeskNames").dispatchEvent(new Event("change"));
   }
   $("retryRegistration").onclick = () => {
     if (pending) activate(pending);
@@ -433,6 +451,6 @@ export function setupConversationCodes(pupilURL, assignedTables, updateLinks, ge
   };
   return {
     active: () => active, sets: visibleSets, enabled: delivery.enabled,
-    show, generate, getTasks, suspend: () => delivery.select(null),
+    show, generate, getTasks, saveGroups, suspend: () => delivery.select(null),
   };
 }

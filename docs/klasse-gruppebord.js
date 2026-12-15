@@ -1,6 +1,6 @@
-import { createGroupRoom } from "./kafe-grupperom.js?v=kd46";
+import { createGroupRoom } from "./kafe-grupperom.js?v=kd50";
 import { createManualTransport } from "./kafe-direkte.js?v=sky2";
-import { createCloudTransport } from "./kafe-skyrom.js?v=kd46";
+import { createCloudTransport } from "./kafe-skyrom.js?v=kd50";
 import { claimHost, PUBLIC_KEY, REALTIME_URL } from "./kafe-sky.js?v=sky3";
 import { createGroupBoard } from "./kafe-gruppetavle.js?v=kd49";
 import { takeSeat } from "./kafe-bordplass.js?v=sky3";

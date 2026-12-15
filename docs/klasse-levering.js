@@ -239,6 +239,7 @@ export function setupDelivery({
   }
   function lock(value) {
     busy = value;
+    if ($("editGroups")) $("editGroups").disabled = value;
     for (const id of [
       "makeConversationCodes",
       "quickAssigned",
@@ -636,6 +637,22 @@ export function setupDelivery({
     enabled,
     select,
     restore,
+    async setSeats(set, tables) {
+      if (busy || !enabled() || selected !== set) throw Error("Velg økten på nytt.");
+      lock(true);
+      try {
+        const response = await teacherCall(key, "setSeats", { classCode: set.classCode, tables });
+        if (!response.ok) throw Error("Kunne ikke bekrefte antall plasser. Prøv igjen.");
+      } finally {
+        lock(false);
+      }
+    },
+    refreshSeats() {
+      if (selected && manifest) {
+        if (receipt) offerReceipt(manifest, receipt.version);
+        showManifest(manifest);
+      }
+    },
     async register(set, tasks, progress) {
       if (!key) throw Error("Koble til med lærernøkkelen først.");
       lock(true);

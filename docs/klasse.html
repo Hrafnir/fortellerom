@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="./kafe.css" />
     <link rel="stylesheet" href="./klasse.css?v=bord1" />
     <link rel="stylesheet" href="./kafe-v2.css?v=2" />
-    <link rel="stylesheet" href="./klasse-v2.css?v=kd47" />
+    <link rel="stylesheet" href="./klasse-v2.css?v=kd50" />
     <link rel="stylesheet" href="./kafe-3.css?v=kd39" />
     <link rel="stylesheet" href="./kafe-regne.css?v=kd43" />
     <link rel="stylesheet" href="./kafe-geometri.css?v=kd39" />
@@ -163,6 +163,7 @@
           <summary>Flere valg for lokale opptak og bordfiler</summary>
         </details>
         <div class="actions" id="monitorTools">
+          <button type="button" id="editGroups" aria-haspopup="dialog">Rediger grupper</button>
           <label class="name-switch"><input id="showDeskNames" type="checkbox" role="switch" checked autocomplete="off">Vis elevnavn</label>
           <button type="button" id="projectCodes">Vis koder på storskjerm</button>
           <button type="button" id="watchClass" aria-pressed="false">Følg bordene</button>
@@ -170,6 +171,24 @@
         </div>
         <button id="deskIssues" type="button" hidden></button>
         <p id="monitorState" role="status" hidden></p>
+        <dialog id="groupEditor" aria-labelledby="groupTitle" aria-describedby="groupHelp">
+          <form autocomplete="off">
+            <header>
+              <h2 id="groupTitle" tabindex="-1" autofocus>Rediger grupper</h2>
+              <p id="groupHelp">Legg til en elev ved riktig bord, rett navn eller velg «Flytt» for å flytte eller bytte plass. Hvert felt teller som én plass, også uten navn.</p>
+            </header>
+            <div id="editDesks"></div>
+            <footer>
+              <p id="groupNote"></p>
+              <p id="groupError" role="alert"></p>
+              <div class="actions">
+                <span id="groupTotal"></span>
+                <button type="button" id="cancelGroups">Avbryt</button>
+                <button type="submit" id="saveGroups" class="primary">Lagre grupper</button>
+              </div>
+            </footer>
+          </form>
+        </dialog>
         <dialog id="codeScreen" aria-labelledby="screenCode">
           <div class="section-title">
             <h2 id="screenCode"></h2>
@@ -635,6 +654,6 @@
         </form>
       </dialog>
     </main>
-    <script src="./klasse-inngang.js" data-module="./klasse.js?v=kd49"></script>
+    <script src="./klasse-inngang.js" data-module="./klasse.js?v=kd50"></script>
   </body>
 </html>

@@ -238,6 +238,35 @@ async function taskImage(owner: string, req: Request, p: any) {
   });
 }
 
+// The printed code keeps its original size for offline use. The online
+// lookup and host lease use the current number. Never replace a desk row.
+async function setSeats(owner: string, p: any) {
+  check(Array.isArray(p.tables) && p.tables.length > 0 && p.tables.length <= 10);
+  const seen = new Set<string>();
+  for (const t of p.tables) {
+    check(typeof t?.code === "string" && t.code.startsWith(p.classCode + "-") &&
+      readConversationCode(t.code)?.cloud && !seen.has(t.code) &&
+      [0, 1, 2, 3, 4].includes(t.previous) && [1, 2, 3, 4].includes(t.count),
+      "Kontroller bordene og antall plasser.");
+    seen.add(t.code);
+  }
+  return db.begin(async (sql) => {
+    const [row] =
+      await sql`select id from kafe_private.classes where owner_key=${owner}
+        and code=${p.classCode} and expires>now() and not deleting for update`;
+    check(row, gone, 404);
+    for (const t of p.tables) {
+      // A repeated request after a lost response is safe. A different
+      // concurrent edit rolls back the entire move, including its source.
+      const [desk] = await sql`update kafe_private.desks set seats=${t.count}
+        where class_id=${row.id} and code=${t.code}
+        and seats in (${t.previous}, ${t.count}) returning num`;
+      check(desk, "Gruppene er endret i en annen fane. Last siden på nytt før du fortsetter.", 409);
+    }
+    return { ok: true };
+  });
+}
+
 async function setTasks(owner: string, p: any) {
   check(uuid.test(p.revision) && Array.isArray(p.tables) &&
     p.tables.length > 0 && p.tables.length <= 10);
@@ -315,6 +344,7 @@ async function teacher(req: Request, p: any) {
   if (p.action === "list") return list(owner);
   check(isCodePart(p.classCode));
   if (p.action === "taskImage") return taskImage(owner, req, p);
+  if (p.action === "setSeats") return setSeats(owner, p);
   if (p.action === "setTasks") return setTasks(owner, p);
   if (p.action === "delete") {
     check(
@@ -444,7 +474,7 @@ async function pupil(req: Request, p: any) {
         await db`select host from kafe_private.desks where class_id=${room.id} and num=${room.num}`
       )[0]?.host;
     check(host, gone, 404);
-    return { host, leaseMs: 12000 };
+    return { host, leaseMs: 12000, count: room.seats || 3 };
   }
   check(
     uuid.test(p.id) &&
@@ -564,7 +594,7 @@ Deno.serve(async (req) => {
     let result;
     if (p.action === "sweep") result = await sweep(req);
     else if (
-      ["list", "register", "manifest", "download", "delete", "taskImage", "setTasks"].includes(p.action)
+      ["list", "register", "manifest", "download", "delete", "taskImage", "setTasks", "setSeats"].includes(p.action)
     )
       result = await teacher(req, p);
     else result = await pupil(req, p);

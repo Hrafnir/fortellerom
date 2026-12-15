@@ -4,7 +4,8 @@ import { clock } from "./project.js";
 import { listSessions } from "./kafe-store.js?v=kd44";
 import { planFor, progressText, reviewsOf, rubricLabel } from "./kafe-vurdering.js?v=kd44";
 import { setupRubric } from "./klasse-fag.js?v=kd44";
-import { drawDeskNames, monitorClass } from "./klasse-bordstatus.js?v=kd47";
+import { drawDeskNames, monitorClass } from "./klasse-bordstatus.js?v=kd50";
+import { editGroups } from "./klasse-grupper.js?v=kd50";
 import { openBank, combinedText } from "./oppgavebank.js?v=kd48";
 import { saveMyTaskDialog } from "./mine-oppgaver.js?v=kd48";
 
@@ -505,6 +506,7 @@ export function setupWorkspace(rooms, planner, fields, commonPictures) {
     }
   });
   $("conversationResult").addEventListener("tablesCreated", () => { reused = true; view("monitor"); });
+  $("editGroups").onclick = () => editGroups(rooms.active(), rooms.saveGroups);
   $("openTaskSetup").onclick = () => {
     taskTarget = rooms.active();
     reused = true;

@@ -222,6 +222,10 @@ PeerJS 1.5.5 er inkludert i `docs/vendor/` med MIT-lisens. Den vanlige presentas
 
 **Oppgaver og bilder.** Velg **Ny økt** og skriv en felles oppgave eller velg **Ulike oppgaver**. Under **Del** kan du se hvilke oppgaver og bilder som følger med ved privat innlevering. Ved en åpen økt velger du **Del oppgave og bilder**, sjekker klassekoden og trykker **Send oppgave og bilder til …**. Elever som allerede er inne ser endringene etter omtrent 12 sekunder pluss nedlastingstid. Nytt innhold erstatter oppgave og bilder ved de valgte bordene. Tomme bordfelt lar tidligere delinger stå.
 
+**Endre grupper etter deling** under **Bord og koder → Rediger grupper**. Velg **Legg til elev** ved riktig bord, skriv inn navnet og velg **Lagre grupper**. Du kan også rette navn, fjerne en plass med × eller bruke **Flytt** for å flytte eller bytte plass. Hvert bord beholder koden sin og har én til fire plasser. Elever som bytter bord, må selv gå inn med riktig bordkode før opptaket starter. Et påbegynt opptak beholder deltakerne sine.
+
+Ved privat innlevering lagres navnelisten i lærerens fane. Bare antall plasser og koder sendes ved endring. Ventende grupper får nytt antall automatisk. Ved lokale opptak må elevene selv velge riktig antall ved bordet.
+
 Oppfølgingen starter når du åpner en privat økt. Bordene viser hvem som er klare, tar opp eller har hentet oppgaven. Etter 18 sekunder uten oppdatering regnes elevmaskinen som frakoblet. Læreren deltar ikke i opptaket. Du kan sette oppfølgingen på pause.
 
 **Innleveringer** viser serverens bekreftede filer. For å vise et navn ved en levering må lærersiden ha mottatt en kryptert status fra elevmaskinen og kunne koble den til en bekreftet fil. Koblingen oppbevares midlertidig mens du følger økten. Hvis du åpner økten igjen senere, kan du se antall filer uten navn. Flere opptak kan tilhøre samme elev. Ved avbrutt opplasting kan eleven prøve igjen på samme maskin eller gi deg den lokale `.kafe`-filen.
