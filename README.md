@@ -126,9 +126,9 @@ Velg **Regnetavle** over huset for å åpne et eget ruteark. **Huset**, **Ren ta
 
 [Prøv regnetavlen direkte](https://hrafnir.github.io/fortellerom/proveklasse.html?v=kd43#regnetavle). **Fullskjerm** fyller skjermen med tavlen. Skjul **Verktøy** og **Symboler** hver for seg. Bruk pluss og minus for zoom og trykk på prosenttallet for å tilpasse tavlen. Ved fri skriving fortsetter **Enter** to ruter lenger ned. Brøker får ekstra plass der de trenger det. Velg **≈** for avrundede svar, for eksempel `1/3 ≈ 0,33`.
 
-Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra et annet verktøy. **Linje** forblir aktivt til du bytter verktøy eller trykker Esc på tavlen. **Cmd/Ctrl + Z** angrer, **Cmd/Ctrl + Skift + Z** gjør om. Når du skriver i et felt, gjelder snarveiene teksten i feltet.
+Dobbeltklikk på en utregning eller en av dine egne figurer eller tekstbokser for å velge den fra et annet verktøy. **Linje** forblir aktivt til du bytter verktøy eller trykker Esc på tavlen. **Cmd/Ctrl + Z** angrer, **Cmd/Ctrl + Skift + Z** gjør om. Når du skriver i et felt, gjelder snarveiene teksten i feltet.
 
-[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd43). Trykk **Gå til prøvebordet**. Du kan regne uten å slå på kamera og mikrofon.
+[Prøv regnetavlen som elev](https://hrafnir.github.io/fortellerom/test-elev.html?prove=1&regn=1&v=kd49). Trykk **Gå til prøvebordet**. Du kan regne uten å slå på kamera og mikrofon.
 
 **For læreren**
 
@@ -139,8 +139,9 @@ Dobbeltklikk på en egen figur, tekstboks eller utregning for å velge den fra e
 
 **For elevene**
 
-1. Velg lærerens regnetavle eller **+ Regnetavle**. Med **Regn** valgt kan du klikke på en ledig plass på tavlen og skrive `1/2 + 2/3 =` direkte der. Brøkene vises mens du skriver. **Enter** lagrer trinnet og går til neste ledige linje i samme kolonne. **Sett inn** eller **Ctrl/Cmd + Enter** fortsetter på samme linje. Du kan også skrive svaret før du trykker Enter.
-2. Klikk mellom tegnene i ditt eget regnestykke. Bruk **← →** mellom tegn og **↑ ↓** mellom teller og nevner. Dobbeltklikk på et tall for å erstatte det, eller marker med musen eller **Skift + piltast**. Trykk **Enter** eller **Ny linje** for å fortsette under et tidligere trinn. **Lagre endring** tar deg tilbake til der du var, og **Esc** avbryter rettingen. Du kan gå mellom ferdige trinn på samme linje med **← →**. **Endre siste** henter siste regnestykke. **Angre** og **Gjør om** gjelder dine egne bidrag. Gruppen ser endringene underveis. Markøren og kalkulatorfeltet er private. I opptaket vises det første forsøket fram til rettelsen.
+1. Velg lærerens regnetavle eller **+ Regnetavle**. Velg **Regn**, klikk på tavlen og skriv `1/2 + 2/3 =`. **Enter** gir ny linje i samme kolonne. Setter du markøren foran likhetstegnet og trykker Enter, flyttes likhetstegnet og det som følger med til neste linje. Brøker holdes samlet. Skriver du `1/` og trykker Enter, får du en tom rute i nevneren. Klikk i ruten for å fylle den ut. **Sett inn** eller **Ctrl/Cmd + Enter** fortsetter på samme linje.
+2. **Alle ved bordet kan fortsette på hverandres regnestykker.** Med **Regn** valgt klikker du der du vil skrive, også når en medelev har startet på en ny linje uten å lagre. Bruk **← →** mellom tegn og **↑ ↓** mellom teller og nevner. Dobbeltklikk på et tall for å erstatte det. **Lagre endring** tar deg tilbake til der du var. **Esc** avbryter rettingen. **Ny linje** fortsetter under hele uttrykket.
+   - Bytt på å skrive. Hvis en annen elev har endret samme linje først, kan du kopiere din egen tekst før du trykker **Esc** og åpner linjen igjen. **Angre** og **Gjør om** gjelder egne bidrag. Gruppen ser endringene underveis. Markøren og kalkulatorfeltet er private. I opptaket vises de lagrede trinnene med rettelser i tidsrekkefølge.
 3. Skriv `12/18 = (2*6)/(3*6)` og trykk **Sett inn**. Velg **Stryk** og trykk på begge sekserne. Velg **Regn** og fortsett med `= 2/3`. Bruk `÷` for vanlig deling.
    - Skriv `(x-4)/(x+2)(x-4)` med ett parentespar rundt hver faktor. Velg **Stryk** og trykk på `(x−4)` i telleren og i nevneren. Rammen viser hvilken faktor musepekeren treffer.
    - Trykk på en strøket faktor igjen for å fjerne akkurat den streken. **Angre stryking** fjerner din siste synlige strek på tavlen, også når du har skrevet videre. Du kan bare fjerne egne streker.

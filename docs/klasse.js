@@ -1,6 +1,6 @@
 import { placementEditor } from "./klasse-kortoppgave.js?v=kd43";
 import { placementOf } from "./kafe-kort.js?v=kd34";
-import { sheetPicker } from "./klasse-regnetavle.js?v=kd47";
+import { sheetPicker } from "./klasse-regnetavle.js?v=kd49";
 import { taskImage } from "./kafe-regneark.js?v=kd43";
 import { setupWorkspace } from "./klasse-arbeidsrom.js?v=kd48";
 import { API, request, estimate, sizeText, prettyCode } from "./klasse-api.js?v=sky2";

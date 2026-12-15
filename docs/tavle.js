@@ -1,6 +1,6 @@
 import { tavlestudio } from "./tavlestudio.js?v=kd44";
-import { makeBoard } from "./kafe-board.js?v=kd43";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd43";
+import { makeBoard } from "./kafe-board.js?v=kd49";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd49";
 import { prepareImage } from "./kafe-room.js";
 import { downloadBlob } from "./kafe-film.js?v=kd38";
 import { icon, el } from "./view.js";

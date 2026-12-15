@@ -1,6 +1,7 @@
 import { validOrigin } from "./kafe-plan.js?v=kd34";
 import { validObject } from "./kafe-objekt.js?v=kd39";
-import { rows } from "./kafe-regning.js?v=kd43";
+import { rows } from "./kafe-regning.js?v=kd49";
+import { validRevision } from "./kafe-fellesregning.js?v=kd49";
 
 // Only the visible board entry travels. In particular, a maths editor's
 // suspended draft, selection, calculator input and undo history stay local.
@@ -57,6 +58,16 @@ export function writingEntry(value) {
     if (value.formula !== undefined) {
       if (typeof value.formula !== "string" || !/^[a-f0-9-]{36}$/.test(value.formula)) return;
       entry.formula = value.formula;
+    }
+    if (!validRevision(value, true)) return;
+    if (value.mathRev !== undefined) {
+      entry.mathRev = value.mathRev;
+      entry.mathKey = value.mathKey;
+      if (value.takenFrom) entry.takenFrom = value.takenFrom;
+    }
+    if (value.after !== undefined) {
+      if (typeof value.after !== "string" || !/^[a-f0-9-]{36}$/.test(value.after) || value.after === value.formula) return;
+      entry.after = value.after;
     }
     if (value.squared !== undefined) {
       if (value.squared !== true) return;

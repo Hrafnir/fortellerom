@@ -9,7 +9,7 @@ import { clock } from "./project.js";
 import { cleanCode, validCode, formatCode } from "./kafe-room.js";
 import { hostRoom } from "./kafe-host.js?v=kd44";
 import { joinStudent } from "./kafe-student.js?v=kd44";
-import { openReview } from "./kafe-review.js?v=kd44";
+import { openReview } from "./kafe-review.js?v=kd49";
 import {
   listSessions,
   restore,

@@ -1,8 +1,8 @@
 import { digestion, digestionTask, digestionPicture } from "./kafe-fordoyelse.js?v=kd33";
 import { cafeTask, example, placementCanvas } from "./kafe-kortmotiv.js?v=kd34";
 import { house, criteria } from "./prove-data.js?v=kd44";
-import { makeBoard } from "./kafe-board.js?v=kd43";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd43";
+import { makeBoard } from "./kafe-board.js?v=kd49";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd49";
 import { el } from "./view.js";
 const $ = (id) => document.getElementById(id);
 const picture = house($("picture")).toDataURL();

@@ -1,6 +1,6 @@
 import { el } from "./view.js";
-import { makeBoard } from "./kafe-board.js?v=kd43";
-import { mathEditor } from "./kafe-regneverktoy.js?v=kd43";
+import { makeBoard } from "./kafe-board.js?v=kd49";
+import { mathEditor } from "./kafe-regneverktoy.js?v=kd49";
 import { jpeg, teacherSheet } from "./kafe-regneark.js?v=kd43";
 
 function prepareSheet(previous, allowed, save) {

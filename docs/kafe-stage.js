@@ -1,7 +1,7 @@
 import { imageAt } from "./kafe-store.js?v=kd44";
 import { boardRect, cameraCell } from "./kafe-layout.js?v=tavle1";
 import { updateGain } from "./kafe-gain.js?v=2";
-import { drawBoardLayers, contain } from "./kafe-board.js?v=kd43";
+import { drawBoardLayers, contain } from "./kafe-board.js?v=kd49";
 import { viewAt } from "./kafe-plan.js?v=kd34";
 import { readBackdrop } from "./kafe-bakgrunn.js?v=kd43";
 import { shotAt } from "./kafe-cut.js";

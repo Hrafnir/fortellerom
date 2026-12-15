@@ -90,3 +90,37 @@ export function parseFormula(text, preview = false, preserveSums = true, splitOp
   plain(text.length);
   return cells;
 }
+
+// Split only at a caret in a complete expression. A click in a fraction
+// or a grouped term must not leave half of it on a different line.
+export function splitMathLine(text, start, end) {
+  if (start !== end || start <= 0 || start >= text.length) return;
+  const first = text.slice(0, start).trimEnd(), next = text.slice(start).trimStart();
+  if (!first || !next) return;
+  try {
+    const cells = parseFormula(text);
+    if (cells.some(cell => cell.bottom && start > cell.top[0] && start < cell.bottom[1])) return;
+    parseFormula(first);
+    parseFormula(next);
+    return [first, next];
+  } catch {
+    // Keep intact expressions together when the caret is in a group.
+  }
+}
+
+// Enter can leave a fraction for someone else to complete. Persist the
+// exact same empty boxes already shown in the preview as editable symbols.
+// The recording format and its strict parser stay unchanged.
+export function fractionBlanks(text) {
+  if (!text.includes("/")) return text;
+  try {
+    const slots = parseFormula(text, true).flatMap(cell => [cell.top, cell.bottom])
+      .filter(span => span && span[0] === span[1]).map(span => span[0]);
+    let line = text;
+    for (const at of slots.reverse()) line = line.slice(0, at) + "□" + line.slice(at);
+    if (slots.length) parseFormula(line);
+    return line;
+  } catch {
+    return text;
+  }
+}

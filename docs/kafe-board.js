@@ -4,11 +4,12 @@ import { paintCards } from "./kafe-kort.js?v=kd34";
 import { cardEditor } from "./kafe-kortverktoy.js?v=kd34";
 import { boardView } from "./kafe-tavlevisning.js?v=kd43";
 import { boardShortcuts } from "./kafe-tavlesnarvei.js?v=kd33";
-import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd43";
+import { drawMath, fixedTerms, grid, layoutMath, makeFormula } from "./kafe-regning.js?v=kd49";
+import { sharedMath } from "./kafe-fellesregning.js?v=kd49";
 import { drawObject, drawConnections } from "./kafe-objekt.js?v=kd39";
 import { objectEditor } from "./kafe-objektverktoy.js?v=kd39";
 import { el } from "./view.js";
-import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd43";
+import { laserLifetime, markHistory, maxMarks, validMark, visibleMarks } from "./kafe-ink.js?v=kd49";
 
 export function contain(ctx, img, x, y, w, h) {
   const iw = img.videoWidth || img.naturalWidth,
@@ -49,8 +50,8 @@ function laserPoint(ctx, mark, time, w, h) {
   ctx.restore();
 }
 
-// Previews are painted separately so they cannot become a pupil's next
-// operand, a strike target, or part of a saved board, film or project.
+// Previews stay separate from recordings and strike targets. A pupil can
+// explicitly pick up a draft in the maths editor before it is committed.
 function drawWriting(ctx, entry) {
   if (entry.kind !== "math") {
     drawObject(ctx, entry);
@@ -87,18 +88,17 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
     if (id === "math-draft" || /^regne-/.test(id) || img?.kafeSheet) grid(ctx,view);
     if(img) contain(ctx, img, -view.x*w/1000, -view.y*h/1000, w, h);
   }
-  const live = [], replaced = new Set(), parents = new Map();
-  const visible = layers
+  const previews = [], replaced = new Set(), parents = new Map();
+  const marks = layers
     .flatMap(({ drawings, tools, writing, transforming }) => {
       const layer = visibleMarks(drawings, id, time, tools, transforming ?? (overlay && writing?.image === id ? writing : null)).map(m=>inView(m,view));
       if(writing) writing=inView(writing,view);
       const show = overlay && writing && writing.image === id && tools?.[writing.kind] !== false;
       if (show) {
-        live.push(writing);
-        // Only mask a revision belonging to this particular peer.
-        const old = layer.find(m => writing.object
-          ? m.kind === writing.kind && m.object === writing.object
-          : writing.formula && m.formula === writing.formula);
+        previews.push(writing);
+        // Text and shape IDs are scoped to their author. Formula IDs
+        // are shared, so their overlays are resolved across layers below.
+        const old = writing.object && layer.find(m => m.kind === writing.kind && m.object === writing.object);
         if (old) replaced.add(old);
       }
       for (const angle of layer) {
@@ -115,8 +115,21 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
     })
     .sort((a, b) => a.t - b.t);
   const lasers = [];
-  const layout = visible.some(m => m.kind === "math") ? layoutMath(ctx, visible) : visible;
-  const draft = overlay?.(visible, layout);
+  const hasMath = marks.some(m => m.kind === "math");
+  const { visible, live, latest } = hasMath || previews.some(m => m.kind === "math")
+    ? sharedMath(marks, previews) : { visible: marks, live: previews };
+  const layout = hasMath ? layoutMath(ctx, visible) : visible;
+  const draft = overlay?.(visible, layout, live);
+  // Never paint two cursors' versions of one line on top of each other.
+  // Prefer the local edit while typing, then one preview per equation.
+  const writing = new Map();
+  for (const entry of live) {
+    if (entry.kind !== "math" || !entry.formula || entry.formula === draft?.editingFormula) continue;
+    const shown = writing.get(entry.formula);
+    if (!shown || shown.takenFrom !== entry.mathKey) writing.set(entry.formula, entry);
+    const previous = latest?.get(entry.formula);
+    if (previous) replaced.add(previous);
+  }
   const moving = live.filter(m => m.card);
   if (draft?.card) moving.push(draft.card);
   paintCards(ctx, img, visible, moving,view);
@@ -163,7 +176,10 @@ export function drawBoardLayers(ctx, img, layers, id, time, overlay, view = home
     }
     ctx.stroke();
   }
-  for (const entry of live) if (!entry.card) drawWriting(ctx, entry);
+  for (const entry of live) {
+    if (entry.card || (entry.kind === "math" && entry.formula && writing.get(entry.formula) !== entry)) continue;
+    drawWriting(ctx, entry);
+  }
   draft?.outline?.();
   for (const m of lasers) laserPoint(ctx, m, time, w, h);
   return lasers.length > 0;
@@ -190,7 +206,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, onLaser, 
   redo.hidden = false;
   peerChoices.hidden = true;
   peerChoices.append(el("legend", "", "Vis tavlebidrag fra"), peerNames);
-  if (onWriting) peerChoices.append(el("span", "board-help", "Gruppen ser tekst og regnestykker mens du skriver."));
+  if (onWriting) peerChoices.append(el("span", "board-help", "Gruppen ser det du skriver. Med «Regn» kan alle rette og fortsette på samme regnestykke."));
   container.replaceChildren(canvas);
   tools.replaceChildren(
     pen,
@@ -228,6 +244,7 @@ export function makeBoard(container, tools, { time, onMark, onWriting, onLaser, 
   boardShortcuts(canvas, tools, undo, redo, objects.undoVertex);
   const math = mathEditor?.({
     ctx, tools, color, hint, setMode, paint,
+    sharing: () => !!onWriting && !localPage,
     mine: mark => marks.includes(sourceOf(mark)),
     viewport: () => viewport,
     continueBelow: dy => remember({x:viewport.x,y:viewport.y+dy}),
@@ -288,11 +305,12 @@ export function makeBoard(container, tools, { time, onMark, onWriting, onLaser, 
     layers.push({ drawings: stroke ? [...marks, placed(stroke,viewport)] : marks,
       transforming: transforming && placed(transforming, viewport) });
     let writing;
-    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible, layout) => {
-      const formula = math?.preview(visible, layout);
+    const glowing = drawBoardLayers(ctx, picture, layers, image, now, active ? (visible, layout, live) => {
+      const formula = math?.preview(visible, layout, live);
       const card = cards.preview(visible);
       if (onWriting) writing = card ?? objects.writing() ?? formula?.writing;
       const local = objects.overlay(visible, layout, formula);
+      if (formula?.editingFormula) return { ...local, editingFormula: formula.editingFormula };
       return card ? { ...local, card } : local;
     } : null,viewport);
     nav?.refresh();

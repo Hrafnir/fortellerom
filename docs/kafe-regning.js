@@ -1,9 +1,10 @@
 import { inView, placed } from "./kafe-plan.js?v=kd34";
 import { gridPosition, gridX, gridY } from "./kafe-ruter.js?v=kd39";
-import { operationBar, parseFormula } from "./kafe-formel.js?v=kd36";
+import { operationBar, parseFormula } from "./kafe-formel.js?v=kd49";
+import { validRevision } from "./kafe-fellesregning.js?v=kd49";
 
 // x, y and w are thousandths of the board. Each committed term or strike
-// belongs to its author's timeline. It never changes another pupil's mark.
+// belongs to its author's timeline. Revisions can refer to any shared line.
 export const operators = ["", "=", "+", "−", "·", "÷", ":", "≈", "≠", "<", ">", "≤", "≥", "⇒", "⇔", "±"];
 // These are the storage baselines in existing .kafe files. The editor can
 // put a line between them using the usual world offset in placed().
@@ -81,6 +82,7 @@ function recordedCells(m, preview) {
   return cells;
 }
 export function validMath(m) {
+  if (!validRevision(m)) return false;
   if (![m.x, m.y, m.w].every(Number.isInteger) || m.x < 0 || m.w < 2 || m.x + m.w > 1000) return false;
   if (m.squared !== undefined && m.squared !== true) return false;
   if (m.removed !== undefined && (m.strike !== true || m.removed !== true)) return false;
